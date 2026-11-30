@@ -25,8 +25,8 @@ function statusFromAmounts(paid, open, canceled) {
 // Numera e ordena as parcelas (pagas + abertas) de um item com cronograma.
 function installmentsFromFlow(flow, canceled) {
   const all = [
-    ...(flow.paidInstallments || []).map(p => ({ source_installment_number:p.index + 1, amount: round2(p.amount), due_date: p.dueDate || p.date || null, settlement_date: p.settlementDate || p.date || null, payment_method:p.method || null, financial_account_id:p.financialAccountId || null, fees_amount:round2(p.feesAmount), interest_amount:round2(p.interestAmount), discount_amount:round2(p.discountAmount), status: 'paid' })),
-    ...(flow.openInstallments || []).map(o => ({ source_installment_number:o.index + 1, amount: round2(o.amount), due_date: o.dueDate || o.date || null, settlement_date: null, payment_method:o.method || null, financial_account_id:o.financialAccountId || null, status: 'pending' })),
+    ...(flow.paidInstallments || []).map(p => ({ source_installment_number:p.isSignal ? 0 : p.index + 1, is_signal:Boolean(p.isSignal), amount: round2(p.amount), due_date: p.dueDate || p.date || null, settlement_date: p.settlementDate || p.date || null, payment_method:p.method || null, financial_account_id:p.financialAccountId || null, fees_amount:round2(p.feesAmount), interest_amount:round2(p.interestAmount), discount_amount:round2(p.discountAmount), status: 'paid' })),
+    ...(flow.openInstallments || []).map(o => ({ source_installment_number:o.index + 1, is_signal:false, amount: round2(o.amount), due_date: o.dueDate || o.date || null, settlement_date: null, payment_method:o.method || null, financial_account_id:o.financialAccountId || null, status: 'pending' })),
   ].sort((a, b) => String(a.due_date || '').localeCompare(String(b.due_date || '')))
   all.forEach((x, i) => {
     x.installment_number = i + 1

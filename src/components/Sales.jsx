@@ -12,6 +12,7 @@ import { ClinicalCostSettlementFields } from './ClinicalCostSettlementFields.jsx
 import { clinicSurgeryCostAmount, withClinicalCostSettlementDefaults } from '../lib/clinicalCosts.js'
 import { FinancialDrilldownModal, useFinancialDrilldown } from './FinancialDrilldownModal.jsx'
 import { hasChangedReceiptFields, hasRecognizedReceipt } from '../lib/receivablePaymentReversal.js'
+import { paymentScheduleFlow } from '../lib/paymentScheduleFlow.js'
 import { useToast } from '../context/ToastContext.jsx'
 import { CUSTOM_PROCEDURE_VALUE, procedureDisplayName, resolveCustomProcedureFields } from '../lib/customProcedure.js'
 import { CITY_OPTIONS } from '../lib/clinicalCalendar.js'
@@ -69,6 +70,14 @@ function generateInstallments({ total, count, firstDate, frequency, method }) {
   }
   return rows
 }
+
+function surgerySignalAmount(form, totalValue = form?.totalValue) {
+  return Math.min(Math.max(0, Number(totalValue || 0)), Math.max(0, Number(form?.signalAmount || 0)))
+}
+
+function surgeryRemainingBalance(form, totalValue = form?.totalValue) {
+  return round2(Math.max(0, Number(totalValue || 0) - surgerySignalAmount(form, totalValue)))
+}
 const PAYMENT_METHOD_LABEL = {
   pix:'PIX',
   cartao:'Cartão',
@@ -117,6 +126,9 @@ export function Sales({ data, setData, saveDataNow }) {
     procedureId:data.procedures[0]?.id || '',
     customProcedureName:'',
     totalValue:0,
+    signalAmount:0,
+    signalDate:'',
+    signalPaymentMethod:'pix',
     date:today(),
     competenceDate:today(),
     dueDate:today(),
@@ -224,6 +236,9 @@ export function Sales({ data, setData, saveDataNow }) {
       payment2Date:payment2?.date || item.paymentDate || item.date || today(),
       payment2Amount:payment2?.amount || 0,
       payment2Method:payment2?.method || 'cartao',
+      signalAmount:Number(item.signalAmount || 0),
+      signalDate:item.signalDate || '',
+      signalPaymentMethod:item.signalPaymentMethod || 'pix',
     })
     setEditing(item.id)
     setShowModal(true)
@@ -235,10 +250,14 @@ export function Sales({ data, setData, saveDataNow }) {
     if (isCustomProcedure && !form.customProcedureName.trim()) return
     const procedureValue = data.procedures.find(item => item.id === form.procedureId)?.price || 0
     const resolvedTotal = form.totalValue || procedureValue
+    const signalAmount = surgerySignalAmount(form, resolvedTotal)
+    const remainingBalance = surgeryRemainingBalance(form, resolvedTotal)
+    if (signalAmount > 0 && (!form.signalDate || !form.signalPaymentMethod)) return
+    if (Number(form.signalAmount || 0) > resolvedTotal) return
     const invoiceIssuancePercent = Math.max(0, Math.min(100, Number(form.invoiceIssuancePercent || 0)))
     const totalCosts = clinicSurgeryCostAmount({ ...form, totalValue:resolvedTotal, invoiceIssuancePercent })
     const installmentValue = form.paymentStatus === 'parcelado' && form.installmentCount >= 2
-      ? resolvedTotal / form.installmentCount
+      ? remainingBalance / form.installmentCount
       : 0
     const payments = form.paymentScheduleMode === 'parcelas'
       ? (form.schedulePayments || []).map(p => ({ date:p.date, amount:p.amount, method:p.method || 'pix' }))
@@ -264,8 +283,9 @@ export function Sales({ data, setData, saveDataNow }) {
       || !form.payment1Method
       || !form.payment2Method
       || scheduledTotal <= 0
+      || Math.abs(Number(scheduledTotal) - remainingBalance) > 0.01
     )) return
-    if (form.paymentScheduleMode === 'parcelas' && (payments.length < 2 || payments.some(p => !p.date || !(p.amount > 0)))) return
+    if (form.paymentScheduleMode === 'parcelas' && (payments.length < 2 || payments.some(p => !p.date || !(p.amount > 0)) || Math.abs(payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0) - remainingBalance) > 0.01)) return
     const mixedTotal = (form.mixAmountA || 0) + (form.mixAmountB || 0)
     if (form.paymentScheduleMode !== 'duas_datas' && form.paymentScheduleMode !== 'parcelas' && form.paymentMode === 'misto' && (!form.mixMethodA || !form.mixMethodB || form.mixMethodA === form.mixMethodB || mixedTotal <= 0)) return
     const {
@@ -291,7 +311,17 @@ export function Sales({ data, setData, saveDataNow }) {
       totalValue:resolvedTotal,
       invoiceIssuancePercent,
       paymentMethod,
-      paymentDate:form.paymentStatus === 'pago' ? (form.paymentDate || form.date) : '',
+      paymentDate:signalAmount > 0 && remainingBalance <= 0
+        ? (form.signalDate || form.paymentDate || form.date)
+        : (form.paymentStatus === 'pago' ? (form.paymentDate || form.date) : ''),
+      paymentStatus:signalAmount > 0
+        ? (remainingBalance <= 0
+          ? 'pago'
+        : (form.paymentScheduleMode === 'parcelas' ? 'parcelado' : 'pendente'))
+        : form.paymentStatus,
+      signalAmount,
+      signalDate:signalAmount > 0 ? form.signalDate : '',
+      signalPaymentMethod:signalAmount > 0 ? form.signalPaymentMethod : '',
       netRevenue:resolvedTotal - totalCosts,
       installmentValue,
     }, 'surgery')
@@ -331,13 +361,14 @@ export function Sales({ data, setData, saveDataNow }) {
   useEffect(() => { setPage(1) }, [search, filterStatus, sortBy, period, periodFrom, periodTo, procedureFilter, surgeonFilter, cityFilter, data.surgeries.length])
 
   // Summary stats
+  const surgeryFlow = item => paymentScheduleFlow(item.totalValue || 0, item)
   const totalAReceber = data.surgeries
     .filter(item => item.paymentStatus === 'pendente' || item.paymentStatus === 'parcelado')
-    .reduce((sum, item) => sum + (item.totalValue || 0), 0)
+    .reduce((sum, item) => sum + surgeryFlow(item).openAmount, 0)
 
   const totalRecebido = data.surgeries
-    .filter(item => item.paymentStatus === 'pago')
-    .reduce((sum, item) => sum + (item.totalValue || 0), 0)
+    .filter(item => item.paymentStatus === 'pago' || item.signalAmount > 0)
+    .reduce((sum, item) => sum + surgeryFlow(item).paidAmount, 0)
 
   const surgeriesWithRevenue = data.surgeries.filter(item => item.totalValue > 0)
   const margemMedia = surgeriesWithRevenue.length > 0
@@ -349,7 +380,7 @@ export function Sales({ data, setData, saveDataNow }) {
     : 0
 
   const installmentValueCalc = form.paymentStatus === 'parcelado' && form.installmentCount >= 2
-    ? (form.totalValue || 0) / form.installmentCount
+    ? surgeryRemainingBalance(form) / form.installmentCount
     : 0
   const surgeryDetails = rows => rows.map(item => ({
     id:item.id,
@@ -359,7 +390,7 @@ export function Sales({ data, setData, saveDataNow }) {
     party:item.patient || '',
     category:'cirurgia',
     status:item.paymentStatus,
-    value:Number(item.totalValue || 0),
+    value:item.paymentStatus === 'pago' ? surgeryFlow(item).paidAmount : surgeryFlow(item).openAmount,
   }))
   return (
     <div style={{ display:'flex', flexDirection:'column', gap:20 }}>
@@ -562,6 +593,10 @@ export function Sales({ data, setData, saveDataNow }) {
           <FInput label="Cidade" value={form.city} onChange={value => setForm(current => ({ ...current, city:value }))} options={[{ v:'', l:'Cidade a definir' }, ...CITY_OPTIONS.map(item => ({ v:item.value, l:item.label }))]} />
           <FInput label="Local/hospital (opcional)" value={form.locationDetail} onChange={value => setForm(current => ({ ...current, locationDetail:value }))} placeholder="Ex.: Hospital X, sala 2" />
           <FInput label="Valor recebido pela clínica" value={form.totalValue} onChange={value => setForm(current => ({ ...current, totalValue:value }))} type="number" placeholder="0" help="Inclui honorários médicos, malhas/materiais, prótese e demais valores cobrados pela clínica." />
+          <FInput label="Sinal já pago" value={form.signalAmount} onChange={value => setForm(current => ({ ...current, signalAmount:value }))} type="number" placeholder="0" help="Normalmente 5% dos honorários médicos. Informe o valor efetivamente recebido; ele será abatido do saldo e lançado no financeiro na data informada." />
+          <FInput label="Data do sinal" value={form.signalDate} onChange={value => setForm(current => ({ ...current, signalDate:value }))} type="date" disabled={!(Number(form.signalAmount) > 0)} />
+          <FInput label="Forma de pagamento do sinal" value={form.signalPaymentMethod} onChange={value => setForm(current => ({ ...current, signalPaymentMethod:value }))} options={PAYMENT_METHODS} disabled={!(Number(form.signalAmount) > 0)} />
+          {Number(form.signalAmount) > 0 && <div style={{ gridColumn:'1 / -1', marginTop:-8, fontSize:12, color:C.accentLight }}>Saldo da cirurgia após o sinal: <strong>{fmt(surgeryRemainingBalance(form))}</strong>. As parcelas devem somar exatamente esse saldo.</div>}
           <FInput
             label="Repasse direto a terceiros (hospital/anestesia)"
             value={form.thirdPartyPassthroughValue}
@@ -588,7 +623,7 @@ export function Sales({ data, setData, saveDataNow }) {
               {(form.schedulePayments || []).length > 0 ? (
                 <>
                   <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:10, flexWrap:'wrap', marginBottom:8 }}>
-                    <div style={{ fontSize:13, fontWeight:700, color:C.text }}>{form.schedulePayments.length} parcelas · {fmt(form.schedulePayments.reduce((acc, p) => acc + (Number(p.amount) || 0), 0))}</div>
+                    <div style={{ fontSize:13, fontWeight:700, color:C.text }}>{form.schedulePayments.length} parcelas do saldo · {fmt(form.schedulePayments.reduce((acc, p) => acc + (Number(p.amount) || 0), 0))}</div>
                     <Btn variant="ghost" style={{ padding:'5px 12px', fontSize:12 }} onClick={() => setInstallmentModal({ rows:form.schedulePayments.map(p => ({ ...p })), count:form.schedulePayments.length, frequency:'mensal', firstDate:form.schedulePayments[0]?.date || form.date, method:form.schedulePayments[0]?.method || 'pix' })}>Editar parcelas</Btn>
                   </div>
                   <div style={{ display:'flex', flexDirection:'column', gap:4, maxHeight:140, overflowY:'auto' }}>
@@ -599,8 +634,8 @@ export function Sales({ data, setData, saveDataNow }) {
                       </div>
                     ))}
                   </div>
-                  {Math.abs(form.schedulePayments.reduce((acc, p) => acc + (Number(p.amount) || 0), 0) - (Number(form.totalValue) || 0)) > 0.01 && (
-                    <div style={{ fontSize:12, color:C.yellow, marginTop:8 }}>Soma das parcelas difere do valor total ({fmt(form.totalValue)}).</div>
+                  {Math.abs(form.schedulePayments.reduce((acc, p) => acc + (Number(p.amount) || 0), 0) - surgeryRemainingBalance(form)) > 0.01 && (
+                    <div style={{ fontSize:12, color:C.yellow, marginTop:8 }}>Soma das parcelas difere do saldo após o sinal ({fmt(surgeryRemainingBalance(form))}).</div>
                   )}
                 </>
               ) : (
@@ -672,7 +707,7 @@ export function Sales({ data, setData, saveDataNow }) {
         {installmentModal && (() => {
           const rows = installmentModal.rows || []
           const rowsTotal = rows.reduce((acc, p) => acc + (Number(p.amount) || 0), 0)
-          const target = Number(form.totalValue) || 0
+          const target = surgeryRemainingBalance(form)
           const diff = round2(rowsTotal - target)
           const updateRow = (i, patch) => setInstallmentModal(cur => ({ ...cur, rows:cur.rows.map((r, idx) => idx === i ? { ...r, ...patch } : r) }))
           return (

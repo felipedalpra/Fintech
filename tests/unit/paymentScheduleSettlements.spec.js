@@ -87,3 +87,59 @@ test('liquidação parcial sem cronograma preserva o saldo aberto', () => {
   expect(flow.paidInstallments[0]).toMatchObject({ amount:300, settlementDate:'2026-10-16' })
   expect(flow.openInstallments[0]).toMatchObject({ amount:700, settlementDate:null })
 })
+
+test('sinal de cirurgia entra no caixa na data informada e reduz o saldo sem duplicar receita', () => {
+  const flow = paymentScheduleFlow(100000, {
+    date:'2026-11-28',
+    dueDate:'2026-12-10',
+    paymentStatus:'parcelado',
+    paymentMethod:'pix',
+    signalAmount:5000,
+    signalDate:'2026-11-20',
+    signalPaymentMethod:'cartao',
+  })
+
+  expect(flow.paidInstallments[0]).toMatchObject({ isSignal:true, amount:5000, settlementDate:'2026-11-20', method:'cartao' })
+  expect(flow.openInstallments[0]).toMatchObject({ amount:95000, dueDate:'2026-12-10' })
+  expect(flow.paidAmount).toBe(5000)
+  expect(flow.openAmount).toBe(95000)
+  expect([...flow.paidInstallments, ...flow.openInstallments].reduce((sum, item) => sum + item.amount, 0)).toBe(100000)
+})
+
+test('sinal é separado antes do cronograma e as parcelas usam somente o saldo restante', () => {
+  const scheduled = encodePaymentMethod({ paymentScheduleMode:'duas_datas', payments:[
+    { date:'2026-12-10', amount:47500, method:'pix' },
+    { date:'2027-01-10', amount:47500, method:'cartao' },
+  ] })
+  const flow = paymentScheduleFlow(100000, {
+    paymentMethod:scheduled,
+    paymentStatus:'parcelado',
+    signalAmount:5000,
+    signalDate:'2026-11-20',
+    signalPaymentMethod:'pix',
+  })
+
+  expect(flow.paidInstallments[0]).toMatchObject({ isSignal:true, amount:5000, dueDate:'2026-11-20' })
+  expect(flow.openInstallments).toEqual([
+    expect.objectContaining({ amount:47500, dueDate:'2026-12-10' }),
+    expect.objectContaining({ amount:47500, dueDate:'2027-01-10' }),
+  ])
+  expect(flow.paidAmount).toBe(5000)
+  expect(flow.openAmount).toBe(95000)
+})
+
+test('sinal integral quita a cirurgia sem criar parcela aberta', () => {
+  const flow = paymentScheduleFlow(100000, {
+    date:'2026-11-28',
+    paymentStatus:'pago',
+    signalAmount:100000,
+    signalDate:'2026-11-20',
+    signalPaymentMethod:'pix',
+  })
+
+  expect(flow.paidInstallments).toHaveLength(1)
+  expect(flow.paidInstallments[0]).toMatchObject({ isSignal:true, amount:100000 })
+  expect(flow.openInstallments).toHaveLength(0)
+  expect(flow.paidAmount).toBe(100000)
+  expect(flow.openAmount).toBe(0)
+})

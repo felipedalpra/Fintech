@@ -44,6 +44,9 @@ export function normalizeData(data) {
     ? data.surgeries.map(item => ({
       ...item,
       invoiceIssuancePercent:item.invoiceIssuancePercent || 0,
+      signalAmount:Number(item.signalAmount) || 0,
+      signalDate:item.signalDate || '',
+      signalPaymentMethod:item.signalPaymentMethod || 'pix',
       thirdPartyPassthroughValue:Number(item.thirdPartyPassthroughValue) || 0,
       customProcedureName:item.customProcedureName ? String(item.customProcedureName).trim() || null : null,
       city:['goiania', 'brasilia'].includes(item.city) ? item.city : null,

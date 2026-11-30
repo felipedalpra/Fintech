@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { mapExtraRevenuesRows } from '../../src/lib/financeStoreRows.js'
+import { mapExtraRevenuesRows, mapSurgeriesRows, surgeryFromRow } from '../../src/lib/financeStoreRows.js'
 
 test('receita pendente não envia string vazia para coluna date do Supabase', () => {
   const [row] = mapExtraRevenuesRows('user-1', {
@@ -30,4 +30,11 @@ test('lançamentos antigos sem descrição recebem fallback não nulo no payload
   })
 
   expect(revenue.description).toBe('Receita sem descrição')
+})
+
+test('sinal da cirurgia percorre o ciclo Supabase ida e volta', () => {
+  const surgery = { id:'surgery-signal', patient:'Ana', totalValue:100000, signalAmount:5000, signalDate:'2026-11-20', signalPaymentMethod:'cartao', date:'2026-11-28' }
+  const [row] = mapSurgeriesRows('user-1', { surgeries:[surgery] })
+  expect(row).toMatchObject({ signal_amount:5000, signal_date:'2026-11-20', signal_payment_method:'cartao' })
+  expect(surgeryFromRow(row)).toMatchObject({ signalAmount:5000, signalDate:'2026-11-20', signalPaymentMethod:'cartao' })
 })

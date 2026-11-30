@@ -148,9 +148,12 @@ function buildLedgerProjection(data, { startDate, endDate, balanceDate, recurren
       const paidValue = row.paid_amount != null ? Number(row.paid_amount || 0) : Number(row.amount || 0)
       const settledByBalance = row.status === 'paid' && row.settlement_date && onOrBefore(row.settlement_date, balanceDate)
       if (settledByBalance) {
+        const installmentLabel = row.is_signal
+          ? 'sinal'
+          : rows.length > 1 ? `parcela ${row.installment_number}/${rows.length}` : ''
         const cashRow = {
           id:`ledger-${entry.direction}-${entry.source_type}-${entry.source_id}-${entry.source_component}-${row.installment_number}`,
-          description:rows.length > 1 ? `${presentation.description} (parcela ${row.installment_number}/${rows.length})` : presentation.description,
+          description:installmentLabel ? `${presentation.description} (${installmentLabel})` : presentation.description,
           category:presentation.category,
           value:Math.max(0, paidValue - Number(row.fees_amount || 0) + Number(row.interest_amount || 0) - Number(row.discount_amount || 0)),
           date:row.settlement_date,
@@ -162,7 +165,7 @@ function buildLedgerProjection(data, { startDate, endDate, balanceDate, recurren
           direction:entry.direction,
           entryTotalAmount:Number(entry.total_amount || 0),
           installmentNumber:row.installment_number,
-          sourceInstallmentNumber:row.source_installment_number || row.installment_number,
+          sourceInstallmentNumber:row.source_installment_number ?? row.installment_number,
           installmentDisplayNumber:row.installment_number,
           installmentsTotal:rows.length,
           sourceComponent:entry.source_component,
@@ -216,7 +219,7 @@ function buildLedgerProjection(data, { startDate, endDate, balanceDate, recurren
         if (installmentValue <= 0) return
         const installment = {
           installmentNumber:row.installment_number,
-          sourceInstallmentNumber:row.source_installment_number || row.installment_number,
+          sourceInstallmentNumber:row.source_installment_number ?? row.installment_number,
           amount:installmentValue,
           dueDate:row.due_date || entry.issue_date,
           paymentMethod:row.payment_method || '',
@@ -227,7 +230,7 @@ function buildLedgerProjection(data, { startDate, endDate, balanceDate, recurren
           value:installmentValue,
           dueDate:installment.dueDate,
           installmentNumber:row.installment_number,
-          sourceInstallmentNumber:row.source_installment_number || row.installment_number,
+          sourceInstallmentNumber:row.source_installment_number ?? row.installment_number,
           openInstallmentRows:[installment],
           description:rows.length > 1 ? `${presentation.accountDescription} (parcela ${row.installment_number}/${rows.length})` : presentation.accountDescription,
           patient:entry.party_name_snapshot || presentation.description,
