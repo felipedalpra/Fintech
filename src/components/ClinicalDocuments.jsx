@@ -10,6 +10,7 @@ import {
   openClinicalDocumentPrint,
   patientResidentialAddress,
   professionalRegistration,
+  PRESCRIPTION_ITEM_CATEGORIES,
 } from '../lib/clinicalDocuments.js'
 import {
   clinicalSignatureActionState,
@@ -241,7 +242,7 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
   }
 
   function addMedication() {
-    setForm(current => ({ ...current, items:[...current.items, { medication:'', presentation:'', quantity:'', directions:'' }] }))
+    setForm(current => ({ ...current, items:[...current.items, { category:'medication', medication:'', presentation:'', quantity:'', directions:'' }] }))
   }
 
   function applyProtocol(versionId) {
@@ -397,6 +398,7 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
               <div className="clinical-medication-row" key={index}>
                 <header><strong>Medicamento {index + 1}</strong>{form.items.length > 1 && <button type="button" onClick={() => removeMedication(index)}>Remover</button>}</header>
                 <div>
+                  <label><span>Categoria</span><select aria-label={`Categoria do item ${index + 1}`} value={item.category || 'medication'} onChange={event => updateMedication(index, 'category', event.target.value)}>{Object.entries(PRESCRIPTION_ITEM_CATEGORIES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
                   <label><span>Medicamento *</span><input aria-label={`Medicamento ${index + 1} *`} value={item.medication} onChange={event => updateMedication(index, 'medication', event.target.value)} placeholder="Princípio ativo ou nome" /></label>
                   <label><span>Apresentação</span><input aria-label={`Apresentação ${index + 1}`} value={item.presentation} onChange={event => updateMedication(index, 'presentation', event.target.value)} placeholder="Concentração e forma" /></label>
                   <label><span>Quantidade</span><input aria-label={`Quantidade ${index + 1}`} value={item.quantity} onChange={event => updateMedication(index, 'quantity', event.target.value)} placeholder="Ex.: 1 caixa" /></label>

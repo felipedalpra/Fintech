@@ -73,6 +73,18 @@ test('receita simples exige endereço, modo de usar e confirmação sanitária',
   expect(validateClinicalDocument({ type:SIMPLE_PRESCRIPTION, form, patient, author })).toBe('')
 })
 
+test('prescrição preserva a categoria clínica de cada item no documento', () => {
+  const form = {
+    ...clinicalDocumentDefaults({ type:SIMPLE_PRESCRIPTION, issueDate:'2026-10-20' }),
+    issuer_contact:'contato@clinica.com.br',
+    issuer_address:'Av. Profissional, 100',
+    simple_prescription_confirmed:true,
+    items:[{ category:'supplement', medication:'Vitamina D', presentation:' gotas', quantity:'1 frasco', directions:'Usar conforme orientação.' }],
+  }
+  const args = buildClinicalDocumentRpcArgs({ patientId:patient.id, requestId:'request-category', type:SIMPLE_PRESCRIPTION, form, patient, author })
+  expect(args.p_document_data.items).toEqual([{ category:'supplement', medication:'Vitamina D', presentation:'gotas', quantity:'1 frasco', directions:'Usar conforme orientação.' }])
+})
+
 test('não confunde o endereço profissional com o endereço residencial do paciente', () => {
   const form = {
     ...clinicalDocumentDefaults({ type:SIMPLE_PRESCRIPTION, issueDate:'2026-10-20' }),

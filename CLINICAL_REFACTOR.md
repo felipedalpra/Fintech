@@ -26,6 +26,23 @@
 - `supabase db lint --local --level error --fail-on error` não pôde ser concluído porque não há Postgres local escutando em `127.0.0.1:54322`; a migration ainda não foi aplicada nem validada contra o banco real.
 - A suíte completa de `clinical-records.spec.js` ainda possui uma falha de assinatura BRy já existente (o teste espera a ação mesmo com a integração desabilitada) e uma ocorrência intermitente de carregamento da agenda; o cenário da agenda passou quando executado isoladamente e junto dos cenários essenciais.
 
+### Etapa 2 — refinamento de usabilidade (2026-11-30)
+
+- As ferramentas foram agrupadas visualmente em Consulta, Conduta, Avaliação, Cirurgia e Documentos, mantendo os mesmos IDs, componentes e persistência do atendimento.
+- A área central foi ampliada e os campos de texto dos rascunhos passaram a oferecer mais espaço vertical e melhor legibilidade para anotações clínicas longas.
+- O histórico rápido ganhou controle de recolhimento e continua disponível durante a consulta, inclusive quando a tela reduz a navegação lateral.
+- Nenhuma migration, entidade clínica ou integração externa foi alterada nesta etapa.
+
+### Validação da etapa 2
+
+- 24/24 testes unitários focados em atendimento, rascunhos, contexto e workspace passaram.
+- O build de produção passou com `npm run build`.
+- O E2E no Chromium passou validando a abertura do atendimento, os cinco grupos da sidebar, o recolhimento/reabertura do histórico em viewport móvel e o autosave de avaliação corporal e plano alimentar.
+- A suíte completa `tests/e2e/clinical-records.spec.js` passou com 6/6 cenários, incluindo emissão de exames, classificação de item de receita, assinatura em lote BRy, evolução, anamnese e bloqueios de acesso.
+- A execução ampla filtrada por `clinical` teve 175 testes aprovados e 27 falhas já existentes concentradas no backend da assinatura BRy; nenhuma falha apontou para os arquivos desta etapa.
+- A agenda passou a oferecer navegação por dia, visão semanal e filtros de tipo, sempre derivados das consultas e cirurgias já carregadas; não houve escrita ou alteração de dados durante a navegação.
+- Receitas passaram a classificar cada item como medicamento, manipulado, injetável ou suplemento. A classificação é armazenada no JSON canônico do documento e mantém compatibilidade com itens antigos sem categoria.
+
 ## Decisões
 
 - O protótipo HTML anexado foi usado como referência de layout, hierarquia e navegação. Ele declara dados fictícios e ações de assinatura/envio simuladas; essas simulações não foram levadas para a aplicação real.

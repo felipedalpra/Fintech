@@ -5,21 +5,29 @@ import { encounterDraft } from '../lib/clinicalEncounterClient.js'
 import './ClinicalEncounterContext.css'
 
 const TOOLS = [
-  { id:'summary', label:'Anamnese', icon:'document', description:'Queixa principal, histórico e informações clínicas.' },
-  { id:'record', label:'Evolução clínica', icon:'document', description:'Registro clínico imutável e auditado.' },
-  { id:'prescription', label:'Prescrição', icon:'document', description:'Receitas independentes no atendimento.' },
-  { id:'exams', label:'Pedido de exames', icon:'document', description:'Emissão e histórico de pedidos.' },
-  { id:'nutrition', label:'Plano alimentar', icon:'document', description:'Rascunho revisável de refeições, restrições e suplementos.' },
-  { id:'goals', label:'Metas', icon:'check-circle', description:'Objetivos mensuráveis e acompanhamento.' },
-  { id:'energy', label:'Gasto energético', icon:'document', description:'Premissas e estimativa auxiliar para revisão médica.' },
-  { id:'orientations', label:'Orientações', icon:'document', description:'Cuidados, sinais de alerta e retorno.' },
-  { id:'treatment', label:'Plano e retorno', icon:'check-circle', description:'Conduta, sessões e retorno.' },
-  { id:'timeline', label:'Histórico', icon:'document', description:'Linha do tempo do paciente.' },
-  { id:'files', label:'Fotos e documentos', icon:'image', description:'Arquivos clínicos protegidos.' },
-  { id:'body', label:'Avaliação corporal', icon:'document', description:'Medidas, composição corporal e observações.' },
-  { id:'surgery', label:'Planejamento cirúrgico', icon:'document', description:'Planejamento pré e pós-operatório.' },
-  { id:'reports', label:'Laudos', icon:'document', description:'Rascunho de laudo para revisão antes da emissão.' },
-  { id:'certificates', label:'Atestados e declarações', icon:'document', description:'Rascunho documental para revisão antes da emissão.' },
+  { id:'summary', group:'consultation', label:'Anamnese', icon:'document', description:'Queixa principal, histórico e informações clínicas.' },
+  { id:'record', group:'consultation', label:'Evolução clínica', icon:'document', description:'Registro clínico imutável e auditado.' },
+  { id:'timeline', group:'consultation', label:'Histórico', icon:'document', description:'Linha do tempo do paciente.' },
+  { id:'prescription', group:'conduct', label:'Prescrição', icon:'document', description:'Receitas independentes no atendimento.' },
+  { id:'exams', group:'conduct', label:'Pedido de exames', icon:'document', description:'Emissão e histórico de pedidos.' },
+  { id:'nutrition', group:'conduct', label:'Plano alimentar', icon:'document', description:'Rascunho revisável de refeições, restrições e suplementos.' },
+  { id:'goals', group:'conduct', label:'Metas', icon:'check-circle', description:'Objetivos mensuráveis e acompanhamento.' },
+  { id:'energy', group:'conduct', label:'Gasto energético', icon:'document', description:'Premissas e estimativa auxiliar para revisão médica.' },
+  { id:'orientations', group:'conduct', label:'Orientações', icon:'document', description:'Cuidados, sinais de alerta e retorno.' },
+  { id:'treatment', group:'conduct', label:'Plano e retorno', icon:'check-circle', description:'Conduta, sessões e retorno.' },
+  { id:'body', group:'assessment', label:'Avaliação corporal', icon:'document', description:'Medidas, composição corporal e observações.' },
+  { id:'surgery', group:'surgery', label:'Planejamento cirúrgico', icon:'document', description:'Planejamento pré e pós-operatório.' },
+  { id:'files', group:'surgery', label:'Fotos e documentos', icon:'image', description:'Arquivos clínicos protegidos.' },
+  { id:'reports', group:'documents', label:'Laudos', icon:'document', description:'Rascunho de laudo para revisão antes da emissão.' },
+  { id:'certificates', group:'documents', label:'Atestados e declarações', icon:'document', description:'Rascunho documental para revisão antes da emissão.' },
+]
+
+const TOOL_GROUPS = [
+  { id:'consultation', label:'Consulta' },
+  { id:'conduct', label:'Conduta' },
+  { id:'assessment', label:'Avaliação' },
+  { id:'surgery', label:'Cirurgia' },
+  { id:'documents', label:'Documentos' },
 ]
 
 export function ClinicalConsultationWorkspace({ patient, profile, profileStatus, appointments, timeline, encounter, encounterLinks = [], encounterDocuments = {}, onExit, onFinish, onAutosaveState, onOpenTab, renderTool, renderHistory, alerts = [] }) {
@@ -34,6 +42,7 @@ export function ClinicalConsultationWorkspace({ patient, profile, profileStatus,
   const [finishing, setFinishing] = useState(false)
   const [reviewError, setReviewError] = useState('')
   const [showReview, setShowReview] = useState(false)
+  const [historyOpen, setHistoryOpen] = useState(true)
 
   useEffect(() => {
     if (!encounter?.id || !onAutosaveState || encounter.status === 'finalized') return undefined
@@ -50,8 +59,14 @@ export function ClinicalConsultationWorkspace({ patient, profile, profileStatus,
   }, [activeTool, encounter?.id, encounter?.status, onAutosaveState, orderedTools])
 
   function moveTool(index, direction) {
-    const nextIndex = index + direction
-    if (nextIndex < 0 || nextIndex >= orderedTools.length) return
+    const currentTool = orderedTools[index]
+    const groupIndexes = orderedTools.reduce((indexes, tool, toolIndex) => {
+      if (tool.group === currentTool?.group) indexes.push(toolIndex)
+      return indexes
+    }, [])
+    const groupPosition = groupIndexes.indexOf(index)
+    const nextIndex = groupIndexes[groupPosition + direction]
+    if (nextIndex === undefined) return
     setOrderedTools(current => {
       const next = [...current]
       const [item] = next.splice(index, 1)
@@ -92,28 +107,40 @@ export function ClinicalConsultationWorkspace({ patient, profile, profileStatus,
       <div className="clinical-consultation-body">
         <aside className="clinical-consultation-tools" aria-label="Ferramentas do atendimento">
           <div className="clinical-consultation-tools__heading"><span>Atendimento</span><small>Ferramentas</small></div>
-          {orderedTools.map((tool, index) => (
-            <div className="clinical-tool-row" key={tool.id}>
-              <button type="button" className={activeTool === tool.id ? 'is-active' : ''} onClick={() => setActiveTool(tool.id)} title={tool.description}><ClinicalIcon name={tool.icon} size={16} /><span>{tool.label}</span></button>
-              <div className="clinical-tool-order" aria-label={`Reordenar ${tool.label}`}><button type="button" onClick={() => moveTool(index, -1)} disabled={index === 0} aria-label={`Mover ${tool.label} para cima`}>↑</button><button type="button" onClick={() => moveTool(index, 1)} disabled={index === orderedTools.length - 1} aria-label={`Mover ${tool.label} para baixo`}>↓</button></div>
+          {TOOL_GROUPS.map(group => {
+            const groupTools = orderedTools.filter(tool => tool.group === group.id)
+            return <div className="clinical-tool-group" key={group.id}>
+              <div className="clinical-tool-group__label">{group.label}</div>
+              {groupTools.map((tool, groupPosition) => {
+                const index = orderedTools.findIndex(item => item.id === tool.id)
+                return <div className="clinical-tool-row" key={tool.id}>
+                  <button type="button" className={activeTool === tool.id ? 'is-active' : ''} onClick={() => setActiveTool(tool.id)} title={tool.description}><ClinicalIcon name={tool.icon} size={16} /><span>{tool.label}</span></button>
+                  <div className="clinical-tool-order" aria-label={`Reordenar ${tool.label}`}><button type="button" onClick={() => moveTool(index, -1)} disabled={groupPosition === 0} aria-label={`Mover ${tool.label} para cima`}>↑</button><button type="button" onClick={() => moveTool(index, 1)} disabled={groupPosition === groupTools.length - 1} aria-label={`Mover ${tool.label} para baixo`}>↓</button></div>
+                </div>
+              })}
             </div>
-          ))}
+          })}
           <div className="clinical-consultation-tools__footer">A ordem e a ferramenta ativa são salvas no atendimento e podem ser retomadas depois.</div>
         </aside>
 
         <div className="clinical-consultation-workspace__editor">{renderTool(active)}</div>
 
-        <aside className="clinical-consultation-history" aria-label="Contexto do paciente">
-          <div className="clinical-consultation-history__heading"><span>Contexto</span><strong>Histórico rápido</strong></div>
-          <div className="clinical-history-summary"><strong>{timeline?.length || 0}</strong><span>registros na linha do tempo</span></div>
-          {renderHistory ? renderHistory() : <p>O histórico clínico aparecerá aqui durante o atendimento.</p>}
-          <div className="clinical-encounter-linked-summary">
-            <strong>{encounterLinks.length}</strong>
-            <span>registros vinculados a este atendimento</span>
-            {encounterLinks.length > 0 && <div>{encounterLinks.slice(0, 5).map(link => <small key={link.id}>{linkedSourceLabels[link.source_type] || 'Registro clínico'}</small>)}</div>}
-            {encounterDocuments.total > 0 && <span>{encounterDocuments.total} documento(s): {encounterDocuments.signed} assinado(s), {encounterDocuments.pending} pendente(s)</span>}
-          </div>
-          <button type="button" className="clinical-history-link" onClick={() => onOpenTab('timeline')}>Abrir histórico completo →</button>
+        <aside className={`clinical-consultation-history${historyOpen ? ' is-open' : ' is-collapsed'}`} aria-label="Contexto do paciente">
+          <button type="button" className="clinical-history-toggle" onClick={() => setHistoryOpen(open => !open)} aria-expanded={historyOpen}>
+            <span><span className="clinical-eyebrow">Contexto</span><strong>Histórico rápido</strong></span>
+            <span aria-hidden="true">{historyOpen ? '−' : '+'}</span>
+          </button>
+          {historyOpen && <div className="clinical-consultation-history__content">
+            <div className="clinical-history-summary"><strong>{timeline?.length || 0}</strong><span>registros na linha do tempo</span></div>
+            {renderHistory ? renderHistory() : <p>O histórico clínico aparecerá aqui durante o atendimento.</p>}
+            <div className="clinical-encounter-linked-summary">
+              <strong>{encounterLinks.length}</strong>
+              <span>registros vinculados a este atendimento</span>
+              {encounterLinks.length > 0 && <div>{encounterLinks.slice(0, 5).map(link => <small key={link.id}>{linkedSourceLabels[link.source_type] || 'Registro clínico'}</small>)}</div>}
+              {encounterDocuments.total > 0 && <span>{encounterDocuments.total} documento(s): {encounterDocuments.signed} assinado(s), {encounterDocuments.pending} pendente(s)</span>}
+            </div>
+            <button type="button" className="clinical-history-link" onClick={() => onOpenTab('timeline')}>Abrir histórico completo →</button>
+          </div>}
         </aside>
       </div>
 

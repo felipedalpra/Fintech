@@ -551,7 +551,7 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
       {moduleView === 'protocols' && <ClinicalProtocols ownerId={ownerId} patients={patients} canManage={isOwner || role === 'admin'} canPrescribe={canIssueClinicalPrescription(role, { clinicalAccess })} onApplyProtocol={applyProtocolToPatient} onClose={() => navigateModule('today')} />}
       {moduleView === 'today' && <>
         <ClinicalTodayInsights index={workspaceIndex} loading={workspaceStatus === 'loading'} unavailableSources={workspaceSources.unavailableSources} onNavigate={navigateModule} onRefresh={loadWorkspaceIndex} />
-        <DayAgenda date={currentDate} schedule={daySchedule} patients={patients} loading={loading} onAppointment={openAppointment} onPatient={(patient) => selectPatient(patient, 'overview')} />
+        <DayAgenda date={currentDate} schedule={daySchedule} data={data} patients={patients} loading={loading} onDateChange={setCurrentDate} onAppointment={openAppointment} onPatient={(patient) => selectPatient(patient, 'overview')} />
       </>}
       {moduleView === 'patients' && <ClinicalPatientsView index={workspaceIndex} loading={loading || workspaceStatus === 'loading'} unavailableSources={workspaceSources.unavailableSources} onOpenPatient={selectPatient} onRefresh={() => { loadPatients(); loadWorkspaceIndex() }} />}
       {moduleView === 'pending' && <ClinicalPendingView index={workspaceIndex} loading={workspaceStatus === 'loading'} unavailableSources={workspaceSources.unavailableSources} onOpenPatient={selectPatient} onRefresh={loadWorkspaceIndex} />}
@@ -657,35 +657,84 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
   )
 }
 
-function DayAgenda({ date, schedule, patients, loading, onAppointment, onPatient }) {
+function shiftClinicalDate(date, amount) {
+  const shifted = new Date(`${date}T12:00:00`)
+  shifted.setDate(shifted.getDate() + amount)
+  return shifted.toISOString().slice(0, 10)
+}
+
+function startOfClinicalWeek(date) {
+  const current = new Date(`${date}T12:00:00`)
+  const day = current.getDay() || 7
+  current.setDate(current.getDate() - day + 1)
+  return current.toISOString().slice(0, 10)
+}
+
+function clinicalDayShortLabel(date) {
+  return new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { weekday:'short', day:'2-digit', month:'2-digit' })
+}
+
+function DayAgenda({ date, schedule, data, patients, loading, onDateChange, onAppointment, onPatient }) {
+  const [view, setView] = useState('day')
+  const [typeFilter, setTypeFilter] = useState('all')
   const dateLabel = new Date(`${date}T12:00:00`).toLocaleDateString('pt-BR', { weekday:'long', day:'2-digit', month:'long' })
+  const filteredSchedule = schedule.filter(item => typeFilter === 'all' || item.kind === typeFilter)
+  const weekStart = startOfClinicalWeek(date)
+  const weekDays = Array.from({ length:7 }, (_, index) => shiftClinicalDate(weekStart, index))
+  const weekSchedules = weekDays.map(day => ({ date:day, schedule:buildClinicalDaySchedule(data, day).filter(item => typeFilter === 'all' || item.kind === typeFilter) }))
+  const todayDate = today()
+  const totalWeekAppointments = weekSchedules.reduce((total, item) => total + item.schedule.length, 0)
+
   return (
     <section className="clinical-day" data-testid="clinical-day-agenda">
       <header className="clinical-day__header">
-        <div><span>Atendimentos de hoje</span><h2>{dateLabel}</h2></div>
-        <div className="clinical-day__summary"><strong>{schedule.length}</strong><span>na agenda</span></div>
+        <div><span>Agenda clínica</span><h2>{view === 'day' ? dateLabel : `Semana de ${clinicalDayShortLabel(weekStart)}`}</h2></div>
+        <div className="clinical-day__controls">
+          <div className="clinical-day__navigation" aria-label="Navegação da agenda">
+            <button type="button" aria-label="Dia anterior" onClick={() => onDateChange(shiftClinicalDate(date, view === 'week' ? -7 : -1))}>←</button>
+            <button type="button" className="is-today" onClick={() => onDateChange(todayDate)}>Hoje</button>
+            <button type="button" aria-label="Próximo dia" onClick={() => onDateChange(shiftClinicalDate(date, view === 'week' ? 7 : 1))}>→</button>
+          </div>
+          <div className="clinical-day__views" role="tablist" aria-label="Visualização da agenda">
+            <button type="button" role="tab" aria-selected={view === 'day'} className={view === 'day' ? 'is-active' : ''} onClick={() => setView('day')}>Dia</button>
+            <button type="button" role="tab" aria-selected={view === 'week'} className={view === 'week' ? 'is-active' : ''} onClick={() => setView('week')}>Semana</button>
+          </div>
+          <div className="clinical-day__summary"><strong>{view === 'day' ? filteredSchedule.length : totalWeekAppointments}</strong><span>na agenda</span></div>
+        </div>
       </header>
 
-      {schedule.length > 0 ? (
+      <div className="clinical-agenda-filters" aria-label="Filtros da agenda">
+        <span>Mostrar</span>
+        {[['all', 'Todos'], ['consultation', 'Consultas'], ['surgery', 'Cirurgias']].map(([value, label]) => <button key={value} type="button" className={typeFilter === value ? 'is-active' : ''} onClick={() => setTypeFilter(value)}>{label}</button>)}
+      </div>
+
+      {view === 'day' && filteredSchedule.length > 0 ? (
         <div className="clinical-agenda-list">
-          {schedule.map((item, index) => (
+          {filteredSchedule.map((item, index) => (
             <button key={item.id} type="button" onClick={() => onAppointment(item)} className="clinical-agenda-row">
               <span className="clinical-agenda-row__time">{item.time || '—'}</span>
               <span className={`clinical-agenda-row__marker is-${item.kind}`} />
-              <span className="clinical-agenda-row__body"><strong>{item.patientName}</strong><small>{item.label} · {item.durationMinutes} min</small></span>
+              <span className="clinical-agenda-row__body"><strong>{item.patientName}</strong><small>{item.label} · {item.durationMinutes} min · {item.status}</small></span>
               <span className="clinical-agenda-row__position">{String(index + 1).padStart(2, '0')}</span>
               <span className="clinical-agenda-row__action">Abrir ficha →</span>
             </button>
           ))}
         </div>
+      ) : view === 'week' ? (
+        <div className="clinical-week-agenda" role="grid" aria-label="Agenda semanal">
+          {weekSchedules.map(({ date:day, schedule:items }) => <div className={`clinical-week-day${day === todayDate ? ' is-today' : ''}`} role="gridcell" key={day}>
+            <header><span>{clinicalDayShortLabel(day)}</span><strong>{items.length}</strong></header>
+            <div>{items.length > 0 ? items.map(item => <button key={item.id} type="button" onClick={() => onAppointment(item)} className={`clinical-week-event is-${item.kind}`}><strong>{item.time || '—'}</strong><span>{item.patientName}</span><small>{item.label}</small></button>) : <span className="clinical-week-empty">Livre</span>}</div>
+          </div>)}
+        </div>
       ) : (
         <div className="clinical-agenda-empty">
           <div className="clinical-agenda-empty__icon"><ClinicalIcon name="check-circle" size={22} /></div>
-          <div><strong>Nenhum atendimento na agenda de hoje</strong><span>Use a busca acima ou abra um dos pacientes recentes.</span></div>
+          <div><strong>Nenhum atendimento nesta visualização</strong><span>Use a busca acima ou abra um dos pacientes recentes.</span></div>
         </div>
       )}
 
-      {schedule.length === 0 && !loading && patients.length > 0 && (
+      {filteredSchedule.length === 0 && view === 'day' && !loading && patients.length > 0 && (
         <div className="clinical-recent-patients">
           <div className="clinical-section-label">Pacientes disponíveis</div>
           <div>

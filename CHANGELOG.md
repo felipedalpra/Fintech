@@ -7,6 +7,11 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ## [Unreleased] - 2026-11-25
 
+### Changed
+- Itens de receitas agora possuem categoria clínica (medicamento, manipulado, injetável ou suplemento), preservada no `document_data` e exibida também na impressão, sem alterar o contrato das receitas existentes (`src/lib/clinicalDocuments.js`, `src/components/ClinicalDocuments.jsx`, `tests/unit/clinicalDocuments.spec.js`).
+- A agenda clínica ganhou navegação por dia, atalho para hoje, filtros por consultas/cirurgias e visualização semanal com os atendimentos já existentes na agenda; a abertura da ficha continua exigindo o vínculo real com o paciente (`src/components/ClinicalRecords.jsx`, `src/components/ClinicalRecords.css`, `tests/e2e/clinical-records.spec.js`).
+- O workspace clínico agora organiza as ferramentas por contexto (Consulta, Conduta, Avaliação, Cirurgia e Documentos), mantém o reordenamento persistido dentro de cada grupo e permite recolher o histórico rápido sem sair do atendimento. A área central de edição ganhou mais largura e os campos de anotação passaram a ter maior altura e legibilidade (`src/components/ClinicalConsultationWorkspace.jsx`, `src/components/ClinicalConsultationWorkspace.css`, `src/components/ClinicalEncounterDraftTool.css`).
+
 ### Added
 - O workspace de atendimento passou a oferecer rascunhos persistidos para avaliação corporal, plano alimentar, metas, gasto energético, orientações, planejamento cirúrgico, laudos e atestados/declarações, todos com autosave versionado e revisão explícita antes de qualquer emissão.
 - A cobertura E2E do atendimento clínico valida a abertura do workspace e o autosave independente de duas ferramentas complementares no mesmo rascunho.
