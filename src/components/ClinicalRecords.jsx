@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { C } from '../theme.js'
 import { Btn } from './UI.jsx'
@@ -37,6 +37,12 @@ import { buildClinicalWorkspaceIndex } from '../lib/clinicalWorkspaceIndex.js'
 import { emptyClinicalWorkspaceSources, loadClinicalWorkspaceSources } from '../lib/clinicalWorkspaceIndexClient.js'
 import { buildProtocolAnamnesisDraft } from '../lib/clinicalProtocols.js'
 import { buildClinicalPatientIdentity } from '../lib/clinicalPatientIdentity.js'
+import {
+  finalizeClinicalEncounter,
+  getClinicalEncounter,
+  saveClinicalEncounter,
+  startOrResumeClinicalEncounter,
+} from '../lib/clinicalEncounterClient.js'
 import './ClinicalRecords.css'
 import './ClinicalRecordsReadability.css'
 import './ClinicalRevamp.css'
@@ -76,6 +82,9 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
   const [error, setError] = useState('')
   const [tab, setTab] = useState('overview')
   const [consultationWorkspace, setConsultationWorkspace] = useState(false)
+  const [encounter, setEncounter] = useState(null)
+  const [encounterStatus, setEncounterStatus] = useState('idle')
+  const [selectedAppointment, setSelectedAppointment] = useState(null)
   const [clinicalProfile, setClinicalProfile] = useState(null)
   const [anamnesisDraft, setAnamnesisDraft] = useState(null)
   const [protocolApplication, setProtocolApplication] = useState(null)
@@ -130,6 +139,9 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
   useEffect(() => {
     setModuleView(initialView)
     setSelected(null)
+    setEncounter(null)
+    setEncounterStatus('idle')
+    setSelectedAppointment(null)
     setClinicalProfile(null)
     setProtocolApplication(null)
     setDocumentDraftType('')
@@ -145,6 +157,33 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
     if (initialView === 'protocols') setWorkspaceStatus('ready')
     else loadWorkspaceIndex()
   }, [ownerId, initialView])
+
+  useEffect(() => {
+    const encounterId = new URLSearchParams(location.search).get('encounter')
+    if (!encounterId || !patients.length || selected || encounterStatus === 'loading') return
+    let active = true
+    setEncounterStatus('loading')
+    getClinicalEncounter(encounterId)
+      .then(loadedEncounter => {
+        if (!active) return
+        const patient = patients.find(item => item.id === loadedEncounter.patient_id)
+        if (!patient) throw new Error('O paciente deste atendimento não está disponível para esta clínica.')
+        selectPatient(patient, 'overview', {
+          appointment:loadedEncounter.source_id
+            ? daySchedule.find(item => item.sourceId === loadedEncounter.source_id) || null
+            : null,
+        })
+        setEncounter(loadedEncounter)
+        setEncounterStatus('ready')
+        setConsultationWorkspace(loadedEncounter.status !== 'finalized')
+      })
+      .catch(nextError => {
+        if (!active) return
+        setEncounterStatus('error')
+        setError(nextError.message || 'Não foi possível recuperar o atendimento clínico.')
+      })
+    return () => { active = false }
+  }, [location.search, patients, selected, encounterStatus, daySchedule])
 
   useEffect(() => {
     let active = true
@@ -300,6 +339,10 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
     setProtocolApplication(options.protocolApplication || null)
     setDocumentDraftType(options.documentType || '')
     setAssetDraftAction(options.assetAction || '')
+    setSelectedAppointment(options.appointment || null)
+    setEncounter(null)
+    setEncounterStatus('idle')
+    setConsultationWorkspace(false)
     setOpenAttempt(value => value + 1)
     setSelected(patient)
     setTab(initialTab)
@@ -308,11 +351,34 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
     setError('')
   }
 
-  function enterConsultationWorkspace(patient = selected) {
+  async function enterConsultationWorkspace(patient = selected) {
     if (!patient) return
     if (patient.id !== selected?.id) selectPatient(patient, 'overview')
-    setConsultationWorkspace(true)
+    setEncounterStatus('loading')
+    setError('')
+    try {
+      const nextEncounter = await startOrResumeClinicalEncounter({
+        patientId:patient.id,
+        sourceType:selectedAppointment?.kind || 'standalone',
+        sourceId:selectedAppointment?.sourceId || null,
+        initialState:{ activeTool:'summary' },
+      })
+      setEncounter(nextEncounter)
+      setEncounterStatus('ready')
+      setConsultationWorkspace(true)
+      navigate(`${location.pathname}?encounter=${encodeURIComponent(nextEncounter.id)}`, { replace:true })
+    } catch (nextError) {
+      setEncounterStatus('error')
+      setError(nextError.message || 'Não foi possível iniciar o atendimento no servidor.')
+    }
   }
+
+  const autosaveEncounter = useCallback(async patch => {
+    if (!encounter?.id) return null
+    const saved = await saveClinicalEncounter(encounter.id, patch, null)
+    setEncounter(saved)
+    return saved
+  }, [encounter?.id])
 
   function applyProtocolToPatient({ patient, destination, version }) {
     const application = { id:uid(), destination, version }
@@ -339,7 +405,7 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
       setError('Este atendimento não está vinculado a um paciente ativo. Selecione o cadastro correto pela busca; a agenda não abrirá prontuários automaticamente pelo nome.')
       return
     }
-    selectPatient(patient, 'record')
+    selectPatient(patient, 'record', { appointment:item })
   }
 
   function navigateModule(view) {
@@ -356,6 +422,9 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
     setProfileStatus('idle')
     setTab('overview')
     setConsultationWorkspace(false)
+    setEncounter(null)
+    setEncounterStatus('idle')
+    setSelectedAppointment(null)
     setError('')
     navigate(`/app/${route}`)
   }
@@ -458,9 +527,24 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
               profileStatus={profileStatus}
               appointments={selectedAppointments}
               timeline={selectedTimeline}
-              onExit={() => setConsultationWorkspace(false)}
-              onFinish={() => setConsultationWorkspace(false)}
-              onOpenTab={tabId => { setConsultationWorkspace(false); setTab(tabId) }}
+              encounter={encounter}
+              onExit={() => {
+                setConsultationWorkspace(false)
+                if (location.search) navigate(location.pathname, { replace:true })
+              }}
+              onAutosaveState={autosaveEncounter}
+              onFinish={async () => {
+                const finalized = await finalizeClinicalEncounter(encounter.id)
+                setEncounter(finalized)
+                setEncounterStatus('ready')
+                setConsultationWorkspace(false)
+                if (location.search) navigate(location.pathname, { replace:true })
+              }}
+              onOpenTab={tabId => {
+                setConsultationWorkspace(false)
+                setTab(tabId)
+                if (location.search) navigate(location.pathname, { replace:true })
+              }}
               renderTool={renderConsultationTool}
               renderHistory={() => <div className="clinical-history-items">{selectedTimeline.slice(0, 5).map(item => <div key={item.id || `${item.date}-${item.label}`}><strong>{item.label}</strong><small>{item.date || 'Sem data'}</small></div>)}</div>}
             />

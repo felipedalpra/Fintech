@@ -26,6 +26,28 @@ test('abre a agenda do dia sem duplicar no conteúdo os módulos do menu lateral
   await page.route('**/rest/v1/patients*', route => route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify([{ id:'patient-agenda', full_name:'Ana Agenda', date_of_birth:'1990-04-10', phone:'11999990000', active:true }]) }))
   await page.route('**/rest/v1/patient_clinical_profiles*', route => route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify({ patient_id:'patient-agenda', user_id:'e2e-user-id', allergies:'Dipirona', consent_signed:false }) }))
   await page.route('**/rest/v1/rpc/log_clinical_record_access*', route => route.fulfill({ status:200, contentType:'application/json', body:'true' }))
+  let encounterVersion = 0
+  const encounterPayload = () => ({
+    id:'encounter-agenda',
+    user_id:'e2e-user-id',
+    patient_id:'patient-agenda',
+    source_type:'consultation',
+    source_id:'consultation-agenda',
+    status:'active',
+    draft:{ activeTool:'summary' },
+    version:encounterVersion,
+    started_at:'2026-11-30T12:00:00Z',
+    last_saved_at:'2026-11-30T12:00:00Z',
+  })
+  await page.route('**/rest/v1/rpc/start_or_resume_clinical_encounter*', route => route.fulfill({
+    status:200,
+    contentType:'application/json',
+    body:JSON.stringify({ encounter:encounterPayload(), resumed:false }),
+  }))
+  await page.route('**/rest/v1/rpc/save_clinical_encounter*', async route => {
+    encounterVersion += 1
+    await route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify({ ...encounterPayload(), draft:{ activeTool:'summary', toolsOrder:['summary','record','prescription','exams','treatment','timeline','files','body','surgery'] } }) })
+  })
   await page.route('**/rest/v1/rpc/list_clinical_workspace_record_metadata*', async route => {
     await recordMetadataGate
     await route.fulfill({ status:200, contentType:'application/json', body:'[]' })
