@@ -29,3 +29,8 @@ test('rascunho e validado como objeto JSON e nao aceita conteúdo arbitrário', 
   expect(sql).toContain("jsonb_typeof(coalesce(p_initial_state, '{}'::jsonb)) <> 'object'")
   expect(sql).toContain("jsonb_typeof(p_patch) <> 'object'")
 })
+
+test('autosave de ferramentas faz merge por chave sem apagar outro rascunho', () => {
+  expect(sql).toContain("if p_patch ? 'toolDrafts' and jsonb_typeof(p_patch->'toolDrafts') = 'object' then")
+  expect(sql).toContain("coalesce(encounter_row.draft->'toolDrafts', '{}'::jsonb) || (p_patch->'toolDrafts')")
+})

@@ -334,6 +334,12 @@ begin
   end if;
 
   next_draft := encounter_row.draft || p_patch;
+  if p_patch ? 'toolDrafts' and jsonb_typeof(p_patch->'toolDrafts') = 'object' then
+    next_draft := next_draft || jsonb_build_object(
+      'toolDrafts',
+      coalesce(encounter_row.draft->'toolDrafts', '{}'::jsonb) || (p_patch->'toolDrafts')
+    );
+  end if;
   next_version := encounter_row.version + 1;
   update public.clinical_encounters
   set draft = next_draft,

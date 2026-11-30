@@ -37,6 +37,7 @@ import { buildClinicalWorkspaceIndex } from '../lib/clinicalWorkspaceIndex.js'
 import { emptyClinicalWorkspaceSources, loadClinicalWorkspaceSources } from '../lib/clinicalWorkspaceIndexClient.js'
 import { buildProtocolAnamnesisDraft } from '../lib/clinicalProtocols.js'
 import { buildClinicalPatientIdentity } from '../lib/clinicalPatientIdentity.js'
+import { mergeClinicalEncounterPatch } from '../lib/clinicalEncounterDraft.js'
 import {
   finalizeClinicalEncounter,
   getClinicalEncounter,
@@ -50,6 +51,7 @@ import './ClinicalRecordsReadability.css'
 import './ClinicalRevamp.css'
 import './ClinicalConsultationWorkspace.css'
 import { ClinicalConsultationWorkspace } from './ClinicalConsultationWorkspace.jsx'
+import { ClinicalEncounterDraftTool } from './ClinicalEncounterDraftTool.jsx'
 
 const CLINICAL_MODULE_ROUTES = {
   today:'clinical-records',
@@ -379,7 +381,7 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
 
   const autosaveEncounter = useCallback(async patch => {
     if (!encounter?.id) return null
-    const saved = await saveClinicalEncounter(encounter.id, patch, null)
+    const saved = await saveClinicalEncounter(encounter.id, mergeClinicalEncounterPatch(encounter, patch), null)
     setEncounter(saved)
     return saved
   }, [encounter?.id])
@@ -498,7 +500,9 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
   }
 
   function renderConsultationTool(tool) {
-    if (tool.id === 'body' || tool.id === 'surgery') return <div className="clinical-empty-panel"><h3>{tool.label}</h3><p>{tool.description}</p><p>Habilite esta ferramenta nas configurações clínicas para disponibilizá-la no atendimento.</p></div>
+    if (['body', 'nutrition', 'goals', 'energy', 'orientations', 'surgery', 'reports', 'certificates'].includes(tool.id)) {
+      return <ClinicalEncounterDraftTool tool={tool} encounter={encounter} onAutosaveState={autosaveEncounter} />
+    }
     if (tool.id === 'summary') {
       if (profileStatus === 'loading') return <div className="clinical-loading">Carregando anamnese…</div>
       if (profileStatus === 'error') return <div className="clinical-empty-panel">Anamnese indisponível no momento.</div>

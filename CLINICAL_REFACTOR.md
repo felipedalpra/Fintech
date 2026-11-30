@@ -20,7 +20,8 @@
 ### Validação da etapa 1
 
 - 2/2 cenários E2E executados nesta etapa passaram: entrada pelo atendimento da agenda e gravação imutável de evolução com o editor rico.
-- 55/55 testes unitários clínicos focados passaram, incluindo o contrato das migrations de atendimento, vínculos e contexto, além da sanitização do editor rico.
+- O cenário E2E do workspace também cobre avaliação corporal e plano alimentar, confirmando que dois rascunhos persistem juntos sem sobrescrita.
+- 59/59 testes unitários clínicos focados passaram, incluindo o contrato das migrations de atendimento, vínculos e contexto, a sanitização do editor rico e a persistência dos rascunhos das ferramentas complementares.
 - `npm run build` passou.
 - `supabase db lint --local --level error --fail-on error` não pôde ser concluído porque não há Postgres local escutando em `127.0.0.1:54322`; a migration ainda não foi aplicada nem validada contra o banco real.
 - A suíte completa de `clinical-records.spec.js` ainda possui uma falha de assinatura BRy já existente (o teste espera a ação mesmo com a integração desabilitada) e uma ocorrência intermitente de carregamento da agenda; o cenário da agenda passou quando executado isoladamente e junto dos cenários essenciais.
@@ -35,6 +36,8 @@
 - A migration `clinical_encounter_context.sql` expõe somente os vínculos do atendimento atual, permitindo revisão contextual sem abrir uma nova busca ampla de dados clínicos.
 - A revisão consulta os últimos estados de assinatura apenas dos documentos vinculados ao atendimento; assinatura, impressão e compartilhamento continuam separados e não são disparados pelo fechamento.
 - A Central de Documentos agora imprime ou abre o fluxo nativo de “Salvar como PDF” para pedidos e receitas usando os dados persistidos do próprio documento. PDFs anexados não são copiados: continuam sendo visualizados pela área privada de arquivos.
+- As ferramentas complementares do workspace deixaram de ser placeholders: avaliação corporal, plano alimentar, metas, gasto energético, orientações, planejamento cirúrgico, laudos e atestados usam o rascunho versionado do atendimento com indicação clara de revisão; não há emissão automática nem conduta confirmada pelo modelo.
+- A RPC de autosave também faz merge por ferramenta no banco, evitando que gravações concorrentes substituam rascunhos de outra ferramenta; a correção incremental está em `supabase/clinical_encounter_tool_drafts.sql`.
 
 ## Reaproveitamento identificado
 

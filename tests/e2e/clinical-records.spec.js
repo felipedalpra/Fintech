@@ -27,6 +27,7 @@ test('abre a agenda do dia sem duplicar no conteúdo os módulos do menu lateral
   await page.route('**/rest/v1/patient_clinical_profiles*', route => route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify({ patient_id:'patient-agenda', user_id:'e2e-user-id', allergies:'Dipirona', consent_signed:false }) }))
   await page.route('**/rest/v1/rpc/log_clinical_record_access*', route => route.fulfill({ status:200, contentType:'application/json', body:'true' }))
   let encounterVersion = 0
+  let encounterDraft = { activeTool:'summary' }
   const encounterPayload = () => ({
     id:'encounter-agenda',
     user_id:'e2e-user-id',
@@ -34,7 +35,7 @@ test('abre a agenda do dia sem duplicar no conteúdo os módulos do menu lateral
     source_type:'consultation',
     source_id:'consultation-agenda',
     status:'active',
-    draft:{ activeTool:'summary' },
+    draft:encounterDraft,
     version:encounterVersion,
     started_at:'2026-11-30T12:00:00Z',
     last_saved_at:'2026-11-30T12:00:00Z',
@@ -45,8 +46,13 @@ test('abre a agenda do dia sem duplicar no conteúdo os módulos do menu lateral
     body:JSON.stringify({ encounter:encounterPayload(), resumed:false }),
   }))
   await page.route('**/rest/v1/rpc/save_clinical_encounter*', async route => {
+    const payload = await route.request().postDataJSON()
+    const patch = payload.p_patch || {}
+    const previousToolDrafts = encounterDraft.toolDrafts || {}
+    encounterDraft = { ...encounterDraft, ...patch }
+    if (patch.toolDrafts) encounterDraft.toolDrafts = { ...previousToolDrafts, ...patch.toolDrafts }
     encounterVersion += 1
-    await route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify({ ...encounterPayload(), draft:{ activeTool:'summary', toolsOrder:['summary','record','prescription','exams','treatment','timeline','files','body','surgery'] } }) })
+    await route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify(encounterPayload()) })
   })
   await page.route('**/rest/v1/rpc/list_clinical_encounter_links*', route => route.fulfill({ status:200, contentType:'application/json', body:'[]' }))
   await page.route('**/rest/v1/rpc/list_clinical_workspace_record_metadata*', async route => {
@@ -74,7 +80,7 @@ test('abre a agenda do dia sem duplicar no conteúdo os módulos do menu lateral
   await expect(page.getByText('Atualizando…', { exact:true })).toHaveCount(0)
   await page.goto('/app/clinical-records')
   await expect(page).toHaveURL(/\/app\/clinical-records$/)
-  await expect(page.getByRole('button', { name:/09:30.*Ana Agenda.*Avaliação/ })).toBeVisible()
+  await expect(page.getByRole('button', { name:/09:30.*Ana Agenda.*Avaliação/ })).toBeVisible({ timeout:10000 })
   await page.getByRole('button', { name:/09:30.*Ana Agenda.*Avaliação/ }).click()
 
   await expect(page.getByRole('heading', { name:'Ana Agenda' })).toBeVisible()
@@ -83,6 +89,18 @@ test('abre a agenda do dia sem duplicar no conteúdo os módulos do menu lateral
   await expect(page.getByTestId('clinical-consultation-workspace')).toBeVisible()
   await expect(page.getByRole('button', { name:'Prescrição', exact:true })).toBeVisible()
   await expect(page.locator('.clinical-consultation-history')).toContainText('Histórico rápido')
+  await page.getByRole('button', { name:'Avaliação corporal', exact:true }).click()
+  await expect(page.getByTestId('clinical-draft-tool-body')).toBeVisible()
+  await page.getByLabel('Peso (kg)').fill('68.4')
+  await page.getByLabel('Altura (cm)').fill('165')
+  await expect(page.getByTestId('clinical-draft-tool-body')).toContainText('25.1')
+  await expect(page.getByTestId('clinical-draft-tool-body')).toContainText('Salvo no servidor', { timeout:10000 })
+  await expect.poll(() => encounterDraft.toolDrafts?.body?.height).toBe('165')
+  await page.getByRole('button', { name:'Plano alimentar', exact:true }).click()
+  await page.getByRole('textbox', { name:'Plano alimentar', exact:true }).fill('Refeições fracionadas')
+  await expect(page.getByTestId('clinical-draft-tool-nutrition')).toContainText('Salvo no servidor', { timeout:10000 })
+  await expect.poll(() => encounterDraft.toolDrafts?.nutrition?.meals).toBe('Refeições fracionadas')
+  expect(encounterDraft.toolDrafts).toMatchObject({ body:{ weight:'68.4', height:'165' }, nutrition:{ meals:'Refeições fracionadas' } })
   await page.getByRole('button', { name:'Evolução clínica', exact:true }).click()
   await expect(page.getByTestId('medical-record')).toBeVisible()
   await page.getByRole('button', { name:'Voltar para a ficha' }).click()

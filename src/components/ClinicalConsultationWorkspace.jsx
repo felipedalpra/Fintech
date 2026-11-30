@@ -9,11 +9,17 @@ const TOOLS = [
   { id:'record', label:'Evolução clínica', icon:'document', description:'Registro clínico imutável e auditado.' },
   { id:'prescription', label:'Prescrição', icon:'document', description:'Receitas independentes no atendimento.' },
   { id:'exams', label:'Pedido de exames', icon:'document', description:'Emissão e histórico de pedidos.' },
+  { id:'nutrition', label:'Plano alimentar', icon:'document', description:'Rascunho revisável de refeições, restrições e suplementos.' },
+  { id:'goals', label:'Metas', icon:'check-circle', description:'Objetivos mensuráveis e acompanhamento.' },
+  { id:'energy', label:'Gasto energético', icon:'document', description:'Premissas e estimativa auxiliar para revisão médica.' },
+  { id:'orientations', label:'Orientações', icon:'document', description:'Cuidados, sinais de alerta e retorno.' },
   { id:'treatment', label:'Plano e retorno', icon:'check-circle', description:'Conduta, sessões e retorno.' },
   { id:'timeline', label:'Histórico', icon:'document', description:'Linha do tempo do paciente.' },
   { id:'files', label:'Fotos e documentos', icon:'image', description:'Arquivos clínicos protegidos.' },
-  { id:'body', label:'Avaliação corporal', icon:'document', description:'Ferramenta disponível na configuração da clínica.' },
-  { id:'surgery', label:'Planejamento cirúrgico', icon:'document', description:'Ferramenta disponível na configuração da clínica.' },
+  { id:'body', label:'Avaliação corporal', icon:'document', description:'Medidas, composição corporal e observações.' },
+  { id:'surgery', label:'Planejamento cirúrgico', icon:'document', description:'Planejamento pré e pós-operatório.' },
+  { id:'reports', label:'Laudos', icon:'document', description:'Rascunho de laudo para revisão antes da emissão.' },
+  { id:'certificates', label:'Atestados e declarações', icon:'document', description:'Rascunho documental para revisão antes da emissão.' },
 ]
 
 export function ClinicalConsultationWorkspace({ patient, profile, profileStatus, appointments, timeline, encounter, encounterLinks = [], encounterDocuments = {}, onExit, onFinish, onAutosaveState, onOpenTab, renderTool, renderHistory, alerts = [] }) {
