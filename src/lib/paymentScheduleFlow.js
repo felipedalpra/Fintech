@@ -5,6 +5,25 @@ import { decodePaymentMethod } from './paymentMethodCodec.js'
 // Mantê-lo fora dos dois módulos evita dependência circular na Fase 10.
 export function paymentScheduleFlow(totalValueRaw, item) {
   const totalValue = Math.max(0, Number(totalValueRaw || 0))
+  const canceled = item?.paymentStatus === 'cancelado'
+  const rawSignalAmount = Math.max(0, Number(item?.signalAmount || 0))
+  const signalAmount = !canceled && item?.signalDate && rawSignalAmount > 0
+    ? Math.min(totalValue, rawSignalAmount)
+    : 0
+  const scheduledTotal = Math.max(0, totalValue - signalAmount)
+  const signal = signalAmount > 0 ? {
+    index:-1,
+    date:String(item.signalDate),
+    dueDate:String(item.signalDate),
+    settlementDate:String(item.signalDate),
+    amount:signalAmount,
+    feesAmount:0,
+    interestAmount:0,
+    discountAmount:0,
+    method:String(item.signalPaymentMethod || 'pix'),
+    financialAccountId:item.signalFinancialAccountId || null,
+    isSignal:true,
+  } : null
   const decoded = decodePaymentMethod(item?.paymentMethod)
   const schedule = decoded.paymentScheduleMode === 'duas_datas' && Array.isArray(decoded.payments)
     ? decoded.payments
@@ -25,6 +44,12 @@ export function paymentScheduleFlow(totalValueRaw, item) {
   // de `paymentStatus = pago` de ressuscitar a parcela depois do estorno.
   const hasExplicitSettlements = Object.keys(settlements).length > 0
 
+  const withSignal = result => ({
+    ...result,
+    paidInstallments:signal ? [signal, ...(result.paidInstallments || [])] : (result.paidInstallments || []),
+    paidAmount:Math.min(totalValue, Number(result.paidAmount || 0) + signalAmount),
+  })
+
   const withSettlement = entry => {
     const settlement = settlements[String(entry.index + 1)]
     if (!settlement?.receivedDate || settlement?.status === 'reversed') return { ...entry, dueDate:entry.date, settlementDate:null }
@@ -44,32 +69,32 @@ export function paymentScheduleFlow(totalValueRaw, item) {
   if (schedule.length === 0) {
     const explicit = settlements['1']
     const explicitActive = Boolean(explicit?.receivedDate && explicit?.status !== 'reversed')
-    const explicitAmount = explicitActive ? Math.min(totalValue, Math.max(0, Number(explicit?.amount ?? totalValue))) : 0
-    const partial = explicitActive && explicitAmount > 0 && explicitAmount < totalValue
+    const explicitAmount = explicitActive ? Math.min(scheduledTotal, Math.max(0, Number(explicit?.amount ?? scheduledTotal))) : 0
+    const partial = explicitActive && explicitAmount > 0 && explicitAmount < scheduledTotal
     const paid = (explicitActive && !partial) || (!hasExplicitSettlements && ['pago', 'recebido'].includes(item?.paymentStatus))
     const dueDate = item?.forecastPaymentDate || item?.dueDate || item?.date
     const settlementDate = explicit?.receivedDate || item?.paymentDate || item?.receivedDate || dueDate
     if (partial) {
-      return {
+      return withSignal({
         hasSchedule:false,
         installments:[],
         paidInstallments:[{ index:0, date:dueDate, dueDate, settlementDate, amount:explicitAmount, feesAmount:Number(explicit?.feesAmount || 0), interestAmount:Number(explicit?.interestAmount || 0), discountAmount:Number(explicit?.discountAmount || 0), method:explicit?.method || decoded.paymentMethod || '', financialAccountId:explicit?.financialAccountId || item?.financialAccountId || null }],
-        openInstallments:[{ index:1, date:dueDate, dueDate, settlementDate:null, amount:Math.max(0, totalValue - explicitAmount), method:decoded.paymentMethod || '', financialAccountId:item?.financialAccountId || null }],
+        openInstallments:scheduledTotal - explicitAmount > 0 ? [{ index:1, date:dueDate, dueDate, settlementDate:null, amount:Math.max(0, scheduledTotal - explicitAmount), method:decoded.paymentMethod || '', financialAccountId:item?.financialAccountId || null }] : [],
         paidAmount:explicitAmount,
-        openAmount:Math.max(0, totalValue - explicitAmount),
-      }
+        openAmount:Math.max(0, scheduledTotal - explicitAmount),
+      })
     }
-    return {
+    return withSignal({
       hasSchedule:false,
       installments:[],
-      paidInstallments:paid ? [{ index:0, date:dueDate, dueDate, settlementDate, amount:totalValue, feesAmount:Number(explicit?.feesAmount || 0), interestAmount:Number(explicit?.interestAmount || 0), discountAmount:Number(explicit?.discountAmount || 0), method:explicit?.method || decoded.paymentMethod || '', financialAccountId:explicit?.financialAccountId || item?.financialAccountId || null }] : [],
-      openInstallments:paid || totalValue <= 0 ? [] : [{ index:0, date:dueDate, dueDate, settlementDate:null, amount:totalValue, method:decoded.paymentMethod || '', financialAccountId:item?.financialAccountId || null }],
-      paidAmount:paid ? totalValue : 0,
-      openAmount:paid ? 0 : totalValue,
-    }
+      paidInstallments:paid && scheduledTotal > 0 ? [{ index:0, date:dueDate, dueDate, settlementDate, amount:scheduledTotal, feesAmount:Number(explicit?.feesAmount || 0), interestAmount:Number(explicit?.interestAmount || 0), discountAmount:Number(explicit?.discountAmount || 0), method:explicit?.method || decoded.paymentMethod || '', financialAccountId:item?.financialAccountId || null }] : [],
+      openInstallments:paid || scheduledTotal <= 0 ? [] : [{ index:0, date:dueDate, dueDate, settlementDate:null, amount:scheduledTotal, method:decoded.paymentMethod || '', financialAccountId:item?.financialAccountId || null }],
+      paidAmount:paid ? scheduledTotal : 0,
+      openAmount:paid ? 0 : scheduledTotal,
+    })
   }
 
-  let remaining = totalValue
+  let remaining = scheduledTotal
   const installments = schedule
     .map(entry => {
       const amount = Math.min(entry.amount, remaining)
@@ -96,7 +121,7 @@ export function paymentScheduleFlow(totalValueRaw, item) {
       : (paymentDateCutoff
         ? normalizedInstallments.filter(entry => onOrBefore(entry.date, paymentDateCutoff)).map(entry => ({ ...entry, settlementDate:paymentDateCutoff }))
         : []))
-  let remainingPaid = totalValue
+  let remainingPaid = scheduledTotal
   const balancedPaidInstallments = paidByDate
     .map(entry => {
       const amount = Math.min(entry.amount, remainingPaid)
@@ -106,7 +131,7 @@ export function paymentScheduleFlow(totalValueRaw, item) {
     .filter(entry => entry.amount > 0)
   const paidIndexes = new Set(paidByDate.map(entry => entry.index))
   const paidAmount = balancedPaidInstallments.reduce((acc, entry) => acc + entry.amount, 0)
-  const openAmount = Math.max(0, totalValue - paidAmount)
+  const openAmount = Math.max(0, scheduledTotal - paidAmount)
   let remainingOpen = openAmount
   const openInstallments = normalizedInstallments
     .filter(entry => !paidIndexes.has(entry.index))
@@ -133,12 +158,12 @@ export function paymentScheduleFlow(totalValueRaw, item) {
   }
   const balancedInstallments = [...balancedPaidInstallments, ...openInstallments].sort((a, b) => a.index - b.index)
 
-  return {
+  return withSignal({
     hasSchedule:true,
     installments:balancedInstallments,
     paidInstallments:balancedPaidInstallments,
     openInstallments,
     paidAmount,
     openAmount,
-  }
+  })
 }

@@ -23,6 +23,9 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 - Financeiro: upserts incrementais agora completam o patch com a linha-base antes de gravar; classificações de lançamentos antigos não podem mais tentar inserir uma linha incompleta com `description = NULL`.
+- Cirurgias: um sinal parcial sem cronograma não é mais apresentado como parcelas fictícias; o status permanece pendente e o saldo real continua disponível no financeiro.
+- Cirurgias: o sinal parcial só exibe status parcelado quando há um cronograma de parcelas efetivamente configurado.
+- Cirurgias: ao registrar apenas o sinal, o status do saldo fica pendente até que um cronograma de parcelas seja configurado explicitamente.
 - Financeiro: classificação de um lançamento não falha mais quando receitas ou despesas antigas não possuem `description` no estado carregado; os payloads agora preservam as colunas obrigatórias sem enviar `NULL`.
 - Financeiro: retry após falha parcial ao salvar receita ou despesa agora reutiliza a mesma identidade e faz upsert do lançamento, evitando duplicidades quando outras tabelas falham depois da primeira gravação (`src/components/Finance.jsx`, `src/lib/financeSync.js`, `tests/unit/financeStoreDeletion.spec.js`).
 - Financeiro: classificação de receitas existentes usa salvamento incremental por campos alterados, evitando reenviar colunas financeiras não envolvidas; nenhum campo é descartado e alterações em colunas ausentes continuam bloqueadas com erro explícito até a migration (`src/lib/financeSync.js`, `src/lib/financeStore.js`, `tests/unit/financeStoreDeletion.spec.js`).
@@ -1463,6 +1466,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 - Regra obrigatória de preencher o `CHANGELOG.md` em toda alteração (`SYSTEM_RULES.md`, `PROMPT_GUIDE.md`, `CLAUDE.md` e `AGENTS.md`).
 
 ### Fixed
+- **Sinal antecipado de cirurgia**: o cadastro de cirurgia agora aceita valor, data e forma de pagamento do sinal, registra o recebimento no caixa na data real e calcula o cronograma somente sobre o saldo restante, preservando o valor bruto contratado e evitando duplicidade financeira. Inclui persistência aditiva em `surgeries` (`supabase/surgery_signal_schema.sql`) e testes do fluxo de parcelas e do round-trip Supabase.
 - Leitura do WhatsApp agora é sincronizada com o inbox: mensagens recebidas permanecem pendentes até o provedor confirmar `READ`, e o webhook atualiza também mensagens recebidas (antes só atualizava saídas). O contador usa esse estado real, em vez de inferir leitura pela resposta da Summary; os cenários e2e agora distinguem mensagens `delivered` de mensagens `read` (`api/_lib/whatsapp.js`, `api/whatsapp.js`, `src/lib/operationalWorkspacePure.js`, `tests/e2e/whatsapp-inbox.spec.js`).
 - Plataforma recarregava tudo (skeleton, nova busca de dados e regravação) ao voltar para a aba do navegador, atrasando o uso e desmontando telas e modais abertos. Causa: o Supabase emite um novo objeto `user` ao retomar a aba e os efeitos de `FinanceWorkspace` e `BillingContext` dependiam da referência do objeto. Agora dependem apenas de `user.id`, e `AuthContext` mantém a mesma referência quando o usuário não mudou.
 - Modais perdiam o que estava preenchido ao clicar fora deles (inclusive ao soltar o mouse fora ao selecionar texto de um campo). O fundo do modal agora só fecha quando não há dados digitados; com dados, pede confirmação de descarte.
