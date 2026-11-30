@@ -62,7 +62,7 @@ test('abre a agenda do dia sem duplicar no conteúdo os módulos do menu lateral
   await page.route('**/rest/v1/medical_records*', route => route.fulfill({ status:200, contentType:'application/json', body:'[]' }))
   await page.route('**/rest/v1/medical_record_addenda*', route => route.fulfill({ status:200, contentType:'application/json', body:'[]' }))
   await page.route('**/rest/v1/clinical_documents*', route => route.fulfill({ status:200, contentType:'application/json', body:'[]' }))
-  for (const table of ['clinical_anamneses', 'clinical_intake_requests', 'clinical_intake_submissions', 'clinical_document_signatures', 'clinical_assets', 'clinical_treatment_plans', 'clinical_treatment_plan_versions', 'clinical_treatment_plan_status_events', 'clinical_treatment_sessions', 'clinical_treatment_session_events']) {
+  for (const table of ['clinical_anamneses', 'clinical_intake_requests', 'clinical_intake_submissions', 'clinical_document_signatures', 'clinical_assets', 'clinical_treatment_plans', 'clinical_treatment_plan_versions', 'clinical_treatment_plan_status_events', 'clinical_treatment_sessions', 'clinical_treatment_session_events', 'clinical_encounters']) {
     await page.route(`**/rest/v1/${table}*`, route => route.fulfill({ status:200, contentType:'application/json', body:'[]' }))
   }
 
@@ -130,6 +130,40 @@ test('abre a agenda do dia sem duplicar no conteúdo os módulos do menu lateral
   await expect(page.getByText('Nenhum documento emitido')).toBeVisible()
 })
 
+test('centraliza atendimentos, permite filtrar status e abre o fluxo de novo atendimento', async ({ page }) => {
+  await page.route('**/api/secure-profile?action=get', route => route.fulfill({
+    status:200,
+    contentType:'application/json',
+    body:JSON.stringify({ profile:{ doctor:{ fullName:'Dra. Central E2E', registrationId:'CRM-E2E 0002' } } }),
+  }))
+  await page.route('**/rest/v1/**', async route => {
+    const url = route.request().url()
+    let body = []
+    if (url.includes('/patients')) {
+      body = [{ id:'patient-central', full_name:'Beatriz Central', cpf:'12345678900', phone:'51999990001', email:'beatriz@example.test', active:true }]
+    } else if (url.includes('/clinical_encounters')) {
+      body = [
+        { id:'encounter-central-active', patient_id:'patient-central', source_type:'consultation', source_id:'consultation-central', status:'active', started_at:'2026-11-30T13:00:00Z', last_saved_at:'2026-11-30T13:15:00Z' },
+        { id:'encounter-central-finalized', patient_id:'patient-central', source_type:'surgery', source_id:'surgery-central', status:'finalized', started_at:'2026-11-29T13:00:00Z', last_saved_at:'2026-11-29T14:00:00Z', finalized_at:'2026-11-29T14:05:00Z' },
+      ]
+    }
+    await route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify(body) })
+  })
+
+  await page.goto('/app/clinical-encounters')
+  await expect(page.getByTestId('clinical-encounters-view')).toBeVisible({ timeout:10000 })
+  await expect(page.getByRole('button', { name:'Todos' }).first()).toContainText('2')
+  await expect(page.getByText('Beatriz Central')).toHaveCount(2)
+  await page.getByRole('button', { name:'Em andamento' }).first().click()
+  await expect(page.locator('.clinical-encounter-row__status').getByText('Em andamento', { exact:true })).toBeVisible()
+  await expect(page.locator('.clinical-encounter-row__status').getByText('Atendimento finalizado', { exact:true })).toHaveCount(0)
+  await page.getByRole('button', { name:'＋ Novo atendimento' }).click()
+  await expect(page.getByRole('dialog', { name:'Escolha o paciente' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name:'Escolha o paciente' })).toContainText('Beatriz Central')
+  await page.getByRole('button', { name:'Cancelar' }).click()
+  await expect(page.getByRole('dialog', { name:'Escolha o paciente' })).toHaveCount(0)
+})
+
 test('emite pedido de exames e receita simples no histórico clínico', async ({ page }) => {
   const documents = []
   const assets = []
@@ -186,7 +220,7 @@ test('emite pedido de exames e receita simples no histórico clínico', async ({
   for (const table of [
     'clinical_anamneses', 'clinical_intake_requests', 'clinical_intake_submissions',
     'clinical_treatment_plans', 'clinical_treatment_plan_versions', 'clinical_treatment_plan_status_events',
-    'clinical_treatment_sessions', 'clinical_treatment_session_events', 'clinical_protocols',
+    'clinical_treatment_sessions', 'clinical_treatment_session_events', 'clinical_encounters', 'clinical_protocols',
     'clinical_protocol_versions', 'clinical_protocol_status_events',
   ]) {
     await page.route(`**/rest/v1/${table}*`, route => route.fulfill({ status:200, contentType:'application/json', body:'[]' }))

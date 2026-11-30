@@ -44,6 +44,29 @@
 - Receitas passaram a classificar cada item como medicamento, manipulado, injetável ou suplemento. A classificação é armazenada no JSON canônico do documento e mantém compatibilidade com itens antigos sem categoria.
 - A Central de Documentos foi simplificada: o título permanece somente no cabeçalho externo do módulo e o conteúdo interno começa pela busca e pelas ações, evitando duplicidade visual.
 
+### Etapa 3 — central operacional de atendimentos (2026-11-30)
+
+- A sidebar clínica foi aproximada do fluxo operacional de referência: Agenda, Atendimentos, Pacientes, Pendências, Modelos e protocolos e Documentos.
+- `Atendimentos` agora é uma central dedicada para listar sessões reais em andamento, aguardando retomada e finalizadas, com busca, filtros, última gravação e acesso à ficha do paciente.
+- `Novo atendimento` está disponível na sidebar e na própria central. O diálogo permite localizar um paciente por nome, telefone, e-mail ou CPF antes de iniciar uma sessão avulsa.
+- A central reutiliza a entidade e a RPC existentes de `clinical_encounters`; uma sessão aberta para a mesma origem continua sendo retomada, evitando duplicidade.
+- A listagem projeta somente metadados operacionais e nunca copia o `draft` ou conteúdo clínico para o índice visual.
+- Nenhuma migration nova, entidade paralela ou alteração de dados existentes foi criada nesta etapa.
+
+### Validação da etapa 3
+
+- 17/17 testes unitários focados em índice, contrato de `clinical_encounters`, vínculos e rascunhos passaram.
+- 1/1 E2E dedicado da central passou: lista, filtro de status, abertura do seletor de paciente e cancelamento sem gravação.
+- A suíte `tests/e2e/clinical-records.spec.js` passou com 7/7 cenários, incluindo agenda, workspace, documentos, assinatura, anamnese e a nova central de atendimentos.
+- A suíte unitária clínica ampla passou com 174/201 testes; 27 falhas continuam concentradas nos contratos antigos da integração BRy e não envolvem os arquivos desta etapa.
+- `npm run build` passou após a implementação e o diff não apresenta erro de whitespace.
+- A interface foi aberta no Chrome local com UUID de teste válido; sidebar, CTA `Novo atendimento`, grupos clínicos, busca, filtros e estado de fontes foram conferidos visualmente sem iniciar ou salvar atendimento.
+
+### Impacto de dados e migrations
+
+- Não há migration para aplicar nesta etapa. A implementação depende das migrations de atendimento já documentadas abaixo (`clinical_encounters_foundation.sql`, `clinical_encounter_links.sql` e `clinical_encounter_context.sql`) no ambiente que será homologado.
+- Não houve `insert`, `update`, finalização, assinatura, envio ou exclusão em produção durante a implementação e a validação automatizada.
+
 ## Decisões
 
 - O protótipo HTML anexado foi usado como referência de layout, hierarquia e navegação. Ele declara dados fictícios e ações de assinatura/envio simuladas; essas simulações não foram levadas para a aplicação real.
@@ -75,6 +98,7 @@
 - Para exibir os vínculos no painel e na revisão, aplicar também `supabase/clinical_encounter_context.sql`.
 - A finalização ainda não consolida automaticamente cada ferramenta nem dispara emissão em lote. O fluxo BRy existente continua sendo acessado pela Central de Documentos e respeita a regra atual de lote.
 - Personalização por clínica, biblioteca versionada de modelos e ordem persistida ainda precisam de contrato de dados e permissões backend antes de serem ativadas.
+- A biblioteca central de modelos ainda não foi convertida nesta etapa em uma tela única no padrão de busca/categorias/favoritos/arquivamento; a navegação aponta para o módulo existente de protocolos e documentos até esse contrato ser concluído.
 - Ferramentas sem componente persistente atual (por exemplo, avaliação corporal e planejamento cirúrgico) aparecem como pontos de extensão, sem salvar dados fictícios.
 
 ## Próxima etapa recomendada

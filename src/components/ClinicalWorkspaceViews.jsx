@@ -318,6 +318,118 @@ export function ClinicalTodayInsights({ index, loading, unavailableSources, onNa
   )
 }
 
+function ClinicalStartEncounterDialog({ patients, onCancel, onContinue }) {
+  const [query, setQuery] = useState('')
+  const [patientId, setPatientId] = useState('')
+  const normalizedQuery = query.trim().toLocaleLowerCase('pt-BR')
+  const visiblePatients = patients
+    .filter(patient => !normalizedQuery || includesText([patient.full_name, patient.phone, patient.email, patient.cpf], normalizedQuery))
+    .slice(0, 30)
+  const selectedPatient = patients.find(patient => patient.id === patientId) || null
+
+  return (
+    <div className="clinical-document-create-modal" role="dialog" aria-modal="true" aria-labelledby="clinical-start-encounter-title">
+      <div className="clinical-start-encounter-dialog">
+        <header>
+          <div>
+            <span>Novo atendimento</span>
+            <h3 id="clinical-start-encounter-title">Escolha o paciente</h3>
+            <p>O mesmo atendimento será retomado se já houver uma sessão aberta para este paciente.</p>
+          </div>
+          <button type="button" onClick={onCancel} aria-label="Fechar">×</button>
+        </header>
+        <label className="clinical-start-encounter-search">
+          <span>Buscar por nome, telefone, e-mail ou CPF</span>
+          <input autoFocus value={query} onChange={event => setQuery(event.target.value)} placeholder="Digite para buscar" />
+        </label>
+        <div className="clinical-start-encounter-list">
+          {visiblePatients.map(patient => (
+            <button key={patient.id} type="button" className={patient.id === patientId ? 'is-active' : ''} onClick={() => setPatientId(patient.id)}>
+              <span className="clinical-index-avatar" aria-hidden="true">{String(patient.full_name || 'P').split(/\s+/).filter(Boolean).slice(0, 2).map(part => part[0]).join('').toUpperCase()}</span>
+              <span><strong>{patient.full_name}</strong><small>{patient.phone || patient.email || 'Contato não informado'}</small></span>
+              <span aria-hidden="true">›</span>
+            </button>
+          ))}
+          {!visiblePatients.length && <p>Nenhum paciente encontrado.</p>}
+        </div>
+        <footer>
+          <Btn variant="ghost" onClick={onCancel}>Cancelar</Btn>
+          <Btn disabled={!selectedPatient} onClick={() => onContinue(selectedPatient)}>Iniciar atendimento</Btn>
+        </footer>
+      </div>
+    </div>
+  )
+}
+
+export function ClinicalEncountersView({ index, patients = [], loading, unavailableSources, onStartEncounter, onResumeEncounter, onOpenPatient, onRefresh, openNew = false }) {
+  const incomplete = Boolean(unavailableSources?.length)
+  const [filter, setFilter] = useState('all')
+  const [query, setQuery] = useState('')
+  const [creating, setCreating] = useState(openNew)
+  const normalizedQuery = query.trim().toLocaleLowerCase('pt-BR')
+  const filters = [
+    ['all', 'Todos'],
+    ['active', 'Em andamento'],
+    ['paused', 'Aguardando retomada'],
+    ['finalized', 'Finalizados'],
+  ]
+  const rows = (index.encounterItems || []).filter(encounter => {
+    if (filter !== 'all' && encounter.status !== filter) return false
+    return !normalizedQuery || includesText([encounter.patientName, encounter.sourceLabel, encounter.statusLabel], normalizedQuery)
+  })
+  const counts = (index.encounterItems || []).reduce((result, encounter) => {
+    result.all += 1
+    if (result[encounter.status] !== undefined) result[encounter.status] += 1
+    return result
+  }, { all:0, active:0, paused:0, finalized:0 })
+
+  useEffect(() => {
+    if (openNew) setCreating(true)
+  }, [openNew])
+
+  return (
+    <section className="clinical-index-page clinical-encounters-page" data-testid="clinical-encounters-view">
+      <header className="clinical-index-header clinical-encounters-header">
+        <div>
+          <span>Central clínica</span>
+          <h2>Atendimentos</h2>
+          <p>Inicie, retome e acompanhe consultas sem criar sessões duplicadas.</p>
+        </div>
+        <div className="clinical-encounters-actions">
+          <label className="clinical-index-search"><span>Buscar</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Paciente, tipo ou status" /></label>
+          <Btn onClick={() => setCreating(true)}>＋ Novo atendimento</Btn>
+        </div>
+      </header>
+      <WorkspaceState loading={loading} unavailableSources={unavailableSources} onRefresh={onRefresh} />
+      <div className="clinical-encounter-metrics" aria-label="Resumo dos atendimentos">
+        {filters.map(([id, label]) => <button key={id} type="button" className={filter === id ? 'is-active' : ''} onClick={() => setFilter(id)}><span>{label}</span><strong>{loading || incomplete ? '—' : counts[id]}</strong></button>)}
+      </div>
+      <div className="clinical-filter-row" aria-label="Filtrar atendimentos">{filters.map(([id, label]) => <button key={id} type="button" className={filter === id ? 'is-active' : ''} onClick={() => setFilter(id)}>{label}</button>)}</div>
+      {!loading && !rows.length ? (
+        <div className="clinical-empty-panel"><strong>{incomplete ? 'Não foi possível confirmar os atendimentos' : 'Nenhum atendimento nesta categoria'}</strong><p>{incomplete ? 'Tente novamente quando a fonte de atendimentos estiver disponível.' : 'Use “Novo atendimento” para começar uma consulta a partir de um paciente.'}</p></div>
+      ) : (
+        <div className="clinical-encounter-list">
+          {rows.map(encounter => {
+            const resumable = encounter.status === 'active' || encounter.status === 'paused'
+            return (
+              <article key={encounter.id} className={`clinical-encounter-row is-${encounter.status}`}>
+                <span className="clinical-encounter-row__marker" aria-hidden="true" />
+                <div className="clinical-encounter-row__patient"><strong>{encounter.patientName}</strong><small>{encounter.sourceLabel} · {dateLabel(encounter.occurredAt, true)}</small></div>
+                <div className="clinical-encounter-row__status"><strong>{encounter.statusLabel}</strong><small>{encounter.status === 'finalized' ? `Finalizado em ${dateLabel(encounter.finalized_at, true)}` : `Último salvamento ${dateLabel(encounter.last_saved_at, true)}`}</small></div>
+                <div className="clinical-encounter-row__actions">
+                  {resumable && <button type="button" className="is-primary" onClick={() => onResumeEncounter(encounter)}>Retomar</button>}
+                  <button type="button" onClick={() => onOpenPatient(patients.find(patient => patient.id === encounter.patient_id) || { id:encounter.patient_id, full_name:encounter.patientName }, 'overview')}>Abrir ficha</button>
+                </div>
+              </article>
+            )
+          })}
+        </div>
+      )}
+      {creating && <ClinicalStartEncounterDialog patients={patients} onCancel={() => setCreating(false)} onContinue={patient => { setCreating(false); onStartEncounter(patient) }} />}
+    </section>
+  )
+}
+
 export function ClinicalPatientsView({ index, loading, unavailableSources, onOpenPatient, onRefresh }) {
   const incomplete = Boolean(unavailableSources?.length)
   const pending = loading || incomplete

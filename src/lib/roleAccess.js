@@ -27,6 +27,7 @@ export const ROLE_ACCESS = {
 
 export const CLINICAL_SECTIONS = new Set([
   'clinical-records',
+  'clinical-encounters',
   'clinical-patients',
   'clinical-pending',
   'clinical-protocols',

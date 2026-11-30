@@ -96,3 +96,19 @@ test('conta PDFs anexados como documentos sem duplicar o snapshot usado pela ass
   expect(index.documents[0]).toMatchObject({ document_type:'attached_pdf', file_name:'laudo.pdf', destinationTab:'files', sourceDocumentId:'shadow-1', created_by:'doctor-1' })
   expect(index.patientItems[0].documentCount).toBe(2)
 })
+
+test('indexa atendimentos abertos, pausados e finalizados sem copiar o rascunho clínico', () => {
+  const index = buildClinicalWorkspaceIndex(bundle({
+    encounters:[
+      { id:'encounter-active', patient_id:'patient-1', source_type:'consultation', status:'active', started_at:'2026-10-25T10:00:00Z', last_saved_at:'2026-10-26T10:00:00Z', draft:{ evolution:'conteúdo sensível' } },
+      { id:'encounter-paused', patient_id:'patient-1', source_type:'standalone', status:'paused', started_at:'2026-10-24T10:00:00Z', last_saved_at:'2026-10-25T10:00:00Z', draft:{ evolution:'conteúdo sensível' } },
+      { id:'encounter-finalized', patient_id:'patient-1', source_type:'surgery', status:'finalized', started_at:'2026-10-20T10:00:00Z', last_saved_at:'2026-10-20T11:00:00Z', finalized_at:'2026-10-20T11:05:00Z', draft:{ evolution:'conteúdo sensível' } },
+      { id:'encounter-cancelled', patient_id:'patient-1', source_type:'standalone', status:'cancelled', started_at:'2026-10-19T10:00:00Z', last_saved_at:'2026-10-19T10:00:00Z', draft:{ evolution:'conteúdo sensível' } },
+    ],
+  }), reference)
+
+  expect(index.encounterTotal).toBe(3)
+  expect(index.encounterItems.map(item => item.id)).toEqual(['encounter-active', 'encounter-paused', 'encounter-finalized'])
+  expect(index.encounterItems.map(item => item.statusLabel)).toEqual(['Em andamento', 'Aguardando retomada', 'Atendimento finalizado'])
+  expect(JSON.stringify(index.encounterItems)).not.toContain('conteúdo sensível')
+})

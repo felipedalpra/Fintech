@@ -14,6 +14,7 @@ const SOURCE_QUERIES = [
   ['planStatuses', (ownerId, from, to) => supabase.from('clinical_treatment_plan_status_events').select('id,plan_id,patient_id,status,recorded_at').eq('user_id', ownerId).order('id').range(from, to)],
   ['sessions', (ownerId, from, to) => supabase.from('clinical_treatment_sessions').select('id,plan_id,patient_id,title,session_type,sequence_number,created_at').eq('user_id', ownerId).order('id').range(from, to)],
   ['sessionEvents', (ownerId, from, to) => supabase.from('clinical_treatment_session_events').select('id,session_id,plan_id,patient_id,status,scheduled_start,recorded_at').eq('user_id', ownerId).order('id').range(from, to)],
+  ['encounters', (ownerId, from, to) => supabase.from('clinical_encounters').select('id,patient_id,source_type,source_id,status,started_at,last_saved_at,finalized_at,created_at,updated_at').eq('user_id', ownerId).order('last_saved_at', { ascending:false }).range(from, to)],
 ]
 
 export const emptyClinicalWorkspaceSources = () => ({

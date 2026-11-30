@@ -14,6 +14,7 @@ import { MedicalRecord } from './MedicalRecord.jsx'
 import { isProfessionalIdentitySyncConfirmed, resolveDocumentAuthor } from '../lib/clinicalDocuments.js'
 import {
   ClinicalDocumentsCenter,
+  ClinicalEncountersView,
   ClinicalPatientSummary,
   ClinicalPatientTimeline,
   ClinicalPatientsView,
@@ -55,6 +56,7 @@ import { ClinicalEncounterDraftTool } from './ClinicalEncounterDraftTool.jsx'
 
 const CLINICAL_MODULE_ROUTES = {
   today:'clinical-records',
+  encounters:'clinical-encounters',
   patients:'clinical-patients',
   pending:'clinical-pending',
   protocols:'clinical-protocols',
@@ -112,6 +114,7 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
   // entre "today"/"documents"/etc, por isso o id vem da URL (?sign=...), nao
   // de um setState chamado antes de navegar.
   const [autoOpenSignatureId, setAutoOpenSignatureId] = useState(() => new URLSearchParams(location.search).get('sign') || '')
+  const openNewEncounter = new URLSearchParams(location.search).get('new') === '1'
   // Identificação profissional do documento.
   //
   // Era estado disputado por dois efeitos, e isso quebrava a emissão de duas
@@ -357,16 +360,17 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
     setError('')
   }
 
-  async function enterConsultationWorkspace(patient = selected) {
+  async function enterConsultationWorkspace(patient = selected, options = {}) {
     if (!patient) return
-    if (patient.id !== selected?.id) selectPatient(patient, 'overview')
+    const appointment = options.appointment || (patient.id === selected?.id ? selectedAppointment : null)
+    if (patient.id !== selected?.id) selectPatient(patient, 'overview', { appointment })
     setEncounterStatus('loading')
     setError('')
     try {
       const nextEncounter = await startOrResumeClinicalEncounter({
         patientId:patient.id,
-        sourceType:selectedAppointment?.kind || 'standalone',
-        sourceId:selectedAppointment?.sourceId || null,
+        sourceType:options.sourceType || appointment?.kind || 'standalone',
+        sourceId:options.sourceId || appointment?.sourceId || null,
         initialState:{ activeTool:'summary' },
       })
       setEncounter(nextEncounter)
@@ -468,6 +472,15 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
     navigate(`/app/${route}`)
   }
 
+  function startStandaloneEncounter(patient) {
+    enterConsultationWorkspace(patient, { sourceType:'standalone', sourceId:null })
+  }
+
+  function resumeEncounter(item) {
+    if (!item?.id) return
+    navigate(`/app/clinical-encounters?encounter=${encodeURIComponent(item.id)}`)
+  }
+
   const filteredPatients = useMemo(() => {
     const query = search.trim().toLocaleLowerCase('pt-BR')
     if (!query) return patients.slice(0, 8)
@@ -549,6 +562,7 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
       {identitySyncError && <div className="clinical-alert" role="alert">{identitySyncError}</div>}
 
       {moduleView === 'protocols' && <ClinicalProtocols ownerId={ownerId} patients={patients} canManage={isOwner || role === 'admin'} canPrescribe={canIssueClinicalPrescription(role, { clinicalAccess })} onApplyProtocol={applyProtocolToPatient} onClose={() => navigateModule('today')} />}
+      {moduleView === 'encounters' && <ClinicalEncountersView index={workspaceIndex} patients={patients} loading={workspaceStatus === 'loading'} unavailableSources={workspaceSources.unavailableSources} openNew={openNewEncounter} onStartEncounter={startStandaloneEncounter} onResumeEncounter={resumeEncounter} onOpenPatient={selectPatient} onRefresh={loadWorkspaceIndex} />}
       {moduleView === 'today' && <>
         <ClinicalTodayInsights index={workspaceIndex} loading={workspaceStatus === 'loading'} unavailableSources={workspaceSources.unavailableSources} onNavigate={navigateModule} onRefresh={loadWorkspaceIndex} />
         <DayAgenda date={currentDate} schedule={daySchedule} data={data} patients={patients} loading={loading} onDateChange={setCurrentDate} onAppointment={openAppointment} onPatient={(patient) => selectPatient(patient, 'overview')} />

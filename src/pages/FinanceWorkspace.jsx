@@ -98,10 +98,13 @@ const AREAS = [
     id:'clinico', label:'Clínico', icon:'clinico', roles:ALL_ROLES,
     sections:[
       { title:'Cuidado clínico', items:[
-        { id:'clinical-records', label:'Hoje', icon:'calendar', hint:'Agenda do dia e continuidade do cuidado' },
+        { id:'clinical-records', label:'Agenda', icon:'calendar', hint:'Agenda do dia e continuidade do cuidado' },
+        { id:'clinical-encounters', label:'Atendimentos', icon:'consultations', hint:'Em andamento, aguardando retomada e finalizados' },
         { id:'clinical-patients', label:'Pacientes', icon:'patients', hint:'Visão clínica dos pacientes ativos' },
         { id:'clinical-pending', label:'Pendências', icon:'tasks', hint:'Revisões, retornos, planos e assinaturas' },
-        { id:'clinical-protocols', label:'Protocolos', icon:'reports', hint:'Biblioteca clínica por procedimento' },
+      ] },
+      { title:'Modelos e documentos', items:[
+        { id:'clinical-protocols', label:'Modelos e protocolos', icon:'reports', hint:'Biblioteca clínica por procedimento' },
         { id:'clinical-documents', label:'Documentos', icon:'reports', hint:'Pedidos, receitas e assinaturas' },
       ] },
     ],
@@ -190,6 +193,7 @@ const TITLES = {
   tarefas:'Tarefas',
   esteiras:'Esteiras de acompanhamento',
   'clinical-records':'Clínico',
+  'clinical-encounters':'Atendimentos clínicos',
   'clinical-patients':'Pacientes clínicos',
   'clinical-pending':'Pendências clínicas',
   'clinical-protocols':'Protocolos clínicos',
@@ -229,6 +233,7 @@ const SUBTITLES = {
   tarefas:'Tarefas e follow-ups da equipe — de qualquer oportunidade ou avulsas, em Kanban ou tabela, com filtros combinados.',
   esteiras:'Trilhas de acompanhamento definidas pela clínica. Cada passo vira uma tarefa com data ancorada na cirurgia.',
   'clinical-records':'Agenda do dia e ficha central do paciente em um workspace clínico compacto.',
+  'clinical-encounters':'Central operacional para iniciar, retomar e revisar atendimentos sem duplicar sessões abertas.',
   'clinical-patients':'Continuidade do cuidado, últimos atendimentos, próximos compromissos e situação de cada paciente.',
   'clinical-pending':'Fila clínica baseada em pré-anamneses, retornos, planos, sessões e assinaturas reais.',
   'clinical-protocols':'Modelos versionados por procedimento para apoiar o atendimento sem automatizar condutas.',
@@ -268,6 +273,7 @@ const PAGES = {
   tarefas:TasksPanel,
   esteiras:CareTracks,
   'clinical-records':props => <ClinicalRecords {...props} initialView="today" />,
+  'clinical-encounters':props => <ClinicalRecords {...props} initialView="encounters" />,
   'clinical-patients':props => <ClinicalRecords {...props} initialView="patients" />,
   'clinical-pending':props => <ClinicalRecords {...props} initialView="pending" />,
   'clinical-protocols':props => <ClinicalRecords {...props} initialView="protocols" />,
@@ -1299,6 +1305,17 @@ export function FinanceWorkspace() {
         </div>}
 
         <div data-testid="sub-nav" style={{ flex:1, overflowY:isMobile ? 'scroll' : (compactForShortHeight ? 'auto' : 'hidden'), padding:isMobile ? '14px 10px 18px' : (ultraCompactDesktop ? '6px' : '8px 8px 10px'), WebkitOverflowScrolling:'touch', overscrollBehavior:'contain', touchAction:'pan-y' }}>
+          {activeAreaId === 'clinico' && (
+            <button
+              type="button"
+              data-testid="clinical-new-encounter"
+              onClick={() => navigate('/app/clinical-encounters?new=1')}
+              style={{ width:'100%', display:'flex', alignItems:'center', justifyContent:'center', gap:8, margin:'2px 0 14px', padding:'11px 12px', border:0, borderRadius:10, background:C.accent, color:'#fff', fontWeight:800, fontSize:13, cursor:'pointer', fontFamily:'inherit', boxShadow:`0 7px 18px ${C.accent}33` }}
+            >
+              <span aria-hidden="true" style={{ fontSize:17, lineHeight:1 }}>＋</span>
+              Novo atendimento
+            </button>
+          )}
           {visibleSections.map(section => (
             <div key={section.title} style={{ marginBottom:isMobile ? 14 : (ultraCompactDesktop ? 6 : 8) }}>
               <div style={{ padding:isMobile ? '0 10px 8px' : (ultraCompactDesktop ? '0 6px 4px' : '0 8px 6px'), fontSize:10, color:C.textDim, textTransform:'uppercase', letterSpacing:'0.12em', fontWeight:700 }}>{section.title}</div>

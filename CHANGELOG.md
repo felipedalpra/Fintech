@@ -5,6 +5,19 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 - `Changed`: alterações em comportamentos existentes
 - `Fixed`: correções de bugs
 
+## [Unreleased] - 2026-11-30
+
+### Added
+
+- A navegação clínica ganhou uma central de Atendimentos inspirada no fluxo operacional do protótipo: botão lateral `Novo atendimento`, busca por paciente/tipo/status, filtros por situação, retomada de sessões abertas e acesso à ficha sem duplicar consulta ou documento (`src/pages/FinanceWorkspace.jsx`, `src/components/ClinicalRecords.jsx`, `src/components/ClinicalWorkspaceViews.jsx`, `src/components/ClinicalRecords.css`).
+- O índice clínico passou a consultar somente os metadados necessários de `clinical_encounters`, exibindo atendimentos em andamento, aguardando retomada e finalizados sem expor o rascunho clínico na listagem (`src/lib/clinicalWorkspaceIndexClient.js`, `src/lib/clinicalWorkspaceIndex.js`).
+- Foi adicionada cobertura unitária e E2E para a central, seus filtros e o diálogo de início de atendimento (`tests/unit/clinicalWorkspaceIndex.spec.js`, `tests/e2e/clinical-records.spec.js`).
+
+### Changed
+
+- A sidebar clínica foi reorganizada em Agenda, Atendimentos, Pacientes, Pendências, Modelos e protocolos e Documentos, mantendo as rotas e os componentes existentes compatíveis com os demais módulos (`src/pages/FinanceWorkspace.jsx`, `src/lib/roleAccess.js`).
+- O início avulso reutiliza a RPC idempotente de `clinical_encounters`, preservando a regra de retomada de uma sessão aberta e sem criar entidade paralela ou migration adicional.
+
 ## [Unreleased] - 2026-11-25
 
 ### Changed

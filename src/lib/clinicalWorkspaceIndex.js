@@ -113,6 +113,36 @@ export function buildClinicalWorkspaceIndex(bundle, referenceDate = new Date()) 
   const documentsById = new Map((bundle.documents || []).map(document => [document.id, document]))
   const pendingItems = []
 
+  const encounterItems = (bundle.encounters || [])
+    .filter(encounter => encounter.status !== 'cancelled')
+    .map(encounter => ({
+      id:encounter.id,
+      patient_id:encounter.patient_id,
+      source_type:encounter.source_type,
+      source_id:encounter.source_id,
+      status:encounter.status,
+      started_at:encounter.started_at,
+      last_saved_at:encounter.last_saved_at,
+      finalized_at:encounter.finalized_at,
+      created_at:encounter.created_at,
+      updated_at:encounter.updated_at,
+      patientName:names.get(encounter.patient_id) || 'Paciente não identificado',
+      statusLabel:encounter.status === 'active'
+        ? 'Em andamento'
+        : encounter.status === 'paused'
+          ? 'Aguardando retomada'
+          : 'Atendimento finalizado',
+      sourceLabel:encounter.source_type === 'consultation'
+        ? 'Consulta'
+        : encounter.source_type === 'surgery'
+          ? 'Cirurgia'
+          : 'Atendimento avulso',
+      occurredAt:encounter.status === 'finalized'
+        ? encounter.finalized_at || encounter.last_saved_at || encounter.started_at
+        : encounter.last_saved_at || encounter.started_at,
+    }))
+    .sort((left, right) => timeValue(right.occurredAt) - timeValue(left.occurredAt))
+
   for (const request of bundle.intakeRequests || []) {
     if (request.status !== 'pending' || timeValue(request.expires_at) < referenceTime) continue
     pendingItems.push({
@@ -253,6 +283,8 @@ export function buildClinicalWorkspaceIndex(bundle, referenceDate = new Date()) 
       .sort((left, right) => timeValue(left.dueAt) - timeValue(right.dueAt)),
     documents,
     documentTotal:documents.length,
+    encounterItems,
+    encounterTotal:encounterItems.length,
     timelineByPatient:new Map(patients.map(patient => [patient.id, buildClinicalTimeline(bundle, patient.id)])),
   }
 }
