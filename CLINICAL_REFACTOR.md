@@ -31,6 +31,7 @@
 - Foi criada somente a camada de ciclo de vida `clinical_encounters`; a agenda, o prontuário, os documentos, os arquivos, os protocolos e o plano terapêutico continuam sendo as fontes canônicas de seus próprios dados.
 - A migration é não destrutiva e não migra nem duplica registros existentes. Os RPCs derivam a clínica de `data_owner_id()` e validam o vínculo paciente/origem no backend.
 - O autosave desta etapa persiste o contexto e o rascunho comum do workspace. Os conteúdos específicos continuam sendo gravados pelos módulos canônicos atuais até a próxima etapa de editor/sections.
+- A segunda migration `clinical_encounter_links.sql` associa os IDs retornados pelos módulos canônicos ao atendimento, validando clínica e paciente no backend; não há cópia de conteúdo nem atualização destrutiva.
 
 ## Reaproveitamento identificado
 
@@ -46,6 +47,7 @@
 ## Pendências e limitações
 
 - É necessário aplicar `supabase/clinical_encounters_foundation.sql` no ambiente Supabase antes de homologar a nova entrada no workspace.
+- Também é necessário aplicar `supabase/clinical_encounter_links.sql` para que evoluções, anamneses, documentos e planos criados dentro do workspace apareçam associados ao atendimento.
 - A finalização ainda não consolida automaticamente cada ferramenta nem dispara emissão em lote. O fluxo BRy existente continua sendo acessado pela Central de Documentos e respeita a regra atual de lote.
 - Personalização por clínica, biblioteca versionada de modelos e ordem persistida ainda precisam de contrato de dados e permissões backend antes de serem ativadas.
 - Ferramentas sem componente persistente atual (por exemplo, avaliação corporal e planejamento cirúrgico) aparecem como pontos de extensão, sem salvar dados fictícios.

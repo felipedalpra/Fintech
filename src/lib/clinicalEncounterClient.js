@@ -54,6 +54,18 @@ export async function finalizeClinicalEncounter(encounterId) {
   return unwrapEncounter(data)
 }
 
+export async function linkClinicalEncounterSource(encounterId, sourceType, sourceId) {
+  if (!encounterId || !sourceType || !sourceId) return null
+  const { data, error } = await ensureClient().rpc('link_clinical_encounter_source', {
+    p_encounter_id:encounterId,
+    p_source_type:sourceType,
+    p_source_id:sourceId,
+    p_request_id:requestId(),
+  })
+  if (error) throw error
+  return data
+}
+
 export function encounterDraft(encounter) {
   return encounter?.draft && typeof encounter.draft === 'object' ? encounter.draft : {}
 }

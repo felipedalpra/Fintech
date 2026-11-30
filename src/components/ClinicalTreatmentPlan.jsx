@@ -22,7 +22,7 @@ const EMPTY_PLAN = {
 const EMPTY_SESSION = { sessionType:'procedure', title:'', instructions:'', scheduledStart:'', durationMinutes:30, offsetDays:null }
 const createSessionDraft = () => ({ ...EMPTY_SESSION, requestId:newRequestId() })
 
-export function ClinicalTreatmentPlan({ patient, ownerId, data, setData, initialProtocolApplication, onProtocolApplicationConsumed }) {
+export function ClinicalTreatmentPlan({ patient, ownerId, data, setData, initialProtocolApplication, onProtocolApplicationConsumed, encounterId = '', onEncounterSource }) {
   const [plans, setPlans] = useState([])
   const [selectedPlanId, setSelectedPlanId] = useState('')
   const [loading, setLoading] = useState(true)
@@ -129,6 +129,9 @@ export function ClinicalTreatmentPlan({ patient, ownerId, data, setData, initial
       }
       if (result.error) throw result.error
       const planId = editor.mode === 'create' ? result.data : selectedPlan.id
+      if (planId && editor.mode === 'create' && encounterId && onEncounterSource) {
+        try { await onEncounterSource('treatment_plan', planId) } catch { setNotice('Plano registrado. O vínculo com o atendimento será reprocessado.') }
+      }
       setEditor(null)
       setNotice(editor.mode === 'create' ? 'Plano registrado com histórico imutável.' : 'Nova versão registrada sem substituir as anteriores.')
       await reload(planId)

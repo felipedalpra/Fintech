@@ -20,7 +20,7 @@ const emptyForm = () => ({
   next_appointment_date:'',
 })
 
-export function MedicalRecord({ patientId, userId, actorId, author }) {
+export function MedicalRecord({ patientId, userId, actorId, author, encounterId = '', onEncounterSource }) {
   const [records, setRecords] = useState([])
   const [addenda, setAddenda] = useState({})
   const [loading, setLoading] = useState(true)
@@ -84,7 +84,7 @@ export function MedicalRecord({ patientId, userId, actorId, author }) {
     setError('')
     try {
       const payload = buildClinicalRecordPayload({ form:{ ...form, evolution_notes:clinicalHtmlToText(form.evolution_notes) }, ownerId:userId, patientId, actorId, author })
-      const { error:insertError } = await supabase.rpc('create_clinical_record', {
+      const { data:recordId, error:insertError } = await supabase.rpc('create_clinical_record', {
         p_patient_id:payload.patient_id,
         p_session_date:payload.session_date,
         p_evolution_notes:payload.evolution_notes,
@@ -92,7 +92,12 @@ export function MedicalRecord({ patientId, userId, actorId, author }) {
         p_next_appointment_date:payload.next_appointment_date,
       })
       if (insertError) throw insertError
+      let linkWarning = ''
+      if (recordId && encounterId && onEncounterSource) {
+        try { await onEncounterSource('medical_record', recordId) } catch { linkWarning = ' A evolução foi salva, mas o vínculo com o atendimento será reprocessado.' }
+      }
       setShowForm(false)
+      if (linkWarning) setError(linkWarning.trim())
       await load()
     } catch (nextError) {
       setError(nextError.message || 'Não foi possível assinar a evolução.')

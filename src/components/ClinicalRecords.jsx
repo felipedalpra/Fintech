@@ -40,6 +40,7 @@ import { buildClinicalPatientIdentity } from '../lib/clinicalPatientIdentity.js'
 import {
   finalizeClinicalEncounter,
   getClinicalEncounter,
+  linkClinicalEncounterSource,
   saveClinicalEncounter,
   startOrResumeClinicalEncounter,
 } from '../lib/clinicalEncounterClient.js'
@@ -380,6 +381,11 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
     return saved
   }, [encounter?.id])
 
+  const linkEncounterSource = useCallback((sourceType, sourceId) => {
+    if (!encounter?.id) return Promise.resolve(null)
+    return linkClinicalEncounterSource(encounter.id, sourceType, sourceId)
+  }, [encounter?.id])
+
   function applyProtocolToPatient({ patient, destination, version }) {
     const application = { id:uid(), destination, version }
     if (destination === 'anamnesis') {
@@ -465,11 +471,11 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
     if (tool.id === 'summary') {
       if (profileStatus === 'loading') return <div className="clinical-loading">Carregando anamnese…</div>
       if (profileStatus === 'error') return <div className="clinical-empty-panel">Anamnese indisponível no momento.</div>
-      return <ClinicalAnamnesis patientId={selected.id} ownerId={ownerId} author={author} legacyProfile={clinicalProfile} initialDraft={anamnesisDraft} onDraftConsumed={() => setAnamnesisDraft(null)} />
+      return <ClinicalAnamnesis patientId={selected.id} ownerId={ownerId} author={author} legacyProfile={clinicalProfile} initialDraft={anamnesisDraft} onDraftConsumed={() => setAnamnesisDraft(null)} encounterId={encounter?.id} onEncounterSource={linkEncounterSource} />
     }
-    if (tool.id === 'record') return <MedicalRecord patientId={selected.id} userId={ownerId} actorId={user?.id} author={author} />
-    if (tool.id === 'prescription' || tool.id === 'exams') return <ClinicalDocuments key={`${selected.id}-${tool.id}`} patient={selected} ownerId={ownerId} viewerId={user?.id} author={author} profile={secureProfile} profileLoading={secureProfileStatus === 'loading' || secureProfileStatus === 'syncing' || Boolean(identitySyncError)} clinicName={clinicName} canPrescribe={canIssueClinicalPrescription(role, { clinicalAccess })} initialDocumentType={tool.id === 'exams' ? 'exam_request' : documentDraftType} onInitialDocumentTypeConsumed={() => setDocumentDraftType('')} initialProtocolApplication={protocolApplication?.destination === 'exams' || protocolApplication?.destination === 'prescription' ? protocolApplication : null} onProtocolApplicationConsumed={() => setProtocolApplication(null)} onDocumentCreated={loadWorkspaceIndex} onOpenSignatureCenter={goToSignatureCenter} />
-    if (tool.id === 'treatment') return <ClinicalTreatmentPlan patient={selected} ownerId={ownerId} data={data} setData={setData} initialProtocolApplication={protocolApplication?.destination === 'treatment' ? protocolApplication : null} onProtocolApplicationConsumed={() => setProtocolApplication(null)} />
+    if (tool.id === 'record') return <MedicalRecord patientId={selected.id} userId={ownerId} actorId={user?.id} author={author} encounterId={encounter?.id} onEncounterSource={linkEncounterSource} />
+    if (tool.id === 'prescription' || tool.id === 'exams') return <ClinicalDocuments key={`${selected.id}-${tool.id}`} patient={selected} ownerId={ownerId} viewerId={user?.id} author={author} profile={secureProfile} profileLoading={secureProfileStatus === 'loading' || secureProfileStatus === 'syncing' || Boolean(identitySyncError)} clinicName={clinicName} canPrescribe={canIssueClinicalPrescription(role, { clinicalAccess })} initialDocumentType={tool.id === 'exams' ? 'exam_request' : documentDraftType} onInitialDocumentTypeConsumed={() => setDocumentDraftType('')} initialProtocolApplication={protocolApplication?.destination === 'exams' || protocolApplication?.destination === 'prescription' ? protocolApplication : null} onProtocolApplicationConsumed={() => setProtocolApplication(null)} onDocumentCreated={loadWorkspaceIndex} onOpenSignatureCenter={goToSignatureCenter} encounterId={encounter?.id} onEncounterSource={linkEncounterSource} />
+    if (tool.id === 'treatment') return <ClinicalTreatmentPlan patient={selected} ownerId={ownerId} data={data} setData={setData} initialProtocolApplication={protocolApplication?.destination === 'treatment' ? protocolApplication : null} onProtocolApplicationConsumed={() => setProtocolApplication(null)} encounterId={encounter?.id} onEncounterSource={linkEncounterSource} />
     if (tool.id === 'timeline') return <ClinicalPatientTimeline timeline={selectedTimeline} unavailableSources={workspaceSources.unavailableSources} loading={workspaceStatus === 'loading'} onRefresh={loadWorkspaceIndex} />
     if (tool.id === 'files') return <ClinicalAssets patient={selected} ownerId={ownerId} viewerId={user?.id} initialAction={assetDraftAction} onInitialActionConsumed={() => setAssetDraftAction('')} onAssetsChanged={loadWorkspaceIndex} assetSignatures={assetSignatureByAssetId} onOpenSignatureCenter={goToSignatureCenter} />
     return null
