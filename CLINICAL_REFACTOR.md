@@ -20,7 +20,7 @@
 ### Validação da etapa 1
 
 - 2/2 cenários E2E executados nesta etapa passaram: entrada pelo atendimento da agenda e gravação imutável de evolução com o editor rico.
-- 51/51 testes unitários clínicos focados passaram, incluindo o contrato da migration de atendimento e a sanitização do editor rico.
+- 55/55 testes unitários clínicos focados passaram, incluindo o contrato das migrations de atendimento, vínculos e contexto, além da sanitização do editor rico.
 - `npm run build` passou.
 - `supabase db lint --local --level error --fail-on error` não pôde ser concluído porque não há Postgres local escutando em `127.0.0.1:54322`; a migration ainda não foi aplicada nem validada contra o banco real.
 - A suíte completa de `clinical-records.spec.js` ainda possui uma falha de assinatura BRy já existente (o teste espera a ação mesmo com a integração desabilitada) e uma ocorrência intermitente de carregamento da agenda; o cenário da agenda passou quando executado isoladamente e junto dos cenários essenciais.
