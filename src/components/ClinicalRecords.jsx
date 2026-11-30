@@ -41,6 +41,7 @@ import {
   finalizeClinicalEncounter,
   getClinicalEncounter,
   linkClinicalEncounterSource,
+  listClinicalEncounterLinks,
   saveClinicalEncounter,
   startOrResumeClinicalEncounter,
 } from '../lib/clinicalEncounterClient.js'
@@ -86,6 +87,7 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
   const [encounter, setEncounter] = useState(null)
   const [encounterStatus, setEncounterStatus] = useState('idle')
   const [selectedAppointment, setSelectedAppointment] = useState(null)
+  const [encounterLinks, setEncounterLinks] = useState([])
   const [clinicalProfile, setClinicalProfile] = useState(null)
   const [anamnesisDraft, setAnamnesisDraft] = useState(null)
   const [protocolApplication, setProtocolApplication] = useState(null)
@@ -383,7 +385,22 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
 
   const linkEncounterSource = useCallback((sourceType, sourceId) => {
     if (!encounter?.id) return Promise.resolve(null)
-    return linkClinicalEncounterSource(encounter.id, sourceType, sourceId)
+    return linkClinicalEncounterSource(encounter.id, sourceType, sourceId).then(async result => {
+      try { setEncounterLinks(await listClinicalEncounterLinks(encounter.id)) } catch { /* o registro já foi salvo; a leitura pode ser refeita ao abrir o painel */ }
+      return result
+    })
+  }, [encounter?.id])
+
+  useEffect(() => {
+    if (!encounter?.id) {
+      setEncounterLinks([])
+      return undefined
+    }
+    let active = true
+    listClinicalEncounterLinks(encounter.id)
+      .then(rows => { if (active) setEncounterLinks(rows) })
+      .catch(() => { if (active) setEncounterLinks([]) })
+    return () => { active = false }
   }, [encounter?.id])
 
   function applyProtocolToPatient({ patient, destination, version }) {
@@ -534,6 +551,7 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
               appointments={selectedAppointments}
               timeline={selectedTimeline}
               encounter={encounter}
+              encounterLinks={encounterLinks}
               onExit={() => {
                 setConsultationWorkspace(false)
                 if (location.search) navigate(location.pathname, { replace:true })

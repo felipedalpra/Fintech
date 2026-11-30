@@ -48,6 +48,7 @@ test('abre a agenda do dia sem duplicar no conteúdo os módulos do menu lateral
     encounterVersion += 1
     await route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify({ ...encounterPayload(), draft:{ activeTool:'summary', toolsOrder:['summary','record','prescription','exams','treatment','timeline','files','body','surgery'] } }) })
   })
+  await page.route('**/rest/v1/rpc/list_clinical_encounter_links*', route => route.fulfill({ status:200, contentType:'application/json', body:'[]' }))
   await page.route('**/rest/v1/rpc/list_clinical_workspace_record_metadata*', async route => {
     await recordMetadataGate
     await route.fulfill({ status:200, contentType:'application/json', body:'[]' })

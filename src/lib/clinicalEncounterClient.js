@@ -66,6 +66,15 @@ export async function linkClinicalEncounterSource(encounterId, sourceType, sourc
   return data
 }
 
+export async function listClinicalEncounterLinks(encounterId) {
+  if (!encounterId) return []
+  const { data, error } = await ensureClient().rpc('list_clinical_encounter_links', {
+    p_encounter_id:encounterId,
+  })
+  if (error) throw error
+  return Array.isArray(data) ? data : []
+}
+
 export function encounterDraft(encounter) {
   return encounter?.draft && typeof encounter.draft === 'object' ? encounter.draft : {}
 }
