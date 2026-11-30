@@ -7,6 +7,10 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ## [Unreleased] - 2026-11-30
 
+### Fixed
+
+- Agenda mensal: o indicador `+N outros` agora abre a visualização do dia com todos os atendimentos acumulados, em vez de abrir incorretamente o formulário de criação (`src/components/Calendar.jsx`, `tests/e2e/calendar-experience.spec.js`).
+
 ### Added
 
 - A navegação clínica ganhou uma central de Atendimentos inspirada no fluxo operacional do protótipo: botão lateral `Novo atendimento`, busca por paciente/tipo/status, filtros por situação, retomada de sessões abertas e acesso à ficha sem duplicar consulta ou documento (`src/pages/FinanceWorkspace.jsx`, `src/components/ClinicalRecords.jsx`, `src/components/ClinicalWorkspaceViews.jsx`, `src/components/ClinicalRecords.css`).

@@ -177,3 +177,31 @@ test('agenda mobile permite navegar e abrir um atendimento', async ({ page }) =>
   await expect(page.getByRole('heading', { name:'Editar atendimento' })).toBeVisible()
   await expect(page.getByRole('button', { name:'Salvar alterações' })).toBeVisible()
 })
+
+test('indicador de mais atendimentos no mês abre todos os eventos do dia', async ({ page }) => {
+  const store = await mockCalendarData(page)
+  const date = isoToday()
+  for (let index = 1; index <= 4; index += 1) {
+    store.getPayload().consultations.push({
+      id:`consultation-overflow-${index}`,
+      patient:`Paciente extra ${index}`,
+      patientId:PATIENT_ID,
+      date,
+      competenceDate:date,
+      dueDate:date,
+      startTime:`${String(10 + index).padStart(2, '0')}:00`,
+      durationMinutes:45,
+      consultationType:'avaliacao',
+      paymentStatus:'pendente',
+    })
+  }
+
+  await page.goto('/app/calendar')
+  const more = page.locator('.cal-month__more').filter({ hasText:'outros' }).first()
+  await expect(more).toBeVisible()
+  await more.click()
+
+  await expect(page.getByTestId('calendar-day-view')).toBeVisible()
+  await expect(page.locator('.cal-time-grid__event-wrap')).toHaveCount(6)
+  await expect(page.getByText('Paciente extra 4', { exact:true })).toBeVisible()
+})

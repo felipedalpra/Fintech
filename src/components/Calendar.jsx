@@ -136,7 +136,7 @@ function CalendarEvent({ event, conflict, compact = false, onClick, draggable = 
   )
 }
 
-function MonthView({ focusDate, grouped, conflicts, onDay, onEvent, onMoveEvent, canEditEvent }) {
+function MonthView({ focusDate, grouped, conflicts, onDay, onMore, onEvent, onMoveEvent, canEditEvent }) {
   const month = calendarDateFromIso(focusDate).getMonth()
   const todayIso = today()
   return (
@@ -161,7 +161,7 @@ function MonthView({ focusDate, grouped, conflicts, onDay, onEvent, onMoveEvent,
                 {dayEvents.slice(0, 3).map(event => (
                   <CalendarEvent key={event.id} event={event} conflict={conflicts.has(event.id)} compact onClick={onEvent} draggable={canEditEvent(event)} onDragStart={(dragEvent, dragged) => dragEvent.dataTransfer.setData('text/calendar-event', dragged.id)} />
                 ))}
-                {dayEvents.length > 3 && <button type="button" className="cal-month__more" onClick={event => { event.stopPropagation(); onDay(iso) }}>+ {dayEvents.length - 3} outros</button>}
+                {dayEvents.length > 3 && <button type="button" className="cal-month__more" aria-label={`Ver todos os ${dayEvents.length} atendimentos de ${prettyDate(iso, { dateStyle:'long' })}`} onClick={event => { event.stopPropagation(); onMore(iso) }}>+ {dayEvents.length - 3} outros</button>}
               </div>
             </div>
           )
@@ -698,7 +698,7 @@ export function Calendar({ data, setData, saveDataNow, google }) {
           {query && <div className="cal-result-count">{visibleEvents.length} resultado{visibleEvents.length === 1 ? '' : 's'} para “{query}”</div>}
 
           <div className="cal-canvas">
-            {view === 'month' && <MonthView focusDate={focusDate} grouped={grouped} conflicts={conflicts} onDay={iso => openCreate(iso, '09:00')} onEvent={openEvent} onMoveEvent={moveEvent} canEditEvent={canEditEvent} />}
+            {view === 'month' && <MonthView focusDate={focusDate} grouped={grouped} conflicts={conflicts} onDay={iso => openCreate(iso, '09:00')} onMore={iso => { setFocusDate(iso); setView('day') }} onEvent={openEvent} onMoveEvent={moveEvent} canEditEvent={canEditEvent} />}
             {(view === 'week' || view === 'day') && <TimeGridView focusDate={focusDate} view={view} grouped={grouped} conflicts={conflicts} onSlot={openCreate} onEvent={openEvent} onMoveEvent={moveEvent} canEditEvent={canEditEvent} />}
             {view === 'agenda' && <AgendaView events={upcoming} conflicts={conflicts} onEvent={openEvent} onDay={iso => { setFocusDate(iso); setView('day') }} />}
           </div>
