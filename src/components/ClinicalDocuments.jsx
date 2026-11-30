@@ -115,7 +115,7 @@ function DocumentSummary({ record }) {
   return <>{(data.exams || []).join(', ') || 'Pedido sem exames disponíveis'}</>
 }
 
-export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, profile, profileLoading = false, clinicName, canPrescribe = false, initialDocumentType = '', onInitialDocumentTypeConsumed, initialProtocolApplication, onProtocolApplicationConsumed, onDocumentCreated, onOpenSignatureCenter }) {
+export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, profile, profileLoading = false, clinicName, canPrescribe = false, initialDocumentType = '', onInitialDocumentTypeConsumed, initialProtocolApplication, onProtocolApplicationConsumed, onDocumentCreated, onOpenSignatureCenter, encounterId = '', onEncounterSource }) {
   const [records, setRecords] = useState([])
   const [signatureByDocument, setSignatureByDocument] = useState({})
   const [signatureIntegration, setSignatureIntegration] = useState({ available:false, reason:'desabilitada' })
@@ -277,9 +277,13 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
         patient,
         author,
       })
-      const { error:saveError } = await supabase.rpc('create_clinical_document', args)
+      const { data:documentId, error:saveError } = await supabase.rpc('create_clinical_document', args)
       if (saveError) throw saveError
       issued = true
+      let linkWarning = ''
+      if (documentId && encounterId && onEncounterSource) {
+        try { await onEncounterSource('clinical_document', documentId) } catch { linkWarning = ' O documento foi emitido, mas o vínculo com o atendimento será reprocessado.' }
+      }
       let templateWarning = ''
       if (saveAsModel) {
         try {
@@ -302,7 +306,7 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
       setSignatureIntegration(fresh.signatures.integration)
       setSignatureEvidenceAvailable(fresh.signatures.available)
       setStatus('ready')
-      if (templateWarning) setError(templateWarning.trim())
+      if (templateWarning || linkWarning) setError(`${templateWarning}${linkWarning}`.trim())
       Promise.resolve(onDocumentCreated?.()).catch(() => {})
     } catch (nextError) {
       if (issued) {

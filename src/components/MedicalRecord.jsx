@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { C, base } from '../theme.js'
 import { formatDateBR, today } from '../utils.js'
 import { Btn, FInput, Modal, Badge } from './UI.jsx'
+import { ClinicalRichEditor } from './ClinicalRichEditor.jsx'
+import { clinicalHtmlToText } from '../lib/clinicalRichText.js'
 import { AutoGrowTextarea } from './AutoGrowTextarea.jsx'
 import { supabase } from '../lib/supabase.js'
 import {
@@ -18,7 +20,7 @@ const emptyForm = () => ({
   next_appointment_date:'',
 })
 
-export function MedicalRecord({ patientId, userId, actorId, author }) {
+export function MedicalRecord({ patientId, userId, actorId, author, encounterId = '', onEncounterSource }) {
   const [records, setRecords] = useState([])
   const [addenda, setAddenda] = useState({})
   const [loading, setLoading] = useState(true)
@@ -81,8 +83,8 @@ export function MedicalRecord({ patientId, userId, actorId, author }) {
     setSaving(true)
     setError('')
     try {
-      const payload = buildClinicalRecordPayload({ form, ownerId:userId, patientId, actorId, author })
-      const { error:insertError } = await supabase.rpc('create_clinical_record', {
+      const payload = buildClinicalRecordPayload({ form:{ ...form, evolution_notes:clinicalHtmlToText(form.evolution_notes) }, ownerId:userId, patientId, actorId, author })
+      const { data:recordId, error:insertError } = await supabase.rpc('create_clinical_record', {
         p_patient_id:payload.patient_id,
         p_session_date:payload.session_date,
         p_evolution_notes:payload.evolution_notes,
@@ -90,7 +92,12 @@ export function MedicalRecord({ patientId, userId, actorId, author }) {
         p_next_appointment_date:payload.next_appointment_date,
       })
       if (insertError) throw insertError
+      let linkWarning = ''
+      if (recordId && encounterId && onEncounterSource) {
+        try { await onEncounterSource('medical_record', recordId) } catch { linkWarning = ' A evolução foi salva, mas o vínculo com o atendimento será reprocessado.' }
+      }
       setShowForm(false)
+      if (linkWarning) setError(linkWarning.trim())
       await load()
     } catch (nextError) {
       setError(nextError.message || 'Não foi possível assinar a evolução.')
@@ -158,7 +165,7 @@ export function MedicalRecord({ patientId, userId, actorId, author }) {
           <FInput label="Data do atendimento" type="date" required value={form.session_date} onChange={value => setForm(current => ({ ...current, session_date:value }))} />
           <label style={{ display:'grid', gap:6 }}>
             <span style={base.label}>Evolução <span style={{ color:C.red }}>*</span></span>
-            <AutoGrowTextarea value={form.evolution_notes} onChange={event => setForm(current => ({ ...current, evolution_notes:event.target.value }))} placeholder="Anamnese do atendimento, exame, hipóteses, conduta e evolução…" rows={7} minHeight={180} maxLength={20000} style={{ ...base.input, fontFamily:'inherit', fontSize:14 }} />
+            <ClinicalRichEditor value={form.evolution_notes} onChange={value => setForm(current => ({ ...current, evolution_notes:value }))} label="Evolução" placeholder="Anamnese do atendimento, exame, hipóteses, conduta e evolução…" minHeight={190} />
           </label>
           <FInput label="Procedimentos realizados" value={form.procedures_applied} onChange={value => setForm(current => ({ ...current, procedures_applied:value }))} placeholder="Descreva os procedimentos realizados" />
           <FInput label="Próximo atendimento" type="date" value={form.next_appointment_date} onChange={value => setForm(current => ({ ...current, next_appointment_date:value }))} />

@@ -82,7 +82,7 @@ async function fetchClinicalAnamneses(patientId, ownerId) {
   return data || []
 }
 
-export function ClinicalAnamnesis({ patientId, ownerId, author, legacyProfile, initialDraft, onDraftConsumed }) {
+export function ClinicalAnamnesis({ patientId, ownerId, author, legacyProfile, initialDraft, onDraftConsumed, encounterId = '', onEncounterSource }) {
   const [records, setRecords] = useState([])
   const [selectedRecordId, setSelectedRecordId] = useState('')
   const [requestId, setRequestId] = useState('')
@@ -209,6 +209,9 @@ export function ClinicalAnamnesis({ patientId, ownerId, author, legacyProfile, i
       const { data:createdId, error:saveError } = await supabase.rpc('create_clinical_anamnesis', args)
       if (saveError) throw saveError
       signatureCompleted = true
+      if (createdId && encounterId && onEncounterSource) {
+        try { await onEncounterSource('anamnesis', createdId) } catch { setError('A anamnese foi assinada, mas o vínculo com o atendimento será reprocessado.') }
+      }
       setEditing(false)
       setSelectedRecordId(createdId || '')
       setStatus('loading')

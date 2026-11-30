@@ -8,6 +8,16 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 ## [Unreleased] - 2026-11-25
 
 ### Added
+- O workspace de atendimento passou a oferecer rascunhos persistidos para avaliação corporal, plano alimentar, metas, gasto energético, orientações, planejamento cirúrgico, laudos e atestados/declarações, todos com autosave versionado e revisão explícita antes de qualquer emissão.
+- A cobertura E2E do atendimento clínico valida a abertura do workspace e o autosave independente de duas ferramentas complementares no mesmo rascunho.
+- O autosave do atendimento passou a fazer merge profundo de `toolDrafts` na RPC protegida, preservando rascunhos concorrentes e instalações que já possuem a migration-base (`supabase/clinical_encounter_tool_drafts.sql`).
+- A Central de Documentos agora permite imprimir ou salvar em PDF pedidos de exames e receitas diretamente do snapshot imutável emitido; PDFs anexados continuam apontando para o arquivo privado original, sem duplicação ou reprocessamento.
+- Fundamento persistido do workspace clínico: `clinical_encounters` relaciona o atendimento ao paciente e à agenda sem duplicar consultas/cirurgias; RPCs protegidas implementam iniciar/retomar, recuperar, autosave versionado, histórico append-only e finalização (`supabase/clinical_encounters_foundation.sql`, `src/lib/clinicalEncounterClient.js`).
+- O workspace passa a recuperar o atendimento pela URL e salvar no servidor a ferramenta ativa e a ordem da sidebar, mantendo os componentes clínicos existentes e preservando os documentos/prontuários canônicos (`src/components/ClinicalRecords.jsx`, `src/components/ClinicalConsultationWorkspace.jsx`, `CLINICAL_REFACTOR.md`).
+- Evolução clínica ganhou editor rico reutilizável com formatação, modelos SOAP/pós-operatório, desfazer/refazer e pré-visualização; antes da gravação imutável o conteúdo é normalizado para texto clínico (`src/components/ClinicalRichEditor.jsx`, `src/lib/clinicalRichText.js`, `src/components/MedicalRecord.jsx`).
+- Registros criados no workspace passam a ser associados ao atendimento por uma tabela de vínculos protegida, reutilizando as entidades canônicas de evolução, anamnese, documentos e planos sem duplicá-las (`supabase/clinical_encounter_links.sql`, `src/lib/clinicalEncounterClient.js`, `src/components/ClinicalRecords.jsx`).
+- O painel lateral e a revisão de finalização agora exibem a quantidade e os tipos de registros realmente vinculados ao atendimento, consultados por RPC protegida (`supabase/clinical_encounter_context.sql`, `src/components/ClinicalConsultationWorkspace.jsx`).
+- A revisão de finalização também consulta os estados reais dos documentos vinculados — assinados, pendentes, com falha/cancelados ou ainda sem tentativa — sem iniciar assinatura ou envio automaticamente (`src/lib/clinicalEncounterClient.js`, `src/components/ClinicalRecords.jsx`, `src/components/ClinicalConsultationWorkspace.jsx`).
 - Workspace de atendimento clínico integrado à ficha existente, com cabeçalho fixo, alertas clínicos, ferramentas reordenáveis, histórico contextual e recuperação do contexto de navegação na sessão. O editor central reutiliza anamnese, evolução, documentos, plano de tratamento e arquivos clínicos existentes, sem criar entidades paralelas (`src/components/ClinicalConsultationWorkspace.jsx`, `src/components/ClinicalConsultationWorkspace.css`, `src/components/ClinicalRecords.jsx`, `CLINICAL_REFACTOR.md`).
 - Cobertura E2E do workspace clínico: entrada pelo botão `Iniciar atendimento`, troca para evolução, histórico contextual e retorno à ficha, preservando o fluxo anterior da agenda (`tests/e2e/clinical-records.spec.js`).
 - Ficha do paciente: o resumo agora separa próximas e realizadas para cirurgias e consultas, exibindo procedimento/tipo, data, horário e status de pagamento a partir dos registros já vinculados (`src/components/Patients.jsx`).
@@ -63,6 +73,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Changed
 
+- Atualizada a documentação de validação do módulo clínico para refletir os 55 testes unitários clínicos aprovados nas etapas concluídas.
 - Cards de indicadores do Dashboard agora ficam lado a lado em quatro colunas em telas largas, reduzem para duas em telas intermediárias e uma em celulares estreitos, evitando uma coluna vertical longa e excesso de rolagem. (`src/components/Dashboard.jsx`, `src/components/Dashboard.css`.)
 
 - Dashboard financeiro redesenhado com hierarquia visual mais clara, destaque do resultado do período, KPIs proporcionais e gráfico de fluxo em linhas com hover, tooltip, guia vertical e preenchimento tecnológico. Os cálculos, filtros, privacidade financeira e drilldowns continuam usando as mesmas métricas canônicas. (`src/components/Dashboard.jsx`, `src/components/Dashboard.css`.)
