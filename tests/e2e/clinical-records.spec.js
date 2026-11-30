@@ -223,7 +223,7 @@ test('emite pedido de exames e receita simples no histórico clínico', async ({
 
   await page.goto('/app/clinical-documents')
   await expect(page.getByTestId('clinical-documents-center')).toBeVisible()
-  await expect(page.getByTestId('clinical-documents-center').getByRole('heading', { name:'Documentos clínicos' })).toBeVisible()
+  await expect(page.getByRole('heading', { name:'Documentos clínicos', exact:true })).toHaveCount(1)
   await expect(page.getByLabel('Etapas do documento')).toContainText('Anexar ou emitir')
   await expect(page.getByRole('button', { name:'Anexar arquivo' })).toBeVisible()
   await page.getByRole('button', { name:'+ Novo documento' }).click()

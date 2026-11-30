@@ -42,6 +42,7 @@
 - A execução ampla filtrada por `clinical` teve 175 testes aprovados e 27 falhas já existentes concentradas no backend da assinatura BRy; nenhuma falha apontou para os arquivos desta etapa.
 - A agenda passou a oferecer navegação por dia, visão semanal e filtros de tipo, sempre derivados das consultas e cirurgias já carregadas; não houve escrita ou alteração de dados durante a navegação.
 - Receitas passaram a classificar cada item como medicamento, manipulado, injetável ou suplemento. A classificação é armazenada no JSON canônico do documento e mantém compatibilidade com itens antigos sem categoria.
+- A Central de Documentos foi simplificada: o título permanece somente no cabeçalho externo do módulo e o conteúdo interno começa pela busca e pelas ações, evitando duplicidade visual.
 
 ## Decisões
 

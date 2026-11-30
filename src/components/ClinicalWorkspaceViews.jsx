@@ -609,14 +609,11 @@ export function ClinicalDocumentsCenter({ index, patients = [], clinicName = '',
   }
   return (
     <section className="clinical-index-page" data-testid="clinical-documents-center">
-      <header className="clinical-index-header">
-        <div><span>Central clínica</span><h2>Documentos clínicos</h2><p>Gerencie arquivos, assinaturas e compartilhamentos com o paciente.</p></div>
-        <div className="clinical-index-header-actions">
-          <label className="clinical-index-search"><span>Buscar</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Paciente, profissional ou arquivo" /></label>
-          <Btn variant="ghost" onClick={() => setAttaching(true)}>Anexar arquivo</Btn>
-          <span ref={createButtonRef}><Btn onClick={() => setCreating(true)}>+ Novo documento</Btn></span>
-        </div>
-      </header>
+      <div className="clinical-documents-center-actions">
+        <label className="clinical-index-search"><span>Buscar documentos</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Paciente, profissional ou arquivo" /></label>
+        <Btn variant="ghost" onClick={() => setAttaching(true)}>Anexar arquivo</Btn>
+        <span ref={createButtonRef}><Btn onClick={() => setCreating(true)}>+ Novo documento</Btn></span>
+      </div>
       <WorkspaceState loading={loading} unavailableSources={unavailableSources} onRefresh={onRefresh} />
       {notice && <div className="clinical-document-access-note" role="status">{notice}</div>}
       <div className="clinical-document-metrics" aria-label="Resumo de documentos">
