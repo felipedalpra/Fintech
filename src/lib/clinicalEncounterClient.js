@@ -75,6 +75,36 @@ export async function listClinicalEncounterLinks(encounterId) {
   return Array.isArray(data) ? data : []
 }
 
+export async function loadClinicalEncounterContext(encounterId) {
+  const links = await listClinicalEncounterLinks(encounterId)
+  const documentIds = links.filter(link => link.source_type === 'clinical_document').map(link => link.source_id)
+  let signatures = []
+  if (documentIds.length) {
+    const { data, error } = await ensureClient()
+      .from('clinical_document_signatures')
+      .select('id,document_id,status,created_at')
+      .in('document_id', documentIds)
+      .order('created_at', { ascending:false })
+    if (error) throw error
+    signatures = data || []
+  }
+  const latestByDocument = {}
+  signatures.forEach(signature => {
+    if (!latestByDocument[signature.document_id]) latestByDocument[signature.document_id] = signature
+  })
+  const documentStatuses = documentIds.map(id => latestByDocument[id]?.status || 'manual')
+  return {
+    links,
+    documents:{
+      total:documentIds.length,
+      signed:documentStatuses.filter(status => status === 'signed').length,
+      pending:documentStatuses.filter(status => status === 'pending').length,
+      attention:documentStatuses.filter(status => ['failed', 'cancelled'].includes(status)).length,
+      manual:documentStatuses.filter(status => status === 'manual').length,
+    },
+  }
+}
+
 export function encounterDraft(encounter) {
   return encounter?.draft && typeof encounter.draft === 'object' ? encounter.draft : {}
 }

@@ -33,6 +33,7 @@
 - O autosave desta etapa persiste o contexto e o rascunho comum do workspace. Os conteúdos específicos continuam sendo gravados pelos módulos canônicos atuais até a próxima etapa de editor/sections.
 - A segunda migration `clinical_encounter_links.sql` associa os IDs retornados pelos módulos canônicos ao atendimento, validando clínica e paciente no backend; não há cópia de conteúdo nem atualização destrutiva.
 - A migration `clinical_encounter_context.sql` expõe somente os vínculos do atendimento atual, permitindo revisão contextual sem abrir uma nova busca ampla de dados clínicos.
+- A revisão consulta os últimos estados de assinatura apenas dos documentos vinculados ao atendimento; assinatura, impressão e compartilhamento continuam separados e não são disparados pelo fechamento.
 
 ## Reaproveitamento identificado
 

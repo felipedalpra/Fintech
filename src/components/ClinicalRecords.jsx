@@ -41,7 +41,7 @@ import {
   finalizeClinicalEncounter,
   getClinicalEncounter,
   linkClinicalEncounterSource,
-  listClinicalEncounterLinks,
+  loadClinicalEncounterContext,
   saveClinicalEncounter,
   startOrResumeClinicalEncounter,
 } from '../lib/clinicalEncounterClient.js'
@@ -88,6 +88,7 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
   const [encounterStatus, setEncounterStatus] = useState('idle')
   const [selectedAppointment, setSelectedAppointment] = useState(null)
   const [encounterLinks, setEncounterLinks] = useState([])
+  const [encounterDocuments, setEncounterDocuments] = useState({ total:0, signed:0, pending:0, attention:0, manual:0 })
   const [clinicalProfile, setClinicalProfile] = useState(null)
   const [anamnesisDraft, setAnamnesisDraft] = useState(null)
   const [protocolApplication, setProtocolApplication] = useState(null)
@@ -386,7 +387,11 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
   const linkEncounterSource = useCallback((sourceType, sourceId) => {
     if (!encounter?.id) return Promise.resolve(null)
     return linkClinicalEncounterSource(encounter.id, sourceType, sourceId).then(async result => {
-      try { setEncounterLinks(await listClinicalEncounterLinks(encounter.id)) } catch { /* o registro já foi salvo; a leitura pode ser refeita ao abrir o painel */ }
+      try {
+        const context = await loadClinicalEncounterContext(encounter.id)
+        setEncounterLinks(context.links)
+        setEncounterDocuments(context.documents)
+      } catch { /* o registro já foi salvo; a leitura pode ser refeita ao abrir o painel */ }
       return result
     })
   }, [encounter?.id])
@@ -394,12 +399,21 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
   useEffect(() => {
     if (!encounter?.id) {
       setEncounterLinks([])
+      setEncounterDocuments({ total:0, signed:0, pending:0, attention:0, manual:0 })
       return undefined
     }
     let active = true
-    listClinicalEncounterLinks(encounter.id)
-      .then(rows => { if (active) setEncounterLinks(rows) })
-      .catch(() => { if (active) setEncounterLinks([]) })
+    loadClinicalEncounterContext(encounter.id)
+      .then(context => {
+        if (!active) return
+        setEncounterLinks(context.links)
+        setEncounterDocuments(context.documents)
+      })
+      .catch(() => {
+        if (!active) return
+        setEncounterLinks([])
+        setEncounterDocuments({ total:0, signed:0, pending:0, attention:0, manual:0 })
+      })
     return () => { active = false }
   }, [encounter?.id])
 
@@ -552,6 +566,7 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
               timeline={selectedTimeline}
               encounter={encounter}
               encounterLinks={encounterLinks}
+              encounterDocuments={encounterDocuments}
               onExit={() => {
                 setConsultationWorkspace(false)
                 if (location.search) navigate(location.pathname, { replace:true })

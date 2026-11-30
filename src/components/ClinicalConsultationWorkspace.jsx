@@ -16,7 +16,7 @@ const TOOLS = [
   { id:'surgery', label:'Planejamento cirúrgico', icon:'document', description:'Ferramenta disponível na configuração da clínica.' },
 ]
 
-export function ClinicalConsultationWorkspace({ patient, profile, profileStatus, appointments, timeline, encounter, encounterLinks = [], onExit, onFinish, onAutosaveState, onOpenTab, renderTool, renderHistory, alerts = [] }) {
+export function ClinicalConsultationWorkspace({ patient, profile, profileStatus, appointments, timeline, encounter, encounterLinks = [], encounterDocuments = {}, onExit, onFinish, onAutosaveState, onOpenTab, renderTool, renderHistory, alerts = [] }) {
   const savedState = encounterDraft(encounter)
   const savedOrder = Array.isArray(savedState.toolsOrder) ? savedState.toolsOrder : []
   const orderedFromServer = savedOrder.length
@@ -105,12 +105,13 @@ export function ClinicalConsultationWorkspace({ patient, profile, profileStatus,
             <strong>{encounterLinks.length}</strong>
             <span>registros vinculados a este atendimento</span>
             {encounterLinks.length > 0 && <div>{encounterLinks.slice(0, 5).map(link => <small key={link.id}>{linkedSourceLabels[link.source_type] || 'Registro clínico'}</small>)}</div>}
+            {encounterDocuments.total > 0 && <span>{encounterDocuments.total} documento(s): {encounterDocuments.signed} assinado(s), {encounterDocuments.pending} pendente(s)</span>}
           </div>
           <button type="button" className="clinical-history-link" onClick={() => onOpenTab('timeline')}>Abrir histórico completo →</button>
         </aside>
       </div>
 
-      {showReview && <div className="clinical-review-overlay" role="dialog" aria-modal="true" aria-labelledby="clinical-review-title"><div className="clinical-review-dialog"><span className="clinical-eyebrow">Finalização segura</span><h2 id="clinical-review-title">Revise antes de finalizar</h2><p>O atendimento será fechado no servidor. Registros do prontuário e documentos já emitidos continuam preservados; emissão e assinatura permanecem estados independentes.</p><div className="clinical-review-list"><span>Paciente identificado</span><span>Rascunho salvo no servidor</span><span>{encounterLinks.length} registro(s) vinculado(s) a este atendimento</span></div>{reviewError && <div className="clinical-form-error" role="alert">{reviewError}</div>}<div className="clinical-review-actions"><Btn variant="ghost" disabled={finishing} onClick={() => setShowReview(false)}>Continuar atendimento</Btn><Btn disabled={finishing} onClick={async () => { setFinishing(true); setReviewError(''); try { await onFinish?.(); setShowReview(false) } catch (nextError) { setReviewError(nextError.message || 'Não foi possível finalizar o atendimento.') } finally { setFinishing(false) } }}>{finishing ? 'Finalizando…' : 'Finalizar atendimento'}</Btn></div></div></div>}
+      {showReview && <div className="clinical-review-overlay" role="dialog" aria-modal="true" aria-labelledby="clinical-review-title"><div className="clinical-review-dialog"><span className="clinical-eyebrow">Finalização segura</span><h2 id="clinical-review-title">Revise antes de finalizar</h2><p>O atendimento será fechado no servidor. Registros do prontuário e documentos já emitidos continuam preservados; emissão e assinatura permanecem estados independentes.</p><div className="clinical-review-list"><span>Paciente identificado</span><span>Rascunho salvo no servidor</span><span>{encounterLinks.length} registro(s) vinculado(s) a este atendimento</span>{encounterDocuments.total > 0 && <span>{encounterDocuments.total} documento(s) · {encounterDocuments.pending + encounterDocuments.attention} pendente(s) de emissão ou assinatura</span>}</div>{reviewError && <div className="clinical-form-error" role="alert">{reviewError}</div>}<div className="clinical-review-actions"><Btn variant="ghost" disabled={finishing} onClick={() => setShowReview(false)}>Continuar atendimento</Btn><Btn disabled={finishing} onClick={async () => { setFinishing(true); setReviewError(''); try { await onFinish?.(); setShowReview(false) } catch (nextError) { setReviewError(nextError.message || 'Não foi possível finalizar o atendimento.') } finally { setFinishing(false) } }}>{finishing ? 'Finalizando…' : 'Finalizar atendimento'}</Btn></div></div></div>}
     </section>
   )
 }
