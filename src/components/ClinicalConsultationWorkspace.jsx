@@ -1,0 +1,94 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Btn } from './UI.jsx'
+import { ClinicalIcon } from './ClinicalIcons.jsx'
+
+const TOOLS = [
+  { id:'summary', label:'Anamnese', icon:'document', description:'Queixa principal, histórico e informações clínicas.' },
+  { id:'record', label:'Evolução clínica', icon:'document', description:'Registro clínico imutável e auditado.' },
+  { id:'prescription', label:'Prescrição', icon:'document', description:'Receitas independentes no atendimento.' },
+  { id:'exams', label:'Pedido de exames', icon:'document', description:'Emissão e histórico de pedidos.' },
+  { id:'treatment', label:'Plano e retorno', icon:'check-circle', description:'Conduta, sessões e retorno.' },
+  { id:'timeline', label:'Histórico', icon:'document', description:'Linha do tempo do paciente.' },
+  { id:'files', label:'Fotos e documentos', icon:'image', description:'Arquivos clínicos protegidos.' },
+  { id:'body', label:'Avaliação corporal', icon:'document', description:'Ferramenta disponível na configuração da clínica.' },
+  { id:'surgery', label:'Planejamento cirúrgico', icon:'document', description:'Ferramenta disponível na configuração da clínica.' },
+]
+
+const STORAGE_KEY = 'surgimetrics_clinical_workspace_state'
+
+function readWorkspaceState() {
+  try { return JSON.parse(window.sessionStorage.getItem(STORAGE_KEY) || '{}') } catch { return {} }
+}
+export function ClinicalConsultationWorkspace({ patient, profile, profileStatus, appointments, timeline, onExit, onFinish, onOpenTab, renderTool, renderHistory, alerts = [] }) {
+  const savedState = useMemo(readWorkspaceState, [])
+  const [activeTool, setActiveTool] = useState(savedState.patientId === patient?.id ? savedState.tool || 'summary' : 'summary')
+  const [orderedTools, setOrderedTools] = useState(TOOLS)
+  const [saveState, setSaveState] = useState('Salvo automaticamente')
+  const [showReview, setShowReview] = useState(false)
+
+  useEffect(() => {
+    if (!patient?.id) return
+    try {
+      window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ patientId:patient.id, tool:activeTool, updatedAt:new Date().toISOString() }))
+      setSaveState('Estado recuperável salvo')
+    } catch { setSaveState('Sessão atual') }
+  }, [patient?.id, activeTool])
+
+  function moveTool(index, direction) {
+    const nextIndex = index + direction
+    if (nextIndex < 0 || nextIndex >= orderedTools.length) return
+    setOrderedTools(current => {
+      const next = [...current]
+      const [item] = next.splice(index, 1)
+      next.splice(nextIndex, 0, item)
+      return next
+    })
+  }
+
+  const active = TOOLS.find(tool => tool.id === activeTool) || TOOLS[0]
+  const patientAlerts = [profile?.allergies ? `Alergias: ${profile.allergies}` : '', profile?.current_medications ? `Em uso: ${profile.current_medications}` : '', ...alerts].filter(Boolean)
+
+  return (
+    <section className="clinical-consultation-workspace" data-testid="clinical-consultation-workspace">
+      <header className="clinical-consultation-header">
+        <button type="button" className="clinical-consultation-back" onClick={onExit} aria-label="Voltar para a ficha">←</button>
+        <div className="clinical-consultation-patient">
+          <span className="clinical-consultation-avatar">{String(patient?.full_name || '?').split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()}</span>
+          <div><strong>{patient?.full_name}</strong><span>Atendimento clínico · {appointments?.[0]?.label || 'Consulta avulsa'}</span></div>
+        </div>
+        <div className="clinical-consultation-status" aria-live="polite"><span className="clinical-status-dot" />{saveState}</div>
+        <Btn variant="ghost" onClick={() => setShowReview(true)}>Revisar e finalizar</Btn>
+      </header>
+
+      <div className="clinical-consultation-alerts">
+        {profileStatus === 'loading' && <span>Verificando alertas clínicos…</span>}
+        {profileStatus === 'ready' && patientAlerts.length === 0 && <span className="is-ok">Sem alertas clínicos registrados</span>}
+        {patientAlerts.map(alert => <span className="is-alert" key={alert}><ClinicalIcon name="alert" size={14} />{alert}</span>)}
+      </div>
+
+      <div className="clinical-consultation-body">
+        <aside className="clinical-consultation-tools" aria-label="Ferramentas do atendimento">
+          <div className="clinical-consultation-tools__heading"><span>Atendimento</span><small>Ferramentas</small></div>
+          {orderedTools.map((tool, index) => (
+            <div className="clinical-tool-row" key={tool.id}>
+              <button type="button" className={activeTool === tool.id ? 'is-active' : ''} onClick={() => setActiveTool(tool.id)} title={tool.description}><ClinicalIcon name={tool.icon} size={16} /><span>{tool.label}</span></button>
+              <div className="clinical-tool-order" aria-label={`Reordenar ${tool.label}`}><button type="button" onClick={() => moveTool(index, -1)} disabled={index === 0} aria-label={`Mover ${tool.label} para cima`}>↑</button><button type="button" onClick={() => moveTool(index, 1)} disabled={index === orderedTools.length - 1} aria-label={`Mover ${tool.label} para baixo`}>↓</button></div>
+            </div>
+          ))}
+          <div className="clinical-consultation-tools__footer">A ordem é ajustável durante esta consulta. A personalização por especialidade ficará nas Configurações clínicas.</div>
+        </aside>
+
+        <div className="clinical-consultation-workspace__editor">{renderTool(active)}</div>
+
+        <aside className="clinical-consultation-history" aria-label="Contexto do paciente">
+          <div className="clinical-consultation-history__heading"><span>Contexto</span><strong>Histórico rápido</strong></div>
+          <div className="clinical-history-summary"><strong>{timeline?.length || 0}</strong><span>registros na linha do tempo</span></div>
+          {renderHistory ? renderHistory() : <p>O histórico clínico aparecerá aqui durante o atendimento.</p>}
+          <button type="button" className="clinical-history-link" onClick={() => onOpenTab('timeline')}>Abrir histórico completo →</button>
+        </aside>
+      </div>
+
+      {showReview && <div className="clinical-review-overlay" role="dialog" aria-modal="true" aria-labelledby="clinical-review-title"><div className="clinical-review-dialog"><span className="clinical-eyebrow">Finalização segura</span><h2 id="clinical-review-title">Revise antes de finalizar</h2><p>Revise os registros e documentos na consulta. A finalização completa mantém o histórico existente e não altera documentos já emitidos.</p><div className="clinical-review-list"><span>Paciente identificado</span><span>Registros preservados no prontuário</span><span>Documentos emitidos permanecem auditáveis</span></div><div className="clinical-review-actions"><Btn variant="ghost" onClick={() => setShowReview(false)}>Continuar atendimento</Btn><Btn onClick={() => { setShowReview(false); onFinish?.() }}>Concluir revisão</Btn></div></div></div>}
+    </section>
+  )
+}
