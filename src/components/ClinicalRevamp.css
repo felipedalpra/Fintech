@@ -233,6 +233,12 @@
   cursor: not-allowed;
 }
 
+.clinical-patient-header__actions button.is-primary {
+  border-color: var(--clinical-accent);
+  background: var(--clinical-accent);
+  color: #fff;
+}
+
 .clinical-tabs {
   position: sticky;
   top: 168px;
