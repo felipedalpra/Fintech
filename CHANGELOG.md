@@ -8,6 +8,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 ## [Unreleased] - 2026-11-25
 
 ### Added
+- A Central de Documentos agora permite imprimir ou salvar em PDF pedidos de exames e receitas diretamente do snapshot imutável emitido; PDFs anexados continuam apontando para o arquivo privado original, sem duplicação ou reprocessamento.
 - Fundamento persistido do workspace clínico: `clinical_encounters` relaciona o atendimento ao paciente e à agenda sem duplicar consultas/cirurgias; RPCs protegidas implementam iniciar/retomar, recuperar, autosave versionado, histórico append-only e finalização (`supabase/clinical_encounters_foundation.sql`, `src/lib/clinicalEncounterClient.js`).
 - O workspace passa a recuperar o atendimento pela URL e salvar no servidor a ferramenta ativa e a ordem da sidebar, mantendo os componentes clínicos existentes e preservando os documentos/prontuários canônicos (`src/components/ClinicalRecords.jsx`, `src/components/ClinicalConsultationWorkspace.jsx`, `CLINICAL_REFACTOR.md`).
 - Evolução clínica ganhou editor rico reutilizável com formatação, modelos SOAP/pós-operatório, desfazer/refazer e pré-visualização; antes da gravação imutável o conteúdo é normalizado para texto clínico (`src/components/ClinicalRichEditor.jsx`, `src/lib/clinicalRichText.js`, `src/components/MedicalRecord.jsx`).

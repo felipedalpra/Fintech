@@ -34,6 +34,7 @@
 - A segunda migration `clinical_encounter_links.sql` associa os IDs retornados pelos módulos canônicos ao atendimento, validando clínica e paciente no backend; não há cópia de conteúdo nem atualização destrutiva.
 - A migration `clinical_encounter_context.sql` expõe somente os vínculos do atendimento atual, permitindo revisão contextual sem abrir uma nova busca ampla de dados clínicos.
 - A revisão consulta os últimos estados de assinatura apenas dos documentos vinculados ao atendimento; assinatura, impressão e compartilhamento continuam separados e não são disparados pelo fechamento.
+- A Central de Documentos agora imprime ou abre o fluxo nativo de “Salvar como PDF” para pedidos e receitas usando os dados persistidos do próprio documento. PDFs anexados não são copiados: continuam sendo visualizados pela área privada de arquivos.
 
 ## Reaproveitamento identificado
 

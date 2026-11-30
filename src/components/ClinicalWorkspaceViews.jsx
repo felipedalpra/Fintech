@@ -11,6 +11,7 @@ import {
 } from '../lib/clinicalSignatureBryClient.js'
 import { clinicalPendingLabel, clinicalTimelineLabel } from '../lib/clinicalWorkspaceIndex.js'
 import { clinicalSignatureEvidenceGapNote } from '../lib/clinicalSignature.js'
+import { openClinicalDocumentPrint, patientResidentialAddress } from '../lib/clinicalDocuments.js'
 
 // Traduz a resposta de uma acao de assinatura (request/reconcile) numa frase
 // so, sem termo tecnico: por que falhou, ou o que falta pra confirmar.
@@ -107,6 +108,16 @@ function openEmailForDocument({ patient, clinicName, document }) {
   const body = `Olá, ${firstName}. Tudo bem? Aqui é da ${clinicName || 'clínica'}. Estamos entrando em contato sobre seu documento ${purpose}. Qualquer dúvida, estamos à disposição.`
   window.location.href = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
   return true
+}
+
+function printClinicalDocument({ patient, document }) {
+  if (document.document_type === 'attached_pdf') return false
+  return openClinicalDocumentPrint({
+    ...document,
+    patient_name:document.patient_name || document.patientName || patient?.full_name || 'Paciente',
+    patient_cpf:document.patient_cpf || patient?.cpf || '',
+    patient_address:document.patient_address || patientResidentialAddress(patient),
+  }, { logoDataUrl:document.clinic_logo_data_url || '' })
 }
 
 function ClinicalDocumentJourney({ signatureStatus = 'manual' }) {
@@ -629,6 +640,15 @@ export function ClinicalDocumentsCenter({ index, patients = [], clinicName = '',
           {rows.map(document => {
             const patient = index.patientItems.find(item => item.id === document.patient_id)
             const openDocument = () => patient && onOpenPatient(patient, document.destinationTab || 'prescriptions')
+            const printDocument = () => {
+              setNotice('')
+              if (document.document_type === 'attached_pdf') {
+                setNotice('Este PDF é um arquivo privado anexado. Abra os detalhes para visualizá-lo; a Central não duplica nem reprocessa o arquivo original.')
+                return
+              }
+              const opened = printClinicalDocument({ patient, document })
+              if (!opened) setNotice('O navegador bloqueou a janela de impressão. Libere pop-ups para imprimir ou salvar em PDF.')
+            }
             const canWhatsapp = Boolean(normalizeWhatsappPhone(patient?.phone))
             const canEmail = Boolean(String(patient?.email || '').trim())
             const canStartSignature = Boolean(viewerId && document.created_by === viewerId)
@@ -659,6 +679,7 @@ export function ClinicalDocumentsCenter({ index, patients = [], clinicName = '',
               <ClinicalSignatureMiniJourney signatureStatus={document.signature.status} />
               <div className="clinical-document-row__actions">
                 <button type="button" onClick={openDocument}>Visualizar</button>
+                <button type="button" onClick={printDocument}>Imprimir / salvar PDF</button>
                 <button type="button" className="is-primary" disabled={signatureBusy} onClick={handleSignature}>{signingLabel}</button>
                 <button type="button" className="is-icon is-whatsapp" aria-label="Enviar no WhatsApp" disabled={!canWhatsapp} title={canWhatsapp ? 'Abrir conversa no WhatsApp sem expor o arquivo clínico' : 'Paciente sem telefone cadastrado'} onClick={() => {
                   const opened = openWhatsappForDocument({ patient, clinicName, document })
