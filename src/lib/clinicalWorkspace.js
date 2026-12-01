@@ -1,6 +1,7 @@
 const CONSULTATION_LABELS = {
   avaliacao:'Avaliação',
   retorno:'Retorno',
+  retorno_pre_operatorio:'Retorno pré-operatório',
   pos_operatorio:'Pós-operatório',
   procedimento_estetico:'Procedimento estético',
 }
