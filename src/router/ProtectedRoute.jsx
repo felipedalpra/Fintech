@@ -24,22 +24,34 @@ export function ProtectedRoute() {
   // de rede; a exceção rara (a conta da Zentri) só é redirecionada assim que a
   // checagem assíncrona voltar, podendo ver o app por um instante antes disso.
   const [isPlatformAdmin, setIsPlatformAdmin] = useState(false)
+  const [adminStatusChecked, setAdminStatusChecked] = useState(E2E_BYPASS_AUTH)
 
   useEffect(() => {
-    if (E2E_BYPASS_AUTH || !user?.id) { setIsPlatformAdmin(false); return }
+    if (E2E_BYPASS_AUTH || !user?.id) { setIsPlatformAdmin(false); setAdminStatusChecked(true); return }
     let active = true
     fetchPlatformAdminStatus()
       .then(payload => { if (active) setIsPlatformAdmin(Boolean(payload.isPlatformAdmin)) })
       .catch(() => { if (active) setIsPlatformAdmin(false) })
+      .finally(() => { if (active) setAdminStatusChecked(true) })
     return () => { active = false }
   }, [user?.id])
 
   if (loading) return <Validating />
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />
 
+  const onAdminRoute = location.pathname.startsWith('/zentri-admin')
+
+  // /zentri-admin é exclusiva da conta da Zentri Tech: qualquer outra conta (equipe
+  // da clínica, ex. Dra. Vitória) que caia nessa rota por URL antiga/histórico do
+  // navegador precisa ser mandada de volta pro app, nunca ver a tela de admin.
+  if (onAdminRoute) {
+    if (!adminStatusChecked) return <Validating />
+    if (!isPlatformAdmin) return <Navigate to="/app" replace />
+  }
+
   // Conta de uso exclusivo da Zentri Tech (ferramenta de preço, não uma clínica):
   // nunca entra no app da clínica, só em /zentri-admin.
-  if (isPlatformAdmin && !location.pathname.startsWith('/zentri-admin')) {
+  if (isPlatformAdmin && !onAdminRoute) {
     return <Navigate to="/zentri-admin" replace />
   }
 

@@ -9,6 +9,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Administração da plataforma: contas que não são admin de plataforma (ex.: equipe/dona de clínica) agora são redirecionadas de `/zentri-admin` de volta para o app assim que acessam essa rota, em vez de ficarem presas numa tela de acesso restrito sem conseguir usar a plataforma (`src/router/ProtectedRoute.jsx`, `tests/e2e/zentri-admin-redirect.spec.js`). A variável `ZENTRI_PLATFORM_ADMIN_EMAILS` também estava vazia em produção, bloqueando o próprio acesso da Zentri Tech à ferramenta de preços; valor restaurado na Vercel (Production).
 - Administração da plataforma: adicionada ação visível para sair da conta em `/zentri-admin`, permitindo trocar de usuário sem depender de limpar a sessão do navegador (`src/pages/PlatformAdminPage.jsx`).
 - Administração da plataforma: recarregar diretamente `/zentri-admin` agora mantém a aplicação SPA em vez de retornar 404 da Vercel (`vercel.json`).
 - Administração de preços: a tela `/zentri-admin` agora lista somente as contas dos proprietários de clínicas, evitando exibir membros da equipe como se fossem assinantes configuráveis; os registros de cobrança dos membros continuam preservados (`api/_lib/platformAdmin.js`, `tests/unit/platformAdmin.spec.js`).
