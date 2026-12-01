@@ -14,9 +14,13 @@ export function BillingProvider({ children }) {
 
   useEffect(() => {
     if (E2E_BYPASS_AUTH) {
+      // Permite que testes e2e simulem uma clínica com preço contratado diferente do
+      // padrão (ex.: ajustado pela Zentri Tech em /zentri-admin) sem precisar de backend.
+      const overrideCents = typeof window !== 'undefined' ? window.sessionStorage.getItem('surgimetrics_e2e_contracted_cents') : null
       setBilling({
         status:'active',
         selected_plan:'mensal',
+        ...(overrideCents ? { contracted_monthly_value_cents:Number(overrideCents) } : {}),
       })
       setLoading(false)
       setError('')

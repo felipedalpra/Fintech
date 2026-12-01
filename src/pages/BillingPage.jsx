@@ -136,15 +136,22 @@ export function BillingPage() {
       <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(240px, 1fr))', gap:16 }}>
         {BILLING_CYCLES.map((cycle, index) => {
           const active = billing?.selected_plan === cycle.id
+          // Preço contratado por clínica (ajustado pela Zentri Tech em /zentri-admin) sobrepõe
+          // o preço padrão do plano aqui exibido — mesma regra usada ao criar a cobrança real
+          // no Asaas (`api/_lib/saasBilling.js`). Sem isso, a clínica via o preço padrão mesmo
+          // com um valor diferente já combinado.
+          const hasOverride = active && billing?.contracted_monthly_value_cents != null
+          const headline = hasOverride ? `R$ ${(billing.contracted_monthly_value_cents / 100).toFixed(2).replace('.', ',')}` : cycle.headline
           return (
             <Card key={cycle.id} style={{ padding:22, border:active ? `1px solid ${C.accent}66` : undefined, boxShadow:active ? `0 0 28px ${C.accent}22` : undefined }}>
               {cycle.badge ? <div style={{ marginBottom:12 }}><Badge color={C.accent}>{cycle.badge}</Badge></div> : null}
               <div style={{ color:C.text, fontSize:22, fontWeight:800, marginBottom:8 }}>{cycle.label}</div>
               <div style={{ display:'flex', alignItems:'baseline', gap:6, marginBottom:10 }}>
-                <span style={{ color:C.text, fontSize:34, fontWeight:900 }}>{cycle.headline}</span>
+                <span style={{ color:C.text, fontSize:34, fontWeight:900 }}>{headline}</span>
                 <span style={{ color:C.textDim, fontSize:12 }}>{cycle.periodLabel}</span>
               </div>
               <div style={{ color:C.textSub, fontSize:13, marginBottom:8 }}>{cycle.cadenceLabel}</div>
+              {hasOverride ? <div style={{ color:C.accent, fontSize:12, marginBottom:8 }}>Preço combinado para esta clínica</div> : null}
               <div style={{ color:C.textDim, fontSize:14, lineHeight:1.7, marginBottom:18 }}>{cycle.note}</div>
               <Btn
                 onClick={() => startCheckout(cycle.id)}
