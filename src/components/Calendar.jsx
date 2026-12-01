@@ -41,6 +41,7 @@ const VIEW_LABELS = { month:'Mês', week:'Semana', day:'Dia', agenda:'Agenda' }
 const CONSULTATION_TYPES = [
   { v:'avaliacao', l:'Avaliação' },
   { v:'retorno', l:'Retorno' },
+  { v:'retorno_pre_operatorio', l:'Retorno pré-operatório' },
   { v:'pos_operatorio', l:'Pós-operatório' },
   { v:'procedimento_estetico', l:'Procedimento estético' },
 ]

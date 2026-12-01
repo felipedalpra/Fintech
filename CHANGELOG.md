@@ -7,6 +7,10 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ## [Unreleased] - 2026-11-30
 
+### Added
+
+- Agenda/Consultas: novo tipo de consulta "Retorno pré-operatório", disponível no agendamento e no cadastro de consultas, com o mesmo rótulo refletido na Agenda, no CRM e na sincronização com o Google Agenda (`src/components/Consultations.jsx`, `src/components/Calendar.jsx`, `src/lib/clinicalCalendar.js`, `src/lib/crmAgenda.js`, `src/lib/googleCalendarPayload.js`, `src/lib/clinicalWorkspace.js`).
+
 ### Fixed
 
 - Administração da plataforma: contas que não são admin de plataforma (ex.: equipe/dona de clínica) agora são redirecionadas de `/zentri-admin` de volta para o app assim que acessam essa rota, em vez de ficarem presas numa tela de acesso restrito sem conseguir usar a plataforma (`src/router/ProtectedRoute.jsx`, `tests/e2e/zentri-admin-redirect.spec.js`). A variável `ZENTRI_PLATFORM_ADMIN_EMAILS` também estava vazia em produção, bloqueando o próprio acesso da Zentri Tech à ferramenta de preços; valor restaurado na Vercel (Production).
