@@ -118,3 +118,14 @@ revoke all on function public.complete_email_login_verification() from public, a
 grant execute on function public.email_login_verification_status() to authenticated;
 grant execute on function public.record_email_login() to authenticated;
 grant execute on function public.complete_email_login_verification() to authenticated;
+
+-- Usuários que já existiam antes desta migration não são tratados como novos:
+-- o histórico disponível no Auth define a referência inicial da política.
+insert into public.auth_email_login_state (user_id, first_login_verified_at, last_login_at, updated_at)
+select
+  u.id,
+  coalesce(u.last_sign_in_at, u.created_at),
+  u.last_sign_in_at,
+  now()
+from auth.users u
+on conflict (user_id) do nothing;
