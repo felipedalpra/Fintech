@@ -9,6 +9,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Administração de preços: a tela `/zentri-admin` agora lista somente as contas dos proprietários de clínicas, evitando exibir membros da equipe como se fossem assinantes configuráveis; os registros de cobrança dos membros continuam preservados (`api/_lib/platformAdmin.js`, `tests/unit/platformAdmin.spec.js`).
 - Agenda mensal: o indicador `+N outros` agora abre a visualização do dia com todos os atendimentos acumulados, em vez de abrir incorretamente o formulário de criação (`src/components/Calendar.jsx`, `tests/e2e/calendar-experience.spec.js`).
 - Agenda diária: atendimentos com horários sobrepostos agora são distribuídos em colunas independentes e o modo Dia exibe uma lista cronológica completa, evitando que pacientes e informações fiquem encobertos em dias cheios (`src/components/Calendar.jsx`, `src/components/Calendar.css`, `src/lib/clinicalCalendar.js`, `tests/unit/clinicalCalendar.spec.js`).
 

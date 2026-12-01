@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { handlePlatformAdminRequest } from '../../api/_lib/platformAdmin.js'
+import { clinicOwnerIds, handlePlatformAdminRequest, listPlatformBillingAccounts } from '../../api/_lib/platformAdmin.js'
 
 function mockRes() {
   const res = {
@@ -12,6 +12,39 @@ function mockRes() {
   }
   return res
 }
+
+test('a central de cobrança considera somente os donos das clínicas', async () => {
+  const ownerId = 'owner-1'
+  const memberId = 'member-1'
+  const calls = []
+  const admin = {
+    from(table) {
+      calls.push(table)
+      if (table === 'clinics') {
+        return { select:async () => ({ data:[{ owner_id:ownerId }, { owner_id:ownerId }], error:null }) }
+      }
+      return {
+        select() {
+          return {
+            in(column, values) {
+              calls.push({ column, values })
+              return {
+                order:async () => ({
+                  data:[{ user_id:ownerId }, { user_id:memberId }].filter(row => values.includes(row.user_id)),
+                  error:null,
+                }),
+              }
+            },
+          }
+        },
+      }
+    },
+  }
+
+  expect(clinicOwnerIds([{ owner_id:ownerId }, { owner_id:ownerId }, { owner_id:null }])).toEqual([ownerId])
+  await expect(listPlatformBillingAccounts(admin)).resolves.toEqual([{ user_id:ownerId }])
+  expect(calls).toContainEqual({ column:'user_id', values:[ownerId] })
+})
 
 test('sem sessão, responde 401 em vez de deixar a rejeição escapar (mesma classe de bug corrigida em saasBilling)', async () => {
   const req = { method: 'GET', headers: {}, body: {} }
