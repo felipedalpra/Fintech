@@ -80,11 +80,34 @@ function publicAccount(row) {
   }
 }
 
+export function clinicOwnerIds(clinics) {
+  return [...new Set((clinics || [])
+    .map(clinic => String(clinic?.owner_id || '').trim())
+    .filter(Boolean))]
+}
+
+export async function listPlatformBillingAccounts(admin) {
+  const { data:clinics, error:clinicError } = await admin
+    .from('clinics')
+    .select('owner_id')
+  if (clinicError) throw clinicError
+
+  const ownerIds = clinicOwnerIds(clinics)
+  if (!ownerIds.length) return []
+
+  const { data:accounts, error:accountError } = await admin
+    .from('billing_accounts')
+    .select('*')
+    .in('user_id', ownerIds)
+    .order('created_at', { ascending:false })
+  if (accountError) throw accountError
+  return accounts || []
+}
+
 async function handleListAccounts(req, res) {
   const { admin } = await requirePlatformAdmin(req)
-  const { data, error } = await admin.from('billing_accounts').select('*').order('created_at', { ascending:false })
-  if (error) throw error
-  return res.status(200).json({ accounts:(data || []).map(publicAccount) })
+  const accounts = await listPlatformBillingAccounts(admin)
+  return res.status(200).json({ accounts:accounts.map(publicAccount) })
 }
 
 async function handleSetValue(req, res) {
