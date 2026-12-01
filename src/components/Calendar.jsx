@@ -26,6 +26,7 @@ import {
   CITY_OPTIONS,
   filterClinicalCalendarEvents,
   groupCalendarEventsByDate,
+  layoutOverlappingCalendarEvents,
   moveCalendarFocus,
   startOfCalendarWeek,
 } from '../lib/clinicalCalendar.js'
@@ -171,6 +172,34 @@ function MonthView({ focusDate, grouped, conflicts, onDay, onMore, onEvent, onMo
   )
 }
 
+function DayEventList({ events, conflicts, onEvent }) {
+  if (!events.length) return null
+  return (
+    <section className="cal-day-event-list" aria-label="Todos os atendimentos do dia">
+      <header className="cal-day-event-list__header">
+        <div>
+          <span>Lista completa</span>
+          <strong>Todos os atendimentos do dia</strong>
+        </div>
+        <small>{events.length} {events.length === 1 ? 'atendimento' : 'atendimentos'}</small>
+      </header>
+      <div className="cal-day-event-list__items">
+        {events.map(event => (
+          <button key={event.id} type="button" className="cal-day-event-list__item" onClick={() => onEvent(event)}>
+            <span className="cal-day-event-list__bar" style={{ background:calendarEventColor(event.type) }} aria-hidden="true" />
+            <span className="cal-day-event-list__time">{eventTimeLabel(event)}</span>
+            <span className="cal-day-event-list__body">
+              <strong>{event.title}</strong>
+              <small>{calendarEventLabel(event.type)} · {event.subtitle}</small>
+            </span>
+            {conflicts.has(event.id) && <span className="cal-day-event-list__warning">Conflito</span>}
+          </button>
+        ))}
+      </div>
+    </section>
+  )
+}
+
 function TimeGridView({ focusDate, view, grouped, conflicts, onSlot, onEvent, onMoveEvent, canEditEvent }) {
   const days = view === 'day'
     ? [focusDate]
@@ -178,62 +207,74 @@ function TimeGridView({ focusDate, view, grouped, conflicts, onSlot, onEvent, on
   const now = new Date()
   const todayIso = today()
   const nowTop = ((now.getHours() + now.getMinutes() / 60) - 6) * 64
+  const dayEvents = view === 'day'
+    ? [...(grouped.get(focusDate) || [])].sort((left, right) => {
+      const startDifference = (left.startTime ? calendarMinutes(left.startTime) : -1) - (right.startTime ? calendarMinutes(right.startTime) : -1)
+      return startDifference || String(left.title || '').localeCompare(String(right.title || ''))
+    })
+    : []
   return (
-    <div className={`cal-time-grid${view === 'day' ? ' cal-time-grid--day' : ''}`} data-testid={`calendar-${view}-view`}>
-      <div className="cal-time-grid__header">
-        <div className="cal-time-grid__zone">GMT−03</div>
-        {days.map(iso => (
-          <button type="button" key={iso} className={`cal-time-grid__day-head${iso === todayIso ? ' is-today' : ''}`} onClick={() => onSlot(iso, '09:00')}>
-            <span>{WEEKDAYS[calendarDateFromIso(iso).getDay()]}</span>
-            <strong>{calendarDateFromIso(iso).getDate()}</strong>
-          </button>
-        ))}
-      </div>
-      <div className="cal-time-grid__all-day">
-        <div>Dia todo</div>
-        {days.map(iso => (
-          <div key={iso}>
-            {(grouped.get(iso) || []).filter(event => !event.startTime || event.allDay).map(event => (
-              <CalendarEvent key={event.id} event={event} conflict={conflicts.has(event.id)} compact onClick={onEvent} />
-            ))}
+    <div className={`cal-time-grid-view${view === 'day' ? ' cal-time-grid-view--day' : ''}`} data-testid={`calendar-${view}-view`}>
+      <div className={`cal-time-grid${view === 'day' ? ' cal-time-grid--day' : ''}`}>
+        <div className="cal-time-grid__header">
+          <div className="cal-time-grid__zone">GMT−03</div>
+          {days.map(iso => (
+            <button type="button" key={iso} className={`cal-time-grid__day-head${iso === todayIso ? ' is-today' : ''}`} onClick={() => onSlot(iso, '09:00')}>
+              <span>{WEEKDAYS[calendarDateFromIso(iso).getDay()]}</span>
+              <strong>{calendarDateFromIso(iso).getDate()}</strong>
+            </button>
+          ))}
+        </div>
+        <div className="cal-time-grid__all-day">
+          <div>Dia todo</div>
+          {days.map(iso => (
+            <div key={iso}>
+              {(grouped.get(iso) || []).filter(event => !event.startTime || event.allDay).map(event => (
+                <CalendarEvent key={event.id} event={event} conflict={conflicts.has(event.id)} compact onClick={onEvent} />
+              ))}
+            </div>
+          ))}
+        </div>
+        <div className="cal-time-grid__scroller">
+          <div className="cal-time-grid__hours">
+            {HOURS.map(hour => <div key={hour} className="cal-time-grid__hour-label">{String(hour).padStart(2, '0')}:00</div>)}
           </div>
-        ))}
-      </div>
-      <div className="cal-time-grid__scroller">
-        <div className="cal-time-grid__hours">
-          {HOURS.map(hour => <div key={hour} className="cal-time-grid__hour-label">{String(hour).padStart(2, '0')}:00</div>)}
-        </div>
-        <div className="cal-time-grid__days" style={{ '--day-count':days.length }}>
-          {days.map(iso => {
-            const events = (grouped.get(iso) || []).filter(event => event.startTime && !event.allDay)
-            return (
-              <div
-                key={iso}
-                className={`cal-time-grid__day${iso === todayIso ? ' is-today' : ''}`}
-                onDragOver={event => event.preventDefault()}
-                onDrop={event => {
-                  const bounds = event.currentTarget.getBoundingClientRect()
-                  const minutes = 6 * 60 + Math.max(0, Math.min(14 * 60, ((event.clientY - bounds.top) / 64) * 60))
-                  onMoveEvent(event, iso, calendarTimeFromMinutes(Math.round(minutes / 15) * 15))
-                }}
-              >
-                {HOURS.map(hour => <button type="button" key={hour} className="cal-time-grid__slot" onClick={() => onSlot(iso, `${String(hour).padStart(2, '0')}:00`)} aria-label={`Criar em ${prettyDate(iso, { dateStyle:'long' })}, ${hour}:00`} />)}
-                {iso === todayIso && nowTop >= 0 && nowTop <= HOURS.length * 64 && <div className="cal-time-grid__now" style={{ top:nowTop }}><span /></div>}
-                {events.map(event => {
-                  const start = calendarMinutes(event.startTime)
-                  const top = Math.max(0, ((start - 6 * 60) / 60) * 64)
-                  const height = Math.max(28, (event.durationMinutes / 60) * 64 - 3)
-                  return (
-                    <div key={event.id} className="cal-time-grid__event-wrap" style={{ top, height }}>
-                      <CalendarEvent event={event} conflict={conflicts.has(event.id)} onClick={onEvent} draggable={canEditEvent(event)} onDragStart={(dragEvent, dragged) => dragEvent.dataTransfer.setData('text/calendar-event', dragged.id)} />
-                    </div>
-                  )
-                })}
-              </div>
-            )
-          })}
+          <div className="cal-time-grid__days" style={{ '--day-count':days.length }}>
+            {days.map(iso => {
+              const events = (grouped.get(iso) || []).filter(event => event.startTime && !event.allDay)
+              const layouts = new Map(layoutOverlappingCalendarEvents(events).map(layout => [layout.event.id, layout]))
+              return (
+                <div
+                  key={iso}
+                  className={`cal-time-grid__day${iso === todayIso ? ' is-today' : ''}`}
+                  onDragOver={event => event.preventDefault()}
+                  onDrop={event => {
+                    const bounds = event.currentTarget.getBoundingClientRect()
+                    const minutes = 6 * 60 + Math.max(0, Math.min(14 * 60, ((event.clientY - bounds.top) / 64) * 60))
+                    onMoveEvent(event, iso, calendarTimeFromMinutes(Math.round(minutes / 15) * 15))
+                  }}
+                >
+                  {HOURS.map(hour => <button type="button" key={hour} className="cal-time-grid__slot" onClick={() => onSlot(iso, `${String(hour).padStart(2, '0')}:00`)} aria-label={`Criar em ${prettyDate(iso, { dateStyle:'long' })}, ${hour}:00`} />)}
+                  {iso === todayIso && nowTop >= 0 && nowTop <= HOURS.length * 64 && <div className="cal-time-grid__now" style={{ top:nowTop }}><span /></div>}
+                  {events.map(event => {
+                    const start = calendarMinutes(event.startTime)
+                    const top = Math.max(0, ((start - 6 * 60) / 60) * 64)
+                    const height = Math.max(28, (event.durationMinutes / 60) * 64 - 3)
+                    const layout = layouts.get(event.id) || { column:0, columnCount:1 }
+                    const width = 100 / layout.columnCount
+                    return (
+                      <div key={event.id} className="cal-time-grid__event-wrap" style={{ top, height, left:`calc(${layout.column * width}% + 3px)`, width:`calc(${width}% - 6px)`, right:'auto' }}>
+                        <CalendarEvent event={event} conflict={conflicts.has(event.id)} onClick={onEvent} draggable={canEditEvent(event)} onDragStart={(dragEvent, dragged) => dragEvent.dataTransfer.setData('text/calendar-event', dragged.id)} />
+                      </div>
+                    )
+                  })}
+                </div>
+              )
+            })}
+          </div>
         </div>
       </div>
+      {view === 'day' && <DayEventList events={dayEvents} conflicts={conflicts} onEvent={onEvent} />}
     </div>
   )
 }

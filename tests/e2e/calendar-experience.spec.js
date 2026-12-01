@@ -203,5 +203,5 @@ test('indicador de mais atendimentos no mês abre todos os eventos do dia', asyn
 
   await expect(page.getByTestId('calendar-day-view')).toBeVisible()
   await expect(page.locator('.cal-time-grid__event-wrap')).toHaveCount(6)
-  await expect(page.getByText('Paciente extra 4', { exact:true })).toBeVisible()
+  await expect(page.locator('.cal-day-event-list').getByText('Paciente extra 4', { exact:true })).toBeVisible()
 })

@@ -283,6 +283,8 @@
 .cal-event__conflict { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; color: var(--cal-yellow); }
 .cal-event__city-dot { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; }
 
+.cal-time-grid-view { min-width: 800px; }
+.cal-time-grid-view--day { min-width: 520px; }
 .cal-time-grid { min-width: 800px; }
 .cal-time-grid--day { min-width: 520px; }
 .cal-time-grid__header { display: grid; grid-template-columns: 64px repeat(7, minmax(105px, 1fr)); position: sticky; top: 0; z-index: 8; border-bottom: 1px solid var(--cal-border); background: var(--cal-card); }
@@ -308,6 +310,23 @@
 .cal-time-grid__event-wrap { position: absolute; left: 3px; right: 3px; z-index: 2; }
 .cal-time-grid__now { position: absolute; left: 0; right: 0; z-index: 5; height: 1px; background: var(--cal-red); pointer-events: none; }
 .cal-time-grid__now span { position: absolute; left: -4px; top: -4px; width: 9px; height: 9px; border-radius: 50%; background: var(--cal-red); }
+
+.cal-day-event-list { margin: 16px; overflow: hidden; border: 1px solid var(--cal-border); border-radius: 15px; background: var(--cal-surface); }
+.cal-day-event-list__header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 16px; border-bottom: 1px solid var(--cal-border); }
+.cal-day-event-list__header div { display: flex; flex-direction: column; gap: 3px; }
+.cal-day-event-list__header span { color: var(--cal-accent-light); font-size: 10px; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; }
+.cal-day-event-list__header strong { color: var(--cal-text); font-size: 14px; }
+.cal-day-event-list__header small { color: var(--cal-dim); font-size: 11px; }
+.cal-day-event-list__items { display: flex; flex-direction: column; }
+.cal-day-event-list__item { display: grid; grid-template-columns: 4px 112px minmax(0, 1fr) auto; align-items: center; gap: 13px; min-height: 62px; padding: 9px 16px 9px 0; border: 0; border-bottom: 1px solid var(--cal-border); background: transparent; color: var(--cal-text); font: inherit; text-align: left; cursor: pointer; }
+.cal-day-event-list__item:last-child { border-bottom: 0; }
+.cal-day-event-list__item:hover { background: var(--cal-hover); }
+.cal-day-event-list__bar { align-self: stretch; width: 4px; border-radius: 0 3px 3px 0; }
+.cal-day-event-list__time { color: var(--cal-sub); font-size: 11px; white-space: nowrap; }
+.cal-day-event-list__body { display: flex; flex-direction: column; min-width: 0; gap: 4px; }
+.cal-day-event-list__body strong { overflow: hidden; color: var(--cal-text); font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.cal-day-event-list__body small { overflow: hidden; color: var(--cal-dim); font-size: 10px; text-overflow: ellipsis; white-space: nowrap; }
+.cal-day-event-list__warning { color: var(--cal-yellow); font-size: 10px; font-weight: 800; white-space: nowrap; }
 
 .cal-agenda { padding: 8px 20px 30px; }
 .cal-agenda__day { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 18px; padding: 20px 0; border-bottom: 1px solid var(--cal-border); }
@@ -382,12 +401,14 @@
   .cal-view-switch { flex: 0 0 auto; }
   .google-calendar-button { height: 36px; }
   .cal-month { min-width: 720px; }
+  .cal-time-grid-view--day { min-width: 650px; }
   .cal-canvas { overflow-x: auto; }
   .cal-agenda { padding-inline: 12px; }
   .cal-agenda__day { grid-template-columns: 120px minmax(0, 1fr); gap: 8px; }
   .cal-agenda__event { grid-template-columns: 4px 95px minmax(0, 1fr); }
   .cal-agenda__value,
   .cal-agenda__warning { display: none; }
+  .cal-day-event-list { margin-inline: 10px; }
 }
 
 @media (max-width: 600px) {
@@ -410,6 +431,9 @@
   .cal-editor__row { grid-template-columns: 1fr 1fr; }
   .cal-editor__row > :last-child { grid-column: 1 / -1; }
   .cal-finance__grid { grid-template-columns: 1fr; }
+  .cal-day-event-list { margin: 10px; }
+  .cal-day-event-list__item { grid-template-columns: 4px 83px minmax(0, 1fr); gap: 8px; padding-right: 9px; }
+  .cal-day-event-list__warning { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

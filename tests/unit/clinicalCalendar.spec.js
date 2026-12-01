@@ -7,6 +7,7 @@ import {
   calendarMonthCells,
   calendarRange,
   filterClinicalCalendarEvents,
+  layoutOverlappingCalendarEvents,
   moveCalendarFocus,
 } from '../../src/lib/clinicalCalendar.js'
 
@@ -92,4 +93,18 @@ test('conflitos consideram apenas sobreposição real no mesmo dia', () => {
     { id:'d', date:'2026-05-16', startTime:'09:30', durationMinutes:30 },
   ])
   expect([...conflicts].sort()).toEqual(['a', 'b'])
+})
+
+test('distribui atendimentos sobrepostos em colunas sem esconder cards', () => {
+  const layouts = layoutOverlappingCalendarEvents([
+    { id:'long', startTime:'09:00', durationMinutes:120 },
+    { id:'short', startTime:'09:30', durationMinutes:30 },
+    { id:'next', startTime:'10:00', durationMinutes:60 },
+    { id:'later', startTime:'11:00', durationMinutes:30 },
+  ])
+
+  expect(layouts.map(item => item.event.id)).toEqual(['long', 'short', 'next', 'later'])
+  expect(layouts.filter(item => item.event.id !== 'later').every(item => item.columnCount === 2)).toBe(true)
+  expect(layouts.find(item => item.event.id === 'short').column).toBe(1)
+  expect(layouts.find(item => item.event.id === 'later')).toMatchObject({ column:0, columnCount:1 })
 })

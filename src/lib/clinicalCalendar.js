@@ -74,6 +74,46 @@ export function calendarTimeFromMinutes(value) {
   return `${padCalendarNumber(Math.floor(normalized / 60))}:${padCalendarNumber(normalized % 60)}`
 }
 
+// Organiza eventos que compartilham algum intervalo em colunas independentes.
+// O agrupamento por cadeia de sobreposição evita que um atendimento cubra o
+// card seguinte, mesmo quando o primeiro evento do grupo é mais longo.
+export function layoutOverlappingCalendarEvents(events = []) {
+  const sorted = [...events].sort((left, right) => {
+    const startDifference = calendarMinutes(left.startTime) - calendarMinutes(right.startTime)
+    return startDifference || String(left.id || '').localeCompare(String(right.id || ''))
+  })
+  const layouts = []
+  let cluster = []
+  let clusterEnd = -Infinity
+
+  const flushCluster = () => {
+    if (!cluster.length) return
+    const columns = []
+    const placed = []
+    for (const event of cluster) {
+      const start = calendarMinutes(event.startTime)
+      const end = start + Math.max(15, Number(event.durationMinutes) || 60)
+      let column = columns.findIndex(lastEnd => lastEnd <= start)
+      if (column === -1) column = columns.length
+      columns[column] = end
+      placed.push({ event, column })
+    }
+    placed.forEach(({ event, column }) => layouts.push({ event, column, columnCount:columns.length }))
+    cluster = []
+    clusterEnd = -Infinity
+  }
+
+  for (const event of sorted) {
+    const start = calendarMinutes(event.startTime)
+    const end = start + Math.max(15, Number(event.durationMinutes) || 60)
+    if (cluster.length && start >= clusterEnd) flushCluster()
+    cluster.push(event)
+    clusterEnd = Math.max(clusterEnd, end)
+  }
+  flushCluster()
+  return layouts
+}
+
 export function calendarEventColor(type) {
   if (type === 'surgery') return '#3B82F6'
   if (type === 'google') return '#F59E0B'
