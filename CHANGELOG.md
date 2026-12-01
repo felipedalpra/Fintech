@@ -23,6 +23,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Changed
 
+- Registrada no `PROJECT_MEMORY.md` a pendência de homologação operacional do login com código por e-mail e o lembrete da ferramenta interna `/zentri-admin` para ajuste de preços contratados (`PROJECT_MEMORY.md`).
+
 - A sidebar clínica foi reorganizada em Agenda, Atendimentos, Pacientes, Pendências, Modelos e protocolos e Documentos, mantendo as rotas e os componentes existentes compatíveis com os demais módulos (`src/pages/FinanceWorkspace.jsx`, `src/lib/roleAccess.js`).
 - O início avulso reutiliza a RPC idempotente de `clinical_encounters`, preservando a regra de retomada de uma sessão aberta e sem criar entidade paralela ou migration adicional.
 
