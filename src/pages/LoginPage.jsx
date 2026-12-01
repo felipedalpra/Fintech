@@ -20,11 +20,12 @@ export function LoginPage({ initialMode = 'login' }) {
   const navigate = useNavigate()
   const location = useLocation()
   const [searchParams] = useSearchParams()
-  const { user, session, loading, signIn, signUp, requestPasswordReset } = useAuth()
+  const { user, session, loading, signIn, signUp, requestPasswordReset, verifyEmailLoginCode, resendEmailLoginCode } = useAuth()
   const [mode, setMode] = useState(initialMode)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [message, setMessage] = useState('')
+  const [emailVerification, setEmailVerification] = useState(null)
   const [form, setForm] = useState({ name:'', email:'', password:'' })
 
   const checkoutSummary = useMemo(() => {
@@ -96,9 +97,45 @@ export function LoginPage({ initialMode = 'login' }) {
         setMessage('Conta criada. Verifique seu e-mail e confirme o cadastro antes do primeiro login.')
         navigate(`/login${location.search}`, { replace:true })
       } else {
-        await signIn(form)
-        navigate(location.state?.from || '/app/dashboard', { replace: true })
+        const result = await signIn(form)
+        if (result?.requiresEmailVerification) {
+          setEmailVerification({ email:result.email, reason:result.reason, token:'' })
+          setMessage('Enviamos um código de verificação para o seu e-mail.')
+        } else {
+          navigate(location.state?.from || '/app/dashboard', { replace: true })
+        }
       }
+    } catch (nextError) {
+      setError(nextError.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const submitEmailVerification = async () => {
+    if (!emailVerification?.token) {
+      setError('Informe o código recebido por e-mail.')
+      return
+    }
+    setBusy(true)
+    setError('')
+    try {
+      await verifyEmailLoginCode(emailVerification)
+      navigate(location.state?.from || '/app/dashboard', { replace:true })
+    } catch (nextError) {
+      setError(nextError.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const resendEmailVerification = async () => {
+    if (!emailVerification?.email) return
+    setBusy(true)
+    setError('')
+    try {
+      await resendEmailLoginCode(emailVerification.email)
+      setMessage('Um novo código foi enviado para o seu e-mail.')
     } catch (nextError) {
       setError(nextError.message)
     } finally {
@@ -159,7 +196,34 @@ export function LoginPage({ initialMode = 'login' }) {
             </div>
           )}
 
-          <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
+          {emailVerification ? (
+            <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
+              <div style={{ background:C.accent+'14', border:`1px solid ${C.accent}44`, borderRadius:12, padding:'14px 16px', color:C.textSub, fontSize:13, lineHeight:1.6 }}>
+                {emailVerification.reason === 'first_login'
+                  ? 'Como este é o seu primeiro acesso, confirme o código enviado para o seu e-mail antes de entrar na plataforma.'
+                  : 'Como passaram 10 dias desde o seu último login, confirme o código enviado para o seu e-mail.'}
+              </div>
+              <FInput label="Código de verificação" value={emailVerification.token} onChange={value => {
+                setEmailVerification(current => ({ ...current, token:value.replace(/\D/g, '').slice(0, 8) }))
+                if (error) setError('')
+              }} placeholder="Digite o código recebido" inputMode="numeric" autoComplete="one-time-code" maxLength={8} required />
+              {error && (
+                <div role="alert" style={{ background:C.red+'14', border:`1px solid ${C.red}33`, borderRadius:12, padding:'12px 14px', color:C.red, fontSize:13 }}>{error}</div>
+              )}
+              {message && (
+                <div style={{ background:C.green+'14', border:`1px solid ${C.green}33`, borderRadius:12, padding:'12px 14px', color:C.green, fontSize:13 }}>{message}</div>
+              )}
+              <Btn onClick={submitEmailVerification} disabled={busy || !emailVerification.token} style={{ justifyContent:'center', display:'inline-flex' }}>
+                {busy ? 'Validando...' : 'Confirmar código'}
+              </Btn>
+              <button onClick={resendEmailVerification} disabled={busy} style={{ background:'transparent', border:'none', color:C.textSub, cursor:'pointer', fontFamily:'inherit', fontSize:13 }}>
+                Reenviar código
+              </button>
+              <button onClick={() => { setEmailVerification(null); setMessage(''); setError('') }} disabled={busy} style={{ background:'transparent', border:'none', color:C.textDim, cursor:'pointer', fontFamily:'inherit', fontSize:13 }}>
+                Voltar para o login
+              </button>
+            </div>
+          ) : <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
             {isRegister && (
               <FInput label="Nome" value={form.name} onChange={value => onChange('name', value)} placeholder="Seu nome" required />
             )}
@@ -180,13 +244,13 @@ export function LoginPage({ initialMode = 'login' }) {
               </div>
             )}
 
-            {error && (
+            {!emailVerification && error && (
               <div style={{ background:C.red+'14', border:`1px solid ${C.red}33`, borderRadius:12, padding:'12px 14px', color:C.red, fontSize:13 }}>
                 {error}
               </div>
             )}
 
-            {message && (
+            {!emailVerification && message && (
               <div style={{ background:C.green+'14', border:`1px solid ${C.green}33`, borderRadius:12, padding:'12px 14px', color:C.green, fontSize:13 }}>
                 {message}
               </div>
@@ -211,7 +275,7 @@ export function LoginPage({ initialMode = 'login' }) {
                 Esqueci minha senha
               </button>
             )}
-          </div>
+          </div>}
 
           <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginTop:20, paddingTop:20, borderTop:`1px solid ${C.border}` }}>
             <span style={{ fontSize:13, color:C.textDim }}>

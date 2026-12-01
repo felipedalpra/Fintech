@@ -14,6 +14,9 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Added
 
+- Verificação adicional de acesso por código enviado ao e-mail: novos usuários confirmam o primeiro login e usuários existentes repetem a verificação após 10 dias sem login; o estado é persistido em RPCs protegidas e o acesso permanece bloqueado até a validação (`src/context/AuthContext.jsx`, `src/pages/LoginPage.jsx`, `supabase/auth_email_login_verification.sql`, `tests/unit/emailLoginVerification.spec.js`).
+- Backfill aditivo para instalações que já aplicaram a migration de verificação: usuários existentes usam `auth.users.last_sign_in_at` como referência e não são classificados incorretamente como primeiro acesso (`supabase/auth_email_login_verification_backfill.sql`).
+
 - A navegação clínica ganhou uma central de Atendimentos inspirada no fluxo operacional do protótipo: botão lateral `Novo atendimento`, busca por paciente/tipo/status, filtros por situação, retomada de sessões abertas e acesso à ficha sem duplicar consulta ou documento (`src/pages/FinanceWorkspace.jsx`, `src/components/ClinicalRecords.jsx`, `src/components/ClinicalWorkspaceViews.jsx`, `src/components/ClinicalRecords.css`).
 - O índice clínico passou a consultar somente os metadados necessários de `clinical_encounters`, exibindo atendimentos em andamento, aguardando retomada e finalizados sem expor o rascunho clínico na listagem (`src/lib/clinicalWorkspaceIndexClient.js`, `src/lib/clinicalWorkspaceIndex.js`).
 - Foi adicionada cobertura unitária e E2E para a central, seus filtros e o diálogo de início de atendimento (`tests/unit/clinicalWorkspaceIndex.spec.js`, `tests/e2e/clinical-records.spec.js`).
