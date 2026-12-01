@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { getAppOrigin, hasSupabaseEnv, supabase } from '../lib/supabase.js'
 
 const AuthContext = createContext(null)
@@ -15,11 +15,25 @@ function resolveVerifiedUser(session) {
   return nextUser
 }
 
+function isMissingEmailVerificationMigration(error) {
+  return error?.code === 'PGRST202' || /email_login_verification_status|record_email_login|complete_email_login_verification|could not find the function/i.test(error?.message || '')
+}
+
+async function requestEmailLoginCode(email) {
+  const normalizedEmail = String(email || '').trim().toLowerCase()
+  const { error } = await supabase.auth.signInWithOtp({
+    email:normalizedEmail,
+    options:{ shouldCreateUser:false },
+  })
+  if (error) throw new Error(mapAuthError(error, 'Nao foi possivel enviar o código por e-mail.'))
+}
+
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null)
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
   const [isRecoveryMode, setIsRecoveryMode] = useState(false)
+  const authFlowRef = useRef('')
 
   useEffect(() => {
     if (E2E_BYPASS_AUTH) {
@@ -77,6 +91,7 @@ export function AuthProvider({ children }) {
 
       setSession(nextSession)
       const verifiedUser = resolveVerifiedUser(nextSession)
+      if (authFlowRef.current === 'password-check' || authFlowRef.current === 'email-verification') return
       // Mantem a mesma referencia quando o usuario nao mudou (ex.: refresh de token ao voltar para a aba).
       setUser(prevUser => {
         if (verifiedUser && prevUser?.id === verifiedUser.id) return prevUser
@@ -97,12 +112,80 @@ export function AuthProvider({ children }) {
     isRecoveryMode,
     async signIn({ email, password }) {
       if (!hasSupabaseEnv) throw new Error('Supabase nao configurado.')
+      authFlowRef.current = 'password-check'
       const { data, error } = await supabase.auth.signInWithPassword({ email, password })
-      if (error) throw new Error(mapAuthError(error, 'Nao foi possivel entrar.'))
+      if (error) {
+        authFlowRef.current = ''
+        throw new Error(mapAuthError(error, 'Nao foi possivel entrar.'))
+      }
       if (!data?.user?.email_confirmed_at) {
         await supabase.auth.signOut()
+        authFlowRef.current = ''
         throw new Error('Confirme seu e-mail antes de acessar a plataforma.')
       }
+
+      const { data:statusData, error:statusError } = await supabase.rpc('email_login_verification_status')
+      if (statusError && !isMissingEmailVerificationMigration(statusError)) {
+        await supabase.auth.signOut()
+        authFlowRef.current = ''
+        throw new Error('Nao foi possivel validar a verificacao adicional. Tente novamente.')
+      }
+
+      if (statusData?.required) {
+        try {
+          await requestEmailLoginCode(email)
+        } catch (requestError) {
+          await supabase.auth.signOut()
+          authFlowRef.current = ''
+          throw requestError
+        }
+        await supabase.auth.signOut()
+        setSession(null)
+        setUser(null)
+        authFlowRef.current = 'email-verification'
+        return { requiresEmailVerification:true, reason:statusData.reason || 'first_login', email }
+      }
+
+      if (!statusError) {
+        const { error:recordError } = await supabase.rpc('record_email_login')
+        if (recordError) {
+          await supabase.auth.signOut()
+          authFlowRef.current = ''
+          throw new Error('Nao foi possivel registrar o acesso. Tente novamente.')
+        }
+      }
+
+      authFlowRef.current = ''
+      setSession(data.session ?? null)
+      setUser(data.user)
+      return { requiresEmailVerification:false }
+    },
+    async verifyEmailLoginCode({ email, token }) {
+      if (!hasSupabaseEnv) throw new Error('Supabase nao configurado.')
+      const normalizedEmail = String(email || '').trim().toLowerCase()
+      const normalizedToken = String(token || '').replace(/\D/g, '').slice(0, 8)
+      if (!normalizedEmail || normalizedToken.length < 6) throw new Error('Informe o código recebido por e-mail.')
+
+      authFlowRef.current = 'email-verification'
+      const { data, error } = await supabase.auth.verifyOtp({ email:normalizedEmail, token:normalizedToken, type:'email' })
+      if (error || !data?.user?.email_confirmed_at) {
+        throw new Error(mapAuthError(error, 'Código inválido ou expirado.'))
+      }
+
+      const { error:completeError } = await supabase.rpc('complete_email_login_verification')
+      if (completeError && !isMissingEmailVerificationMigration(completeError)) {
+        await supabase.auth.signOut()
+        authFlowRef.current = ''
+        throw new Error('Nao foi possivel concluir a verificacao. Tente novamente.')
+      }
+
+      authFlowRef.current = ''
+      setSession(data.session ?? null)
+      setUser(data.user)
+      return data.user
+    },
+    async resendEmailLoginCode(email) {
+      await requestEmailLoginCode(email)
     },
     async signUp({ name, email, password, billingCycle }) {
       if (!hasSupabaseEnv) throw new Error('Supabase nao configurado.')
