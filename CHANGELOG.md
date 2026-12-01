@@ -9,6 +9,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Administração da plataforma: adicionada ação visível para sair da conta em `/zentri-admin`, permitindo trocar de usuário sem depender de limpar a sessão do navegador (`src/pages/PlatformAdminPage.jsx`).
 - Administração da plataforma: recarregar diretamente `/zentri-admin` agora mantém a aplicação SPA em vez de retornar 404 da Vercel (`vercel.json`).
 - Administração de preços: a tela `/zentri-admin` agora lista somente as contas dos proprietários de clínicas, evitando exibir membros da equipe como se fossem assinantes configuráveis; os registros de cobrança dos membros continuam preservados (`api/_lib/platformAdmin.js`, `tests/unit/platformAdmin.spec.js`).
 - Agenda mensal: o indicador `+N outros` agora abre a visualização do dia com todos os atendimentos acumulados, em vez de abrir incorretamente o formulário de criação (`src/components/Calendar.jsx`, `tests/e2e/calendar-experience.spec.js`).

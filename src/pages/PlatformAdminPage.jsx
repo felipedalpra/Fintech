@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { C } from '../theme.js'
 import { Btn, Card, Badge, FInput } from '../components/UI.jsx'
 import { fetchPlatformAdminAccounts, setPlatformAdminAccountValue } from '../lib/billingClient.js'
+import { useAuth } from '../context/AuthContext.jsx'
 
 // Ferramenta interna da Zentri Tech (não da clínica): ajustar o preço contratado da
 // assinatura SaaS de qualquer clínica, independente do preço padrão do plano. Rota
@@ -9,10 +10,12 @@ import { fetchPlatformAdminAccounts, setPlatformAdminAccountValue } from '../lib
 // de verdade é checado no backend (ZENTRI_PLATFORM_ADMIN_EMAILS).
 
 export function PlatformAdminPage() {
+  const { signOut } = useAuth()
   const [accounts, setAccounts] = useState(null)
   const [error, setError] = useState('')
   const [drafts, setDrafts] = useState({})
   const [savingId, setSavingId] = useState('')
+  const [signingOut, setSigningOut] = useState(false)
 
   const load = () => {
     setError('')
@@ -24,6 +27,17 @@ export function PlatformAdminPage() {
   useEffect(load, [])
 
   const reaisFromCents = cents => (cents == null ? '' : (cents / 100).toFixed(2).replace('.', ','))
+
+  const handleSignOut = async () => {
+    setSigningOut(true)
+    setError('')
+    try {
+      await signOut()
+    } catch (nextError) {
+      setSigningOut(false)
+      setError(nextError.message || 'Não foi possível sair da conta.')
+    }
+  }
 
   const saveValue = async account => {
     setSavingId(account.userId)
@@ -45,14 +59,25 @@ export function PlatformAdminPage() {
   return (
     <div style={{ minHeight:'100vh', background:C.bg, padding:'32px 24px', display:'flex', justifyContent:'center' }}>
       <div style={{ width:'100%', maxWidth:960, display:'flex', flexDirection:'column', gap:20 }}>
-        <div>
-          <div style={{ fontSize:11, color:C.textSub, fontWeight:700, textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:8 }}>Zentri Tech</div>
-          <h1 style={{ margin:'0 0 6px', color:C.text, fontSize:26 }}>Preço contratado por clínica</h1>
-          <p style={{ margin:0, color:C.textDim, fontSize:14, lineHeight:1.6, maxWidth:640 }}>
-            Ajusta o valor mensal cobrado de uma clínica específica, sobrepondo o preço padrão do plano
-            (ex.: preço de entrada enquanto o financeiro ou outra parte da plataforma ainda não está pronta).
-            Deixe o campo em branco e salve para voltar ao preço padrão.
-          </p>
+        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', gap:20, flexWrap:'wrap' }}>
+          <div>
+            <div style={{ fontSize:11, color:C.textSub, fontWeight:700, textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:8 }}>Zentri Tech</div>
+            <h1 style={{ margin:'0 0 6px', color:C.text, fontSize:26 }}>Preço contratado por clínica</h1>
+            <p style={{ margin:0, color:C.textDim, fontSize:14, lineHeight:1.6, maxWidth:640 }}>
+              Ajusta o valor mensal cobrado de uma clínica específica, sobrepondo o preço padrão do plano
+              (ex.: preço de entrada enquanto o financeiro ou outra parte da plataforma ainda não está pronta).
+              Deixe o campo em branco e salve para voltar ao preço padrão.
+            </p>
+          </div>
+          <Btn
+            variant="ghost"
+            onClick={handleSignOut}
+            disabled={signingOut}
+            aria-label="Sair da conta administrativa"
+            style={{ color:C.red, borderColor:`${C.red}66` }}
+          >
+            {signingOut ? 'Saindo...' : 'Sair da conta'}
+          </Btn>
         </div>
 
         {error ? <Card style={{ padding:16, border:`1px solid ${C.red}66` }}><div style={{ color:C.red, fontSize:13 }}>{error}</div></Card> : null}
