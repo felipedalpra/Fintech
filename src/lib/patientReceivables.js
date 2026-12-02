@@ -33,6 +33,9 @@ export function buildPatientReceivables(patientId, { surgeries = [], consultatio
       }
 
       const openCount = (flow.openInstallments || []).length
+      // Total do contrato (pagas + em aberto) — diferente de openCount, que só conta o que falta.
+      // É o que permite mostrar "parcela 2/3" em vez de só "2 em aberto" quando já pagou a 1ª.
+      const installmentsTotal = (flow.paidInstallments || []).length + openCount
       for (const open of flow.openInstallments || []) {
         pendingInstallments.push({
           id:`${key}-${record.id}-${open.index}`,
@@ -42,6 +45,7 @@ export function buildPatientReceivables(patientId, { surgeries = [], consultatio
           dueDate:open.dueDate || open.date || null,
           value:open.amount,
           openInstallments:openCount,
+          installmentsTotal,
           openInstallmentRows:[{ installmentNumber:open.index + 1, sourceInstallmentNumber:open.index + 1, amount:open.amount }],
         })
       }

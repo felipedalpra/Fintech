@@ -39,12 +39,32 @@ test('lista parcelas abertas de uma cirurgia parcelada com referência ao proced
 
   expect(result.pendingInstallments).toHaveLength(2)
   expect(result.pendingInstallments[0]).toMatchObject({
-    source:'cirurgia', sourceId:'surgery-1', label:'Cirurgia: Mamoplastia', dueDate:'2026-10-10', value:4000, openInstallments:2,
+    source:'cirurgia', sourceId:'surgery-1', label:'Cirurgia: Mamoplastia', dueDate:'2026-10-10', value:4000, openInstallments:2, installmentsTotal:2,
   })
   expect(result.pendingInstallments[0].openInstallmentRows).toEqual([
     { installmentNumber:1, sourceInstallmentNumber:1, amount:4000 },
   ])
-  expect(result.pendingInstallments[1]).toMatchObject({ dueDate:'2026-11-10', value:6000, openInstallments:2 })
+  expect(result.pendingInstallments[1]).toMatchObject({ dueDate:'2026-11-10', value:6000, openInstallments:2, installmentsTotal:2 })
+})
+
+test('parcela aberta mostra o número dela sobre o total de parcelas do contrato (não só quantas estão em aberto)', () => {
+  const threeInstallments = encodePaymentMethod({ payments:[
+    { date:'2026-10-10', amount:3000, method:'pix' },
+    { date:'2026-11-10', amount:3000, method:'pix' },
+    { date:'2026-12-10', amount:4000, method:'boleto' },
+  ] })
+  const surgeries = [{
+    id:'surgery-1', patientId:'patient-1', totalValue:10000, paymentStatus:'pendente', paymentMethod:threeInstallments,
+    receiptSettlements:{ '1':{ receivedDate:'2026-10-11', amount:3000, method:'pix' } },
+  }]
+
+  const result = buildPatientReceivables('patient-1', { surgeries, consultations:[], procedures:[] })
+
+  expect(result.pendingInstallments).toHaveLength(2)
+  expect(result.pendingInstallments[0]).toMatchObject({ dueDate:'2026-11-10', installmentsTotal:3 })
+  expect(result.pendingInstallments[0].openInstallmentRows[0]).toMatchObject({ installmentNumber:2, sourceInstallmentNumber:2 })
+  expect(result.pendingInstallments[1]).toMatchObject({ dueDate:'2026-12-10', installmentsTotal:3 })
+  expect(result.pendingInstallments[1].openInstallmentRows[0]).toMatchObject({ installmentNumber:3, sourceInstallmentNumber:3 })
 })
 
 test('parcela já paga some das pendências e aparece como último pagamento', () => {
