@@ -16,6 +16,7 @@ import { isCrmContactSchemaMissing, opportunityPerson } from '../lib/crmContact.
 import { loadMentions } from '../lib/crmWorkspaceStore.js'
 import { loadTaskMentions } from '../lib/taskWorkspaceStore.js'
 import { mentionAlerts, memberName } from '../lib/crmUpdates.js'
+import { computeSurgeryPaymentAlerts } from '../lib/surgeryPaymentAlerts.js'
 
 // Sino único de notificações: antes eram dois botões/painéis lado a lado (financeiro e CRM),
 // uma duplicação sem necessidade — agora é um botão com a contagem combinada e um painel só,
@@ -107,6 +108,41 @@ function useFinancialAlerts(data, summary) {
     setSaveError('')
     setReadKeys(keys)
     setNotificationState({ ...notificationState, finance: keys })
+  }
+
+  return { visibleAlerts, total, dangerCount, saveError, markAllRead }
+}
+
+// Não é gated por canFinance: quem cadastra os valores do paciente (perfil concierge/equipe,
+// ex. Jonas) precisa ver esse aviso mesmo sem acesso ao financeiro completo.
+function useSurgeryPaymentAlerts(data) {
+  const { user } = useAuth()
+  const { ownerId } = useUserRole()
+  const effectiveUserId = ownerId || user?.id
+  const [readKeys, setReadKeys] = useState([])
+  const [notificationState, setNotificationState] = useState({})
+  const [saveError, setSaveError] = useState('')
+
+  const alerts = useMemo(() => computeSurgeryPaymentAlerts(data), [data])
+  useEffect(() => {
+    if (!effectiveUserId || !user?.id) return
+    loadWorkspacePreferences(effectiveUserId, user.id).then(result => {
+      const state = result.data?.notification_state || {}
+      setNotificationState(state)
+      setReadKeys(state.surgeryPayments || [])
+    })
+  }, [effectiveUserId, user?.id])
+  const visibleAlerts = useMemo(() => alerts.filter(alert => !readKeys.includes(alert.key)), [alerts, readKeys])
+  const total = visibleAlerts.length
+  const dangerCount = visibleAlerts.filter(a => a.tier === 'alarm').length
+
+  async function markAllRead() {
+    const keys = alerts.map(alert => alert.key)
+    const result = await saveWorkspacePreferences(effectiveUserId, user.id, { notification_state: { surgeryPayments: keys } })
+    if (result.error || !result.persisted) { setSaveError('Os alertas NÃO foram marcados como lidos. Tente novamente.'); return }
+    setSaveError('')
+    setReadKeys(keys)
+    setNotificationState({ ...notificationState, surgeryPayments: keys })
   }
 
   return { visibleAlerts, total, dangerCount, saveError, markAllRead }
@@ -280,14 +316,15 @@ function useCrmAlerts() {
 
 export function NotificationBell({ data, summary, onNavigate, canFinance = true }) {
   const fin = useFinancialAlerts(data, summary)
+  const surgery = useSurgeryPaymentAlerts(data)
   const crm = useCrmAlerts()
   const [open, setOpen] = useState(false)
   const triggerRef = useRef(null)
   const panelRef = useRef(null)
 
   const finTotal = canFinance ? fin.total : 0
-  const total = finTotal + crm.total
-  const dangerCount = (canFinance ? fin.dangerCount : 0) + crm.groupedAlerts.filter(a => a.color === (C.red || '#EF4444')).reduce((s, a) => s + a.items.length, 0)
+  const total = finTotal + surgery.total + crm.total
+  const dangerCount = (canFinance ? fin.dangerCount : 0) + surgery.dangerCount + crm.groupedAlerts.filter(a => a.color === (C.red || '#EF4444')).reduce((s, a) => s + a.items.length, 0)
   const badgeColor = dangerCount > 0 ? C.red : total > 0 ? C.yellow : null
 
   useEffect(() => {
@@ -392,6 +429,33 @@ export function NotificationBell({ data, summary, onNavigate, canFinance = true 
                   ))}
               </section>
             )}
+
+            <section>
+              <div style={{ padding: '8px 14px 6px', marginTop: 6, borderTop: `1px solid ${C.border}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+                <span style={{ fontSize: 10, fontWeight: 800, letterSpacing: '.04em', textTransform: 'uppercase', color: C.textDim }}>Cirurgias</span>
+                {surgery.total > 0 && <button type="button" onClick={surgery.markAllRead} style={{ border: 0, background: 'transparent', color: C.accent, cursor: 'pointer', fontSize: 10, fontWeight: 700 }}>Marcar lidos</button>}
+              </div>
+              {surgery.saveError && <div role="alert" style={{ padding: '4px 14px 8px', color: C.red, fontSize: 11 }}>{surgery.saveError}</div>}
+              {surgery.total === 0
+                ? <div style={{ padding: '10px 14px 16px', textAlign: 'center', color: C.textDim, fontSize: 12 }}>Nenhuma cirurgia com pagamento pendente perto da data.</div>
+                : surgery.visibleAlerts.map((alert, i) => (
+                  <div
+                    key={alert.key}
+                    onClick={() => { setOpen(false); onNavigate?.('patients') }}
+                    style={{
+                      padding: '10px 14px',
+                      borderBottom: i < surgery.visibleAlerts.length - 1 ? `1px solid ${C.border}22` : 'none',
+                      borderLeft: `3px solid ${alert.tier === 'alarm' ? C.red : C.yellow}`,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <div style={{ fontSize: 12.5, fontWeight: 700, color: alert.tier === 'alarm' ? C.red : C.yellow, marginBottom: 2 }}>
+                      {alert.patientName} · {alert.daysUntil < 0 ? 'cirurgia atrasada' : alert.daysUntil === 0 ? 'cirurgia hoje' : `cirurgia em ${alert.daysUntil}d`}
+                    </div>
+                    <div style={{ fontSize: 11, color: C.textDim }}>Pagamento pendente: {fmt(alert.openAmount)}</div>
+                  </div>
+                ))}
+            </section>
 
             <section>
               <div style={{ padding: '8px 14px 6px', marginTop: 6, borderTop: `1px solid ${C.border}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
