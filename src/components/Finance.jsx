@@ -26,6 +26,8 @@ import { paymentScheduleFlow } from '../lib/paymentScheduleFlow.js'
 import { isProtectedFinancialImportRow, resolveFinancialDraftId } from '../lib/financeSync.js'
 import { archiveFinancialImportSource } from '../lib/financialImportStore.js'
 import { hasChangedReceiptFields, hasRecognizedReceipt, reverseReceivableInstallment, withReceivedInstallmentHistory } from '../lib/receivablePaymentReversal.js'
+import { settleReceivableInstallment, applyReceivableSettlement } from '../lib/receivablePaymentSettlement.js'
+import { PAYMENT_METHODS, PAYMENT_METHOD_LABELS } from '../lib/paymentMethods.js'
 import { FiscalDocumentCell, FiscalDocumentModal, FiscalDocumentSummary } from './FiscalDocumentModal.jsx'
 import { documentsForTarget, fiscalDocumentsSearchText, fiscalTargetFromMetric, fiscalTargetFromModal, matchesFiscalFilter } from '../lib/fiscalDocuments.js'
 import { loadFiscalDocuments } from '../lib/fiscalDocumentStore.js'
@@ -33,15 +35,6 @@ import { maskMoney } from '../lib/privacyMask.js'
 import { buildFinanceProfitTrend } from '../lib/financeProfitTrend.js'
 import { FinanceProfitTrend } from './FinanceProfitTrend.jsx'
 
-const PAYMENT_METHODS = [
-  { v:'pix', l:'PIX' },
-  { v:'cartao', l:'Cartão' },
-  { v:'cartao_link', l:'Link de cartão' },
-  { v:'dinheiro', l:'Dinheiro' },
-  { v:'boleto', l:'Boleto' },
-  { v:'transferencia', l:'Transferência' },
-]
-const PAYMENT_METHOD_LABELS = Object.fromEntries(PAYMENT_METHODS.map(item => [item.v, item.l]))
 const SURGERY_PAYMENT_STATUS = [
   { v:'pago', l:'Pago' },
   { v:'pendente', l:'Pendente' },
@@ -68,37 +61,6 @@ export const FINANCE_MODAL_DRAFT_KEY = 'surgimetrics_modal_draft_finance'
 const BANK_RECONCILIATION_RETURN_KEY = 'surgimetrics_bank_reconciliation_return'
 const FINANCE_MODAL_TYPES = new Set(['extra', 'expense', 'asset', 'liability'])
 const QUICK_CATEGORY_EMPTY = { open:false, direction:'', name:'', parentId:'', saving:false, error:'' }
-
-function settleReceivableInstallment(record, account, selectedPaymentMethod, receivedDate = today()) {
-  const installment = account.openInstallmentRows?.[0] || { installmentNumber:1, amount:account.value }
-  const sourceInstallmentNumber = installment.sourceInstallmentNumber || installment.installmentNumber
-  const remainingOpenInstallments = Number(account.openInstallments || account.openInstallmentRows?.length || 1)
-  const legacyFlow = paymentScheduleFlow(record.totalValue ?? record.value ?? account.value, record)
-  const legacySettlements = Object.fromEntries((legacyFlow.paidInstallments || []).map(entry => [String(entry.index + 1), {
-    receivedDate:entry.settlementDate || record.paymentDate || receivedDate,
-    amount:entry.amount,
-    method:entry.method || record.paymentMethod || 'manual',
-    legacy:true,
-  }]))
-  const previousSettlements = {
-    ...legacySettlements,
-    ...(record.receiptSettlements || {}),
-  }
-  const receiptSettlements = {
-    ...previousSettlements,
-    [String(sourceInstallmentNumber)]:withReceivedInstallmentHistory(previousSettlements[String(sourceInstallmentNumber)], {
-      receivedDate,
-      amount:installment.amount,
-      method:selectedPaymentMethod || installment.paymentMethod || record.paymentMethod || 'manual',
-    }),
-  }
-  return {
-    ...record,
-    receiptSettlements,
-    paymentDate:receivedDate,
-    paymentStatus:remainingOpenInstallments === 1 ? 'pago' : 'pendente',
-  }
-}
 
 function settleProductSaleInstallment(record, account, selectedPaymentMethod, receivedDate = today()) {
   const settled = settleReceivableInstallment(record, account, selectedPaymentMethod, receivedDate)
@@ -911,19 +873,8 @@ export function Finance({ data, setData, saveDataNow, applyServerConfirmedData, 
       toast(Number(item.openInstallments || item.openInstallmentRows?.length || 1) === 1 ? 'Venda de produto marcada como recebida.' : 'Parcela da venda marcada como recebida.')
       return
     }
-    if (item.source === 'cirurgia') {
-      setData(current => ({
-        ...current,
-        surgeries:current.surgeries.map(record => record.id === item.sourceId ? settleReceivableInstallment(record, item, selectedPaymentMethod, receivedDate) : record),
-      }))
-      toast('Parcela marcada como recebida.')
-      return
-    }
-    if (item.source === 'consulta') {
-      setData(current => ({
-        ...current,
-        consultations:current.consultations.map(record => record.id === item.sourceId ? settleReceivableInstallment(record, item, selectedPaymentMethod, receivedDate) : record),
-      }))
+    if (item.source === 'cirurgia' || item.source === 'consulta') {
+      setData(current => applyReceivableSettlement(current, item, selectedPaymentMethod, receivedDate))
       toast('Parcela marcada como recebida.')
       return
     }

@@ -5,6 +5,16 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 - `Changed`: alterações em comportamentos existentes
 - `Fixed`: correções de bugs
 
+## [Unreleased] - 2026-12-02
+
+### Added
+
+- Ficha do paciente (aba Financeiro): novo card "Último pagamento" (data, valor, forma e referência) e lista "Pendente" com as parcelas abertas de cirurgia/consulta, com ação "Marcar como pago" (admin, gestão e equipe) que reusa exatamente a mesma lógica de baixa da tela Financeiro (`src/lib/receivablePaymentSettlement.js`, `src/lib/patientReceivables.js`, `src/components/Patients.jsx`). O badge de cada lançamento na lista existente agora mostra "X/Y parcelas pagas" quando há parcelamento.
+
+### Changed
+
+- `Finance.jsx` passa a reusar a lógica de baixa de cirurgia/consulta extraída para `src/lib/receivablePaymentSettlement.js` e a lista de formas de pagamento extraída para `src/lib/paymentMethods.js`, sem mudança de comportamento (cobertura em `tests/unit/receivablePaymentSettlement.spec.js`).
+
 ## [Unreleased] - 2026-11-30
 
 ### Changed

@@ -14,6 +14,10 @@ import { buildPatientSaveRpcArgs, confirmedPatientSave } from '../lib/patientPer
 import { AutoGrowTextarea } from './AutoGrowTextarea.jsx'
 import { FIELD_STANDARDS, validateContactIdentity, isValidPhone } from '../lib/formFieldStandards.js'
 import { procedureDisplayName } from '../lib/customProcedure.js'
+import { buildPatientReceivables } from '../lib/patientReceivables.js'
+import { applyReceivableSettlement } from '../lib/receivablePaymentSettlement.js'
+import { paymentScheduleFlow } from '../lib/paymentScheduleFlow.js'
+import { PAYMENT_METHODS } from '../lib/paymentMethods.js'
 
 const SEX_OPTIONS = [
   { v: '', l: 'Não informado' },
@@ -69,7 +73,7 @@ const emptyForm = {
   consent_date: '',
 }
 
-export function Patients({ data }) {
+export function Patients({ data, setData }) {
   const { user } = useAuth()
   const { ownerId, clinicalAccess, role } = useUserRole()
   const effectiveUserId = ownerId || user?.id
@@ -409,6 +413,8 @@ export function Patients({ data }) {
           totalFinanceiro={totalFinanceiro}
           clinicalAccess={clinicalAccess}
           canArchiveBudgetDocuments={role === 'admin' || role === 'gestao'}
+          setData={setData}
+          canSettlePayments={['admin', 'gestao', 'equipe'].includes(role)}
         />
       )}
 
@@ -498,7 +504,7 @@ function PatientPhoto({ patient, ownerId }) {
   )
 }
 
-function Drawer({ patient, tab, onTabChange, onClose, onEdit, userId, surgeries, consultations, procedures, totalFinanceiro, clinicalAccess, canArchiveBudgetDocuments }) {
+function Drawer({ patient, tab, onTabChange, onClose, onEdit, userId, surgeries, consultations, procedures, totalFinanceiro, clinicalAccess, canArchiveBudgetDocuments, setData, canSettlePayments }) {
   const isMobile = typeof window !== 'undefined' ? window.innerWidth < 900 : false
   const drawerTabs = ['resumo', 'pessoal', ...(clinicalAccess ? ['anamnese'] : []), 'financeiro', 'whatsapp']
 
@@ -597,7 +603,10 @@ function Drawer({ patient, tab, onTabChange, onClose, onEdit, userId, surgeries,
               canArchiveBudgetDocuments={canArchiveBudgetDocuments}
               surgeries={surgeries}
               consultations={consultations}
+              procedures={procedures}
               total={totalFinanceiro}
+              setData={setData}
+              canSettlePayments={canSettlePayments}
             />
           )}
           {tab === 'whatsapp' && <WhatsAppChat patient={patient} />}
@@ -812,7 +821,10 @@ function AnamneseTab({ patient }) {
   )
 }
 
-function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries, consultations, total }) {
+function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries, consultations, procedures, total, setData, canSettlePayments }) {
+  const [paymentState, setPaymentState] = useState(null)
+  const [paymentError, setPaymentError] = useState('')
+
   const all = [
     ...surgeries.map(s => ({ ...s, tipo: 'Cirurgia', valor: s.totalValue || 0 })),
     ...consultations.map(c => ({ ...c, tipo: 'Consulta', valor: c.value || 0 })),
@@ -820,6 +832,27 @@ function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries,
 
   const STATUS_COLOR = {
     pago: C.green, pendente: C.yellow, parcelado: C.cyan, cancelado: C.red, glosado: C.red,
+  }
+
+  const { lastPayment, pendingInstallments } = buildPatientReceivables(patient?.id, { surgeries, consultations, procedures: procedures || [] })
+
+  const openPaymentForm = item => {
+    setPaymentError('')
+    setPaymentState({ item, paymentMethod: '', paymentDate: today() })
+  }
+
+  const confirmPayment = () => {
+    if (!paymentState?.item) return
+    if (!paymentState.paymentMethod) {
+      setPaymentError('Informe a forma de pagamento.')
+      return
+    }
+    if (!paymentState.paymentDate || paymentState.paymentDate > today()) {
+      setPaymentError('Informe uma data de recebimento válida, que não seja futura.')
+      return
+    }
+    setData(current => applyReceivableSettlement(current, paymentState.item, paymentState.paymentMethod, paymentState.paymentDate))
+    setPaymentState(null)
   }
 
   return (
@@ -831,6 +864,36 @@ function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries,
         patientPhone={patient?.phone}
       />
 
+      <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: '12px 14px' }}>
+        <div style={{ fontSize: 11, color: C.textDim, textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 6 }}>Último pagamento</div>
+        {lastPayment ? (
+          <div style={{ fontSize: 13, color: C.text }}>
+            <strong style={{ color: C.green }}>{fmt(lastPayment.amount)}</strong> · {lastPayment.label} · {formatDateBR(lastPayment.date)}
+            {lastPayment.method ? ` · ${lastPayment.method}` : ''}
+          </div>
+        ) : (
+          <div style={{ fontSize: 13, color: C.textDim }}>Nenhum pagamento registrado ainda.</div>
+        )}
+      </div>
+
+      {pendingInstallments.length > 0 && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ fontSize: 11, color: C.textDim, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Pendente</div>
+          {pendingInstallments.map(item => (
+            <div key={item.id} style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: '10px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+              <div>
+                <div style={{ fontSize: 13, color: C.text, fontWeight: 600 }}>{item.label}</div>
+                <div style={{ fontSize: 12, color: C.textDim }}>Vencimento {item.dueDate ? formatDateBR(item.dueDate) : '—'}</div>
+              </div>
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <span style={{ fontSize: 13, color: C.yellow, fontWeight: 700 }}>{fmt(item.value)}</span>
+                {canSettlePayments && <Btn onClick={() => openPaymentForm(item)} style={{ padding: '5px 12px', fontSize: 12 }}>Marcar como pago</Btn>}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
       {all.length === 0 ? (
         <div style={{ color: C.textDim, fontSize: 13, textAlign: 'center', padding: '12px 0' }}>
           Nenhuma cirurgia ou consulta vinculada a este paciente ainda.
@@ -841,20 +904,55 @@ function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries,
             Total acumulado: <strong style={{ color: C.green }}>{fmt(total)}</strong>
           </div>
 
-          {all.map(r => (
-            <div key={r.id} style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: '10px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-              <div>
-                <div style={{ fontSize: 13, color: C.text, fontWeight: 600 }}>{r.tipo}</div>
-                <div style={{ fontSize: 12, color: C.textDim }}>{r.date ? formatDateBR(r.date) : '—'}</div>
+          {all.map(r => {
+            const flow = paymentScheduleFlow(r.valor, r)
+            const installmentsTotal = (flow.paidInstallments?.length || 0) + (flow.openInstallments?.length || 0)
+            const statusLabel = installmentsTotal > 1
+              ? `${flow.paidInstallments?.length || 0}/${installmentsTotal} parcelas pagas`
+              : (r.paymentStatus || 'pendente')
+            return (
+              <div key={r.id} style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: '10px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                <div>
+                  <div style={{ fontSize: 13, color: C.text, fontWeight: 600 }}>{r.tipo}</div>
+                  <div style={{ fontSize: 12, color: C.textDim }}>{r.date ? formatDateBR(r.date) : '—'}</div>
+                </div>
+                <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                  <span style={{ fontSize: 13, color: C.green, fontWeight: 700 }}>{fmt(r.valor)}</span>
+                  <Badge color={STATUS_COLOR[r.paymentStatus] || C.textDim} small>{statusLabel}</Badge>
+                </div>
               </div>
-              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                <span style={{ fontSize: 13, color: C.green, fontWeight: 700 }}>{fmt(r.valor)}</span>
-                <Badge color={STATUS_COLOR[r.paymentStatus] || C.textDim} small>{r.paymentStatus || 'pendente'}</Badge>
-              </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
+
+      <Modal open={!!paymentState} onClose={() => setPaymentState(null)} title="Confirmar recebimento" width={440}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div style={{ color: C.textSub, fontSize: 13 }}>
+            {paymentState?.item ? `Recebimento de ${fmt(paymentState.item.value || 0)} — ${paymentState.item.label}.` : ''}
+          </div>
+          <FInput
+            label="Forma de pagamento"
+            value={paymentState?.paymentMethod || ''}
+            onChange={value => setPaymentState(current => ({ ...(current || {}), paymentMethod: value }))}
+            options={[{ v: '', l: 'Selecione…' }, ...PAYMENT_METHODS]}
+            required
+          />
+          <FInput
+            label="Data efetiva do recebimento"
+            type="date"
+            value={paymentState?.paymentDate || ''}
+            max={today()}
+            onChange={value => setPaymentState(current => ({ ...(current || {}), paymentDate: value }))}
+            required
+          />
+          {paymentError && <div role="alert" style={{ color: C.red, fontSize: 12 }}>{paymentError}</div>}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+            <Btn variant="ghost" onClick={() => setPaymentState(null)}>Cancelar</Btn>
+            <Btn variant="success" onClick={confirmPayment}>Confirmar recebimento</Btn>
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 }
