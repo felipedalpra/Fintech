@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { C, base } from '../theme.js'
 import { fmt, formatDateBR, today } from '../utils.js'
 import { Card, Btn, FInput, Modal, ConfirmModal, Badge } from './UI.jsx'
@@ -101,6 +102,20 @@ export function Patients({ data, setData }) {
     if (!effectiveUserId) return
     load()
   }, [effectiveUserId, clinicalAccess])
+
+  // Deep link vindo de um alerta (sino/Dashboard): ?patient=<id>&tab=financeiro abre direto
+  // a ficha certa na aba certa, em vez de só cair na lista.
+  const [searchParams, setSearchParams] = useSearchParams()
+  useEffect(() => {
+    if (loading) return
+    const patientId = searchParams.get('patient')
+    if (!patientId) return
+    const match = patients.find(p => p.id === patientId)
+    if (!match) return
+    setSelected(match)
+    setDrawerTab(searchParams.get('tab') || 'resumo')
+    setSearchParams({}, { replace:true })
+  }, [loading, patients, searchParams])
 
   async function load() {
     setLoading(true)
@@ -414,7 +429,7 @@ export function Patients({ data, setData }) {
           clinicalAccess={clinicalAccess}
           canArchiveBudgetDocuments={role === 'admin' || role === 'gestao'}
           setData={setData}
-          canSettlePayments={['admin', 'gestao', 'equipe'].includes(role)}
+          canSettlePayments={['admin', 'gestao', 'equipe', 'financeiro'].includes(role)}
         />
       )}
 

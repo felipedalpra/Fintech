@@ -16,6 +16,11 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 - `Finance.jsx` passa a reusar a lógica de baixa de cirurgia/consulta extraída para `src/lib/receivablePaymentSettlement.js` e a lista de formas de pagamento extraída para `src/lib/paymentMethods.js`, sem mudança de comportamento (cobertura em `tests/unit/receivablePaymentSettlement.spec.js`).
 
+### Fixed
+
+- Alerta de pagamento pendente antes da cirurgia (sino e Dashboard): o nome do paciente aparecia como "Paciente" genérico porque `data` (estado compartilhado do app) não carrega a lista de pacientes — agora busca os nomes à parte (`src/lib/patientNames.js`) e passa para `computeSurgeryPaymentAlerts`. O clique no alerta agora leva direto para a ficha do paciente certo, já na aba Financeiro (`?patient=<id>&tab=financeiro`, suportado em `src/components/Patients.jsx`), em vez de só abrir a lista.
+- Ficha do paciente: o botão "Marcar como pago" não aparecia para o perfil "Financeiro operacional" (usado pelo Jonas) — `canSettlePayments` passa a incluir esse perfil, já que ele é quem mais lança valores de procedimento e precisa dar baixa.
+
 ## [Unreleased] - 2026-11-30
 
 ### Changed

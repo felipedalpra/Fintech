@@ -4,6 +4,9 @@ import { C } from '../theme.js'
 import { fmt, fmtN, today, getPeriodRange, formatDateInput } from '../utils.js'
 import { buildMetrics } from '../useMetrics.js'
 import { computeSurgeryPaymentAlerts } from '../lib/surgeryPaymentAlerts.js'
+import { fetchPatientNames } from '../lib/patientNames.js'
+import { useAuth } from '../context/AuthContext.jsx'
+import { useUserRole } from '../context/UserRoleContext.jsx'
 import { Card, Progress } from './UI.jsx'
 import { maskFinancialValue, useFinancialPrivacy } from '../context/FinancialPrivacyContext.jsx'
 import { CompareModal } from './CompareModal.jsx'
@@ -259,7 +262,17 @@ function FlowLineChart({ monthKeys, revenueByMonth, expenseByMonth, formatMoney,
 
 export function Dashboard({ data, saveError }) {
   const navigate = useNavigate()
-  const surgeryPaymentAlerts = useMemo(() => computeSurgeryPaymentAlerts(data), [data])
+  const { user } = useAuth()
+  const { ownerId } = useUserRole()
+  const effectiveUserId = ownerId || user?.id
+  // `data` (src/dataModel.js) não carrega pacientes — Patients.jsx busca a lista por conta
+  // própria. Aqui só precisamos do nome, então buscamos à parte em vez de duplicar aquele load.
+  const [patients, setPatients] = useState([])
+  useEffect(() => {
+    if (!effectiveUserId) return
+    fetchPatientNames(effectiveUserId).then(setPatients)
+  }, [effectiveUserId])
+  const surgeryPaymentAlerts = useMemo(() => computeSurgeryPaymentAlerts({ ...data, patients }), [data, patients])
   const windowWidth = useWindowWidth()
   const isMobile = windowWidth < 900
   const { financialPrivacyMode, toggleFinancialPrivacy, presentationMode } = useFinancialPrivacy()
@@ -541,8 +554,9 @@ export function Dashboard({ data, saveError }) {
             {surgeryPaymentAlerts.map(alert => {
               const color = alert.tier === 'alarm' ? C.red : C.yellow
               const dayLabel = alert.daysUntil < 0 ? 'cirurgia atrasada' : alert.daysUntil === 0 ? 'cirurgia hoje' : `cirurgia em ${alert.daysUntil}d`
+              const target = alert.patientId ? `/app/patients?patient=${alert.patientId}&tab=financeiro` : '/app/patients'
               return (
-                <div key={alert.key} role="button" tabIndex={0} onClick={() => navigate('/app/patients')} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') navigate('/app/patients') }}
+                <div key={alert.key} role="button" tabIndex={0} onClick={() => navigate(target)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') navigate(target) }}
                   style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:12, padding:'12px 14px', borderRadius:10, background:color+'0d', border:`1px solid ${color}33`, cursor:'pointer' }}>
                   <div>
                     <div style={{ fontSize:13.5, fontWeight:700, color:C.text }}>{alert.patientName}</div>
