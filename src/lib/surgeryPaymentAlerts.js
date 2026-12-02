@@ -20,7 +20,9 @@ export function computeSurgeryPaymentAlerts(data, todayISO = today()) {
   for (const record of data?.surgeries || []) {
     if (record.paymentStatus === 'cancelado' || !record.date) continue
     const openAmount = paymentScheduleFlow(record.totalValue, record).openAmount || 0
-    if (openAmount <= 0) continue
+    // Epsilon consistente com o já usado em Sales.jsx para comparação de valores: evita que um
+    // resíduo de arredondamento de float após liquidações parciais dispare alarme por centavos.
+    if (openAmount <= 0.01) continue
 
     const daysUntil = diffCalendarDays(record.date, todayISO)
     const tier = daysUntil <= ALARM_DAYS ? 'alarm' : daysUntil <= WARNING_DAYS ? 'warning' : null

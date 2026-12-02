@@ -529,8 +529,9 @@ export function Dashboard({ data, saveError }) {
         )}
       </div>
 
-      {/* Cirurgias com pagamento pendente perto da data */}
-      {surgeryPaymentAlerts.length > 0 && (
+      {/* Cirurgias com pagamento pendente perto da data. Oculto em modo apresentação: expõe
+          nome de paciente + valor em texto puro, o que quebraria o propósito do modo. */}
+      {surgeryPaymentAlerts.length > 0 && !presentationMode && (
         <Card style={{ border:`1px solid ${(surgeryPaymentAlerts[0].tier === 'alarm' ? C.red : C.yellow)}55` }}>
           <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:14 }}>
             <h3 style={{ margin:0, fontSize:13, color:C.textSub, fontWeight:700, letterSpacing:'0.08em', textTransform:'uppercase' }}>Cirurgias com pagamento pendente</h3>
@@ -547,7 +548,7 @@ export function Dashboard({ data, saveError }) {
                     <div style={{ fontSize:13.5, fontWeight:700, color:C.text }}>{alert.patientName}</div>
                     <div style={{ fontSize:11.5, color, fontWeight:700, marginTop:2 }}>{dayLabel}</div>
                   </div>
-                  <div style={{ fontSize:14, fontWeight:800, color }}>{fmt(alert.openAmount)}</div>
+                  <div style={{ fontSize:14, fontWeight:800, color }}>{formatMoney(alert.openAmount)}</div>
                 </div>
               )
             })}
