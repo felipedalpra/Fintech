@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { encounterDraft } from '../lib/clinicalEncounterClient.js'
 import { calculateBodyMassIndex, calculateEnergyEstimate } from '../lib/clinicalEncounterDraft.js'
 import { Btn } from './UI.jsx'
+import { ClinicalRichTextEditor } from './ClinicalRichTextEditor.jsx'
 import './ClinicalEncounterDraftTool.css'
 
 const TOOL_COPY = {
@@ -61,7 +62,7 @@ export function ClinicalEncounterDraftTool({ tool, encounter, onAutosaveState })
       <header><div><span>{copy.eyebrow}</span><h2>{copy.title}</h2><p>{copy.description}</p></div><small aria-live="polite">{saveState}</small></header>
       {tool.id === 'body' && <div className="clinical-draft-result"><span>IMC calculado a partir do rascunho</span><strong>{bmi ?? '—'}</strong><small>Valor auxiliar; não substitui avaliação clínica.</small></div>}
       {tool.id === 'energy' && <div className="clinical-draft-result"><span>Estimativa inicial</span><strong>{energy ? `${energy} kcal/dia` : '—'}</strong><small>Revise fórmula, composição corporal e contexto antes de orientar.</small></div>}
-      <div className="clinical-draft-fields">{(FIELDS[tool.id] || []).map(([field, label, type, placeholder]) => <label key={field} className={type === 'textarea' ? 'is-wide' : ''}><span>{label}</span>{type === 'textarea' ? <textarea rows="5" value={draft[field] || ''} onChange={event => update(field, event.target.value)} placeholder={placeholder} /> : <input type={type} value={draft[field] || ''} onChange={event => update(field, event.target.value)} placeholder={placeholder} />}</label>)}</div>
+      <div className="clinical-draft-fields">{(FIELDS[tool.id] || []).map(([field, label, type, placeholder]) => <label key={field} className={type === 'textarea' ? 'is-wide' : ''}><span>{label}</span>{type === 'textarea' ? <ClinicalRichTextEditor ariaLabel={label} value={draft[field] || ''} onChange={value => update(field, value)} placeholder={placeholder} /> : <input type={type} value={draft[field] || ''} onChange={event => update(field, event.target.value)} placeholder={placeholder} />}</label>)}</div>
       <footer><span>Este conteúdo fica no rascunho versionado do atendimento até a finalização.</span><Btn variant="ghost" onClick={() => setDraft({})}>Limpar rascunho</Btn></footer>
     </section>
   )

@@ -13,11 +13,13 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 - Workspace clínico: o editor agora apresenta a ferramenta ativa, sua descrição e ações contextuais de histórico/revisão em uma faixa documental comum, antes do componente clínico específico.
 - Prescrições: o editor de receituário simples agora permite abrir várias receitas independentes em abas no mesmo atendimento. Cada aba mantém seus próprios itens e, ao emitir uma receita, as demais continuam disponíveis para revisão; a persistência segue usando um documento clínico canônico por emissão (`src/components/ClinicalDocuments.jsx`, `src/components/ClinicalRecords.css`).
 - Contexto do atendimento: o painel lateral agora consulta a biblioteca clínica real em abas de Modelos e Protocolos, com busca e aplicação da versão ativa como rascunho no editor compatível, sem emitir documentos ou confirmar condutas (`src/components/ClinicalConsultationContextPanel.jsx`, `src/components/ClinicalConsultationWorkspace.jsx`).
+- Editor clínico: os campos de texto livre das ferramentas de rascunho agora usam um editor rico reutilizável, com negrito, itálico, sublinhado, listas e limpeza de formatação; o conteúdo continua salvo no rascunho versionado do atendimento, sem criar persistência paralela (`src/components/ClinicalRichTextEditor.jsx`, `src/components/ClinicalEncounterDraftTool.jsx`).
 - Finalização do atendimento: a revisão agora fecha o encontro no servidor e abre uma etapa explícita de entrega, com contagem de registros/documentos preservados e atalho para a Central de Documentos; emissão, assinatura, impressão e compartilhamento continuam estados independentes (`src/components/ClinicalConsultationWorkspace.jsx`, `src/components/ClinicalRecords.jsx`).
 - Teste E2E clínico: o fluxo sintético agora verifica que o atendimento imersivo usa posição fixa, bloqueia o scroll global e expõe o histórico diretamente no cabeçalho (`tests/e2e/clinical-records.spec.js`).
 - Teste E2E clínico: a emissão de documentos agora também verifica que duas abas de receita preservam rascunhos independentes antes de qualquer emissão (`tests/e2e/clinical-records.spec.js`).
 - Teste E2E clínico: o atendimento sintético agora consulta um protocolo versionado, filtra o modelo para Prescrição e aplica apenas o rascunho no editor, sem emissão automática (`tests/e2e/clinical-records.spec.js`).
 - Teste E2E clínico: o fluxo sintético agora revisa e finaliza o atendimento, confirma a tela de entrega e retorna à ficha sem alterar os documentos (`tests/e2e/clinical-records.spec.js`).
+- Teste E2E clínico: a ferramenta de plano alimentar agora confirma a presença do editor rico reutilizável durante o atendimento (`tests/e2e/clinical-records.spec.js`).
 
 ### Added
 
