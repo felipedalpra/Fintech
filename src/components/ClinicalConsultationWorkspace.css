@@ -38,3 +38,129 @@
   .clinical-consultation-workspace__editor{padding:24px 16px}
   .clinical-consultation-history{padding:14px 16px}
 }
+
+/* Segunda rodada: durante a consulta o shell administrativo deixa de competir
+   com o paciente e o editor. O atendimento mantém o mesmo DOM e os mesmos
+   contratos de dados, mas ocupa a janela inteira. */
+.clinical-consultation-workspace[data-immersive="true"]{
+  position:fixed;
+  inset:0;
+  z-index:100;
+  display:grid;
+  grid-template-rows:auto auto minmax(0,1fr);
+  width:100vw;
+  height:100dvh;
+  min-height:0;
+  overflow:hidden;
+  background:var(--clinical-card);
+}
+.clinical-consultation-workspace[data-immersive="true"] .clinical-consultation-header{
+  min-height:64px;
+  padding:10px 24px;
+  background:color-mix(in srgb,var(--clinical-card) 97%,transparent);
+}
+.clinical-consultation-workspace[data-immersive="true"] .clinical-consultation-alerts{
+  min-height:34px;
+  padding:6px 24px;
+  overflow:auto hidden;
+  flex-wrap:nowrap;
+  scrollbar-width:none;
+}
+.clinical-consultation-workspace[data-immersive="true"] .clinical-consultation-alerts::-webkit-scrollbar{display:none}
+.clinical-consultation-workspace[data-immersive="true"] .clinical-consultation-alerts>span{white-space:nowrap}
+.clinical-consultation-workspace[data-immersive="true"] .clinical-consultation-body{
+  min-height:0;
+  grid-template-columns:198px minmax(0,1fr) 292px;
+}
+.clinical-consultation-workspace[data-immersive="true"] .clinical-consultation-tools,
+.clinical-consultation-workspace[data-immersive="true"] .clinical-consultation-history{
+  min-height:0;
+  overflow:auto;
+  scrollbar-color:color-mix(in srgb,var(--clinical-border-bright) 70%,transparent) transparent;
+}
+.clinical-consultation-workspace[data-immersive="true"] .clinical-consultation-tools{
+  padding:18px 10px;
+  background:color-mix(in srgb,var(--clinical-surface) 86%,transparent);
+}
+.clinical-consultation-workspace[data-immersive="true"] .clinical-consultation-tools__heading{
+  padding:0 10px 10px;
+}
+.clinical-consultation-workspace[data-immersive="true"] .clinical-consultation-tools__heading small,
+.clinical-consultation-workspace[data-immersive="true"] .clinical-consultation-tools__footer,
+.clinical-consultation-workspace[data-immersive="true"] .clinical-tool-order{display:none}
+.clinical-consultation-workspace[data-immersive="true"] .clinical-tool-group{gap:2px;margin-bottom:14px}
+.clinical-consultation-workspace[data-immersive="true"] .clinical-tool-group__label{padding:0 10px 4px;font-size:9px}
+.clinical-consultation-workspace[data-immersive="true"] .clinical-tool-row>button{min-height:36px;padding-inline:10px;font-size:11px}
+.clinical-consultation-workspace[data-immersive="true"] .clinical-consultation-workspace__editor{
+  min-height:0;
+  overflow:auto;
+  padding:30px clamp(28px,5vw,88px) 64px;
+  background:var(--clinical-card);
+}
+.clinical-consultation-workspace[data-immersive="true"] .clinical-consultation-history{
+  padding:20px 18px;
+  background:color-mix(in srgb,var(--clinical-surface) 74%,transparent);
+}
+.clinical-context-button{
+  min-height:34px;
+  padding:0 12px;
+  border:1px solid var(--clinical-border);
+  border-radius:8px;
+  background:transparent;
+  color:var(--clinical-sub);
+  font:600 11px inherit;
+  cursor:pointer;
+}
+.clinical-context-button:hover,.clinical-context-button[aria-pressed="true"]{
+  border-color:var(--clinical-border-bright);
+  color:var(--clinical-text);
+  background:color-mix(in srgb,var(--clinical-accent) 9%,transparent);
+}
+.clinical-consultation-editor__context{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:24px;
+  margin:0 auto 24px;
+  max-width:1120px;
+  padding-bottom:18px;
+  border-bottom:1px solid var(--clinical-border);
+}
+.clinical-consultation-editor__context h1{
+  margin:5px 0 4px;
+  color:var(--clinical-text);
+  font-size:clamp(22px,2.4vw,32px);
+  letter-spacing:-.03em;
+}
+.clinical-consultation-editor__context p{
+  max-width:660px;
+  margin:0;
+  color:var(--clinical-sub);
+  font-size:13px;
+  line-height:1.5;
+}
+.clinical-consultation-editor__actions{display:flex;gap:8px;flex:0 0 auto}
+.clinical-consultation-document-frame{max-width:1120px;margin:0 auto}
+.clinical-consultation-document-frame>.clinical-documents,
+.clinical-consultation-document-frame>.clinical-document-editor{max-width:100%}
+@media(max-width:1100px){
+  .clinical-consultation-workspace[data-immersive="true"] .clinical-consultation-body{grid-template-columns:188px minmax(0,1fr)}
+  .clinical-consultation-workspace[data-immersive="true"] .clinical-consultation-history{grid-column:auto;grid-row:auto;border-top:0;border-left:1px solid var(--clinical-border);padding:18px 14px}
+}
+@media(max-width:760px){
+  .clinical-consultation-workspace[data-immersive="true"] .clinical-consultation-header{padding:9px 12px;gap:8px}
+  .clinical-consultation-workspace[data-immersive="true"] .clinical-consultation-patient span:not(.clinical-consultation-avatar){display:none}
+  .clinical-consultation-workspace[data-immersive="true"] .clinical-consultation-status{display:none}
+  .clinical-consultation-workspace[data-immersive="true"] .clinical-consultation-body{display:block;overflow:auto}
+  .clinical-consultation-workspace[data-immersive="true"] .clinical-consultation-tools{display:flex;gap:6px;overflow:auto;border-right:0;border-bottom:1px solid var(--clinical-border);padding:8px}
+  .clinical-consultation-workspace[data-immersive="true"] .clinical-consultation-tools__heading,
+  .clinical-consultation-workspace[data-immersive="true"] .clinical-tool-group__label{display:none}
+  .clinical-consultation-workspace[data-immersive="true"] .clinical-tool-group{display:flex;gap:5px;margin:0}
+  .clinical-consultation-workspace[data-immersive="true"] .clinical-tool-row>button{min-width:max-content}
+  .clinical-consultation-workspace[data-immersive="true"] .clinical-consultation-workspace__editor{padding:22px 14px 44px}
+  .clinical-consultation-editor__context{display:block;margin-bottom:18px;padding-bottom:14px}
+  .clinical-consultation-editor__context h1{font-size:24px}
+  .clinical-consultation-editor__actions{margin-top:12px}
+  .clinical-consultation-workspace[data-immersive="true"] .clinical-consultation-history{border-top:1px solid var(--clinical-border);border-left:0;padding:14px 16px}
+  .clinical-context-button{padding-inline:8px;font-size:10px}
+}

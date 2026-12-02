@@ -45,6 +45,19 @@ export function ClinicalConsultationWorkspace({ patient, profile, profileStatus,
   const [historyOpen, setHistoryOpen] = useState(true)
 
   useEffect(() => {
+    const previousHtmlOverflow = document.documentElement.style.overflow
+    const previousBodyOverflow = document.body.style.overflow
+    document.documentElement.style.overflow = 'hidden'
+    document.body.style.overflow = 'hidden'
+    document.body.dataset.clinicalConsultation = 'true'
+    return () => {
+      document.documentElement.style.overflow = previousHtmlOverflow
+      document.body.style.overflow = previousBodyOverflow
+      delete document.body.dataset.clinicalConsultation
+    }
+  }, [])
+
+  useEffect(() => {
     if (!encounter?.id || !onAutosaveState || encounter.status === 'finalized') return undefined
     setSaveState('Salvando…')
     const timeoutId = window.setTimeout(async () => {
@@ -87,7 +100,7 @@ export function ClinicalConsultationWorkspace({ patient, profile, profileStatus,
   }
 
   return (
-    <section className="clinical-consultation-workspace" data-testid="clinical-consultation-workspace">
+    <section className="clinical-consultation-workspace" data-testid="clinical-consultation-workspace" data-immersive="true">
       <header className="clinical-consultation-header">
         <button type="button" className="clinical-consultation-back" onClick={onExit} aria-label="Voltar para a ficha">←</button>
         <div className="clinical-consultation-patient">
@@ -95,6 +108,7 @@ export function ClinicalConsultationWorkspace({ patient, profile, profileStatus,
           <div><strong>{patient?.full_name}</strong><span>Atendimento clínico · {appointments?.[0]?.label || 'Consulta avulsa'} · {encounter?.status === 'paused' ? 'retomado' : 'em andamento'}</span></div>
         </div>
         <div className="clinical-consultation-status" aria-live="polite"><span className="clinical-status-dot" />{saveState}</div>
+        <button type="button" className="clinical-context-button" onClick={() => setHistoryOpen(open => !open)} aria-pressed={historyOpen}>{historyOpen ? 'Ocultar histórico' : 'Histórico'}</button>
         <Btn variant="ghost" disabled={finishing} onClick={() => { setReviewError(''); setShowReview(true) }}>Revisar e finalizar</Btn>
       </header>
 
@@ -123,7 +137,20 @@ export function ClinicalConsultationWorkspace({ patient, profile, profileStatus,
           <div className="clinical-consultation-tools__footer">A ordem e a ferramenta ativa são salvas no atendimento e podem ser retomadas depois.</div>
         </aside>
 
-        <div className="clinical-consultation-workspace__editor">{renderTool(active)}</div>
+        <main className="clinical-consultation-workspace__editor" aria-label={`Editor de ${active.label}`}>
+          <div className="clinical-consultation-editor__context">
+            <div>
+              <span className="clinical-eyebrow">Consulta / Ferramentas clínicas</span>
+              <h1>{active.label}</h1>
+              <p>{active.description}</p>
+            </div>
+            <div className="clinical-consultation-editor__actions">
+              <button type="button" className="clinical-context-button" onClick={() => setHistoryOpen(true)}>Histórico</button>
+              <button type="button" className="clinical-context-button" onClick={() => setShowReview(true)}>Revisar atendimento</button>
+            </div>
+          </div>
+          <div className="clinical-consultation-document-frame">{renderTool(active)}</div>
+        </main>
 
         <aside className={`clinical-consultation-history${historyOpen ? ' is-open' : ' is-collapsed'}`} aria-label="Contexto do paciente">
           <button type="button" className="clinical-history-toggle" onClick={() => setHistoryOpen(open => !open)} aria-expanded={historyOpen}>

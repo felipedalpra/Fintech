@@ -140,6 +140,8 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
   const [selectedProtocolId, setSelectedProtocolId] = useState('')
   const [saveAsModel, setSaveAsModel] = useState(true)
   const [modelName, setModelName] = useState('')
+  const [prescriptionTabs, setPrescriptionTabs] = useState([])
+  const [activePrescriptionTab, setActivePrescriptionTab] = useState(0)
 
   useEffect(() => {
     if (!editorExpanded) return undefined
@@ -196,9 +198,12 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
       return
     }
     const defaults = clinicalDocumentDefaults({ type, issueDate:today(), profile, clinicName })
+    const protocolForm = applyProtocolToDocumentDraft(initialProtocolApplication.version, type, defaults)
     setEditingType(type)
     setRequestId(uid())
-    setForm(applyProtocolToDocumentDraft(initialProtocolApplication.version, type, defaults))
+    setForm(protocolForm)
+    setPrescriptionTabs(type === SIMPLE_PRESCRIPTION ? [{ id:uid(), form:protocolForm }] : [])
+    setActivePrescriptionTab(0)
     setSelectedProtocolId(initialProtocolApplication.version.id || '')
     setSaveAsModel(false)
     setModelName(initialProtocolApplication.version.name || '')
@@ -222,7 +227,10 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
     }
     setEditingType(type)
     setRequestId(uid())
-    setForm(clinicalDocumentDefaults({ type, issueDate:today(), profile, clinicName }))
+    const nextForm = clinicalDocumentDefaults({ type, issueDate:today(), profile, clinicName })
+    setForm(nextForm)
+    setPrescriptionTabs(type === SIMPLE_PRESCRIPTION ? [{ id:uid(), form:nextForm }] : [])
+    setActivePrescriptionTab(0)
     setSelectedProtocolId('')
     setSaveAsModel(true)
     setModelName('')
@@ -230,38 +238,69 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
     setEditorExpanded(false)
   }
 
+  function setDraftForm(updater) {
+    setForm(current => {
+      const next = typeof updater === 'function' ? updater(current) : updater
+      if (editingType === SIMPLE_PRESCRIPTION) {
+        setPrescriptionTabs(tabs => tabs.map((tab, index) => index === activePrescriptionTab ? { ...tab, form:next } : tab))
+      }
+      return next
+    })
+  }
+
   function update(field, value) {
-    setForm(current => ({ ...current, [field]:value }))
+    setDraftForm(current => ({ ...current, [field]:value }))
   }
 
   function updateMedication(index, field, value) {
-    setForm(current => ({
+    setDraftForm(current => ({
       ...current,
       items:current.items.map((item, itemIndex) => itemIndex === index ? { ...item, [field]:value } : item),
     }))
   }
 
   function addMedication() {
-    setForm(current => ({ ...current, items:[...current.items, { category:'medication', medication:'', presentation:'', quantity:'', directions:'' }] }))
+    setDraftForm(current => ({ ...current, items:[...current.items, { category:'medication', medication:'', presentation:'', quantity:'', directions:'' }] }))
   }
 
   function applyProtocol(versionId) {
     setSelectedProtocolId(versionId)
     if (!versionId) {
-      setForm(clinicalDocumentDefaults({ type:editingType, issueDate:today(), profile, clinicName }))
+      setDraftForm(clinicalDocumentDefaults({ type:editingType, issueDate:today(), profile, clinicName }))
       setSaveAsModel(true)
       setModelName('')
       return
     }
     const version = protocols.map(item => item.currentVersion).find(item => item?.id === versionId)
     if (!version) return
-    setForm(current => applyProtocolToDocumentDraft(version, editingType, current))
+    setDraftForm(current => applyProtocolToDocumentDraft(version, editingType, current))
     setSaveAsModel(false)
     setModelName(version.name || '')
   }
 
   function removeMedication(index) {
-    setForm(current => ({ ...current, items:current.items.filter((_, itemIndex) => itemIndex !== index) }))
+    setDraftForm(current => ({ ...current, items:current.items.filter((_, itemIndex) => itemIndex !== index) }))
+  }
+
+  function addPrescriptionTab() {
+    if (editingType !== SIMPLE_PRESCRIPTION) return
+    const nextForm = clinicalDocumentDefaults({ type:SIMPLE_PRESCRIPTION, issueDate:today(), profile, clinicName })
+    setPrescriptionTabs(current => [...current, { id:uid(), form:nextForm }])
+    setActivePrescriptionTab(prescriptionTabs.length)
+    setForm(nextForm)
+    setSelectedProtocolId('')
+    setSaveAsModel(true)
+    setModelName('')
+    setError('')
+  }
+
+  function selectPrescriptionTab(index) {
+    if (index === activePrescriptionTab || !prescriptionTabs[index]) return
+    setActivePrescriptionTab(index)
+    setForm(prescriptionTabs[index].form)
+    setSelectedProtocolId('')
+    setSaveAsModel(false)
+    setModelName('')
   }
 
   async function save() {
@@ -298,9 +337,25 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
           templateWarning = ` O documento foi emitido, mas o modelo não foi salvo: ${templateError.message || 'tente novamente.'}`
         }
       }
-      setEditingType('')
-      setForm(null)
-      setEditorExpanded(false)
+      const keepPrescriptionEditor = editingType === SIMPLE_PRESCRIPTION && prescriptionTabs.length > 1
+      if (keepPrescriptionEditor) {
+        const remainingTabs = prescriptionTabs.filter((_, index) => index !== activePrescriptionTab)
+        const nextIndex = Math.min(activePrescriptionTab, remainingTabs.length - 1)
+        setPrescriptionTabs(remainingTabs)
+        setActivePrescriptionTab(nextIndex)
+        setForm(remainingTabs[nextIndex].form)
+        setRequestId(uid())
+        setSelectedProtocolId('')
+        setSaveAsModel(true)
+        setModelName('')
+        setError([templateWarning, linkWarning, 'Receita emitida. Revise a próxima receita ou crie uma nova.'].filter(Boolean).join(' ').trim())
+      } else {
+        setEditingType('')
+        setForm(null)
+        setPrescriptionTabs([])
+        setActivePrescriptionTab(0)
+        setEditorExpanded(false)
+      }
       const fresh = await fetchDocumentBundle(patient.id, ownerId)
       setRecords(fresh.documents)
       setSignatureByDocument(latestAttemptByDocument(fresh.signatures.attempts))
@@ -365,6 +420,13 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
         <div className="clinical-document-legal-note">
           Revise os dados antes de emitir. Depois, você poderá imprimir o documento ou iniciar a assinatura eletrônica pela Central de Documentos.
         </div>
+
+        {editingType === SIMPLE_PRESCRIPTION && prescriptionTabs.length > 0 && (
+          <nav className="clinical-prescription-tabs" aria-label="Receitas deste atendimento" role="tablist">
+            {prescriptionTabs.map((tab, index) => <button key={tab.id} type="button" role="tab" aria-selected={index === activePrescriptionTab} className={index === activePrescriptionTab ? 'is-active' : ''} onClick={() => selectPrescriptionTab(index)}>Receita {index + 1}</button>)}
+            <button type="button" className="clinical-prescription-tabs__new" onClick={addPrescriptionTab}>+ Nova receita</button>
+          </nav>
+        )}
 
         <section className="clinical-document-template-controls">
           <label className="clinical-document-template-select"><span>Modelo salvo</span><select aria-label="Modelo de protocolo para o documento" value={selectedProtocolId} onChange={event => applyProtocol(event.target.value)}>

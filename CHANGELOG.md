@@ -7,6 +7,14 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ## [Unreleased] - 2026-11-30
 
+### Changed
+
+- Workspace clínico: ao iniciar um atendimento, a consulta passa a ocupar a janela inteira, ocultando visualmente o shell administrativo sem desmontar a rota ou alterar os dados. O cabeçalho mantém paciente, status de salvamento, histórico e finalização; a sidebar fica restrita às ferramentas clínicas e editor/histórico ganham rolagem independente (`src/components/ClinicalConsultationWorkspace.jsx`, `src/components/ClinicalConsultationWorkspace.css`).
+- Workspace clínico: o editor agora apresenta a ferramenta ativa, sua descrição e ações contextuais de histórico/revisão em uma faixa documental comum, antes do componente clínico específico.
+- Prescrições: o editor de receituário simples agora permite abrir várias receitas independentes em abas no mesmo atendimento. Cada aba mantém seus próprios itens e, ao emitir uma receita, as demais continuam disponíveis para revisão; a persistência segue usando um documento clínico canônico por emissão (`src/components/ClinicalDocuments.jsx`, `src/components/ClinicalRecords.css`).
+- Teste E2E clínico: o fluxo sintético agora verifica que o atendimento imersivo usa posição fixa, bloqueia o scroll global e expõe o histórico diretamente no cabeçalho (`tests/e2e/clinical-records.spec.js`).
+- Teste E2E clínico: a emissão de documentos agora também verifica que duas abas de receita preservam rascunhos independentes antes de qualquer emissão (`tests/e2e/clinical-records.spec.js`).
+
 ### Added
 
 - Agenda/Consultas: novo tipo de consulta "Retorno pré-operatório", disponível no agendamento e no cadastro de consultas, com o mesmo rótulo refletido na Agenda, no CRM e na sincronização com o Google Agenda (`src/components/Consultations.jsx`, `src/components/Calendar.jsx`, `src/lib/clinicalCalendar.js`, `src/lib/crmAgenda.js`, `src/lib/googleCalendarPayload.js`, `src/lib/clinicalWorkspace.js`).

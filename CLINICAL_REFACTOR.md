@@ -1,5 +1,25 @@
 # Reformulação do módulo clínico
 
+### Segunda rodada — auditoria e primeira entrega de experiência (2026-12-01)
+
+Antes de alterar o código, a implementação atual foi comparada com o protótipo HTML anterior e com os vídeos de referência do Easy. O diagnóstico foi:
+
+- Já implementado e preservado: ciclo persistente de atendimento com recuperação e autosave; contexto do paciente e alertas; ferramentas clínicas; histórico lateral; editor rico para evolução; documentos canônicos para prescrições e exames; protocolos versionados; estados reais de assinatura, PDF e impressão; agenda, pacientes, pendências e central de documentos.
+- Ainda distante da referência: o atendimento estava aninhado no shell administrativo; havia excesso de elementos de ERP dentro da consulta; o editor não ocupava a maior parte da janela; o histórico não tinha rolagem própria; e as ações de contexto ficavam escondidas na lateral.
+
+Esta primeira entrega da segunda rodada mantém as mesmas entidades e contratos de persistência, mas muda o modo de utilização:
+
+- o workspace fica `position: fixed` e ocupa a janela inteira apenas durante o atendimento;
+- o scroll do shell administrativo é bloqueado enquanto a consulta está aberta;
+- a barra superior mantém paciente, alertas compactos, autosave, histórico e finalização;
+- a sidebar mostra exclusivamente ferramentas clínicas, com a reordenação retirada da superfície da consulta;
+- editor e histórico possuem áreas de rolagem independentes, preservando o espaço de escrita;
+- o botão de histórico ficou disponível no cabeçalho, sem remover o painel lateral.
+- o editor ganhou uma faixa documental comum com ferramenta ativa, descrição e ações contextuais de histórico/revisão, antes de anamnese, evolução, prescrição ou exames.
+- o editor de receituário simples passou a manter várias receitas independentes em abas, sem misturar itens entre elas; a emissão de cada aba continua passando pelo RPC canônico e vinculando o documento ao atendimento.
+
+Não houve migration, alteração de API, duplicação de documento ou escrita em produção nesta etapa.
+
 ## Estado da implementação
 
 ### Etapa 1 — workspace e ciclo de vida persistido (2026-11-30)
