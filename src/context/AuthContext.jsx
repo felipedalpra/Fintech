@@ -4,6 +4,12 @@ import { getAppOrigin, hasSupabaseEnv, supabase } from '../lib/supabase.js'
 const AuthContext = createContext(null)
 const E2E_BYPASS_AUTH = import.meta.env.VITE_E2E_BYPASS_AUTH === 'true'
 const E2E_USER_ID = import.meta.env.VITE_E2E_USER_ID || 'e2e-user-id'
+// Stopgap (02/12/2026): se o envio do código de verificação falhar (ex.: SMTP fora do ar),
+// não bloqueia o acesso — a senha já foi conferida, então o risco de deixar entrar é baixo
+// perto do risco de travar usuário real fora da plataforma. Login seguinte tenta de novo
+// (não chama complete_email_login_verification aqui). Defina VITE_EMAIL_LOGIN_VERIFICATION_FAIL_OPEN=false
+// na Vercel para voltar ao bloqueio estrito assim que o SMTP estiver confirmado funcionando.
+const EMAIL_LOGIN_VERIFICATION_FAIL_OPEN = import.meta.env.VITE_EMAIL_LOGIN_VERIFICATION_FAIL_OPEN !== 'false'
 
 function mapAuthError(error, fallback) {
   return error?.message || fallback
@@ -135,6 +141,12 @@ export function AuthProvider({ children }) {
         try {
           await requestEmailLoginCode(email)
         } catch (requestError) {
+          if (EMAIL_LOGIN_VERIFICATION_FAIL_OPEN) {
+            authFlowRef.current = ''
+            setSession(data.session ?? null)
+            setUser(data.user)
+            return { requiresEmailVerification:false, emailVerificationSendFailed:true }
+          }
           await supabase.auth.signOut()
           authFlowRef.current = ''
           throw requestError
