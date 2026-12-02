@@ -1718,8 +1718,8 @@ export function Finance({ data, setData, saveDataNow, applyServerConfirmedData, 
           emptyMessage="Sem contas a pagar agrupadas por mês."
         />
         <RecordTable columns={['Categoria', 'Descrição', 'Referente a', 'Competência', 'Vencimento', 'Valor', 'Documento fiscal', 'Status', 'Ações']} sortableColumns={[0, 1, 2, 3, 4, 5, 7]} pageLabel="contas" pagerTestId="payable-pager" rows={filteredAccountsPayable.map(item => {
-          const editSourceMap = { despesa:data.expenses, compra_produto:data.productPurchases }
-          const editTypeMap = { despesa:'expense', compra_produto:'product-purchase' }
+          const editSourceMap = { despesa:data.expenses, compra_produto:data.productPurchases, custo_cirurgico:data.surgeries, custo_consulta:data.consultations }
+          const editTypeMap = { despesa:'expense', compra_produto:'product-purchase', custo_cirurgico:'surgery', custo_consulta:'consultation' }
           const sourceRecord = (editSourceMap[item.source] || []).find(r => r.id === item.sourceId)
           const editType = editTypeMap[item.source]
           const statusActions = item.source === 'recorrencia'
