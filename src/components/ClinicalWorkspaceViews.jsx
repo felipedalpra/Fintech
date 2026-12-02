@@ -40,17 +40,6 @@ function withUpdatedSignature(document, attempt) {
 import { WhatsAppGlyph } from './WhatsAppGlyph.jsx'
 import { ClinicalIcon } from './ClinicalIcons.jsx'
 
-const MAIL_PATH = 'M2 5.5A1.5 1.5 0 0 1 3.5 4h17A1.5 1.5 0 0 1 22 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-17A1.5 1.5 0 0 1 2 18.5v-13Zm2.2.5 7.4 6.1a.6.6 0 0 0 .8 0L19.8 6H4.2ZM4 7.4V18h16V7.4l-7.1 5.85a2.6 2.6 0 0 1-3.4 0L4 7.4Z'
-
-function MailGlyph({ size = 15, title = 'E-mail' }) {
-  return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" stroke="none" role="img" aria-label={title}>
-      <title>{title}</title>
-      <path d={MAIL_PATH} />
-    </svg>
-  )
-}
-
 const dateLabel = (value, withTime = false) => {
   if (!value) return 'Não informado'
   const parsed = new Date(String(value).length === 10 ? `${value}T12:00:00` : value)
@@ -133,21 +122,6 @@ function ClinicalDocumentJourney({ signatureStatus = 'manual' }) {
       <div className={signed ? 'is-current' : ''}><b>3</b><span><strong>Compartilhar</strong><small>WhatsApp ou e-mail, manual e seguro</small></span></div>
       <i aria-hidden="true" />
       <div><b>4</b><span><strong>Acompanhar</strong><small>Sem confirmação automática de leitura</small></span></div>
-    </div>
-  )
-}
-
-function ClinicalSignatureMiniJourney({ signatureStatus = 'manual' }) {
-  const signed = signatureStatus === 'signed'
-  const signing = signatureStatus === 'pending'
-  const failed = ['failed', 'cancelled'].includes(signatureStatus)
-  return (
-    <div className="clinical-signature-mini-journey" aria-label="Progresso da assinatura">
-      <span className="is-complete"><b>1</b><small>Documento</small></span>
-      <i aria-hidden="true" />
-      <span className={signed ? 'is-complete' : failed ? 'is-error' : signing || signatureStatus === 'manual' ? 'is-current' : ''}><b>2</b><small>Assinatura</small></span>
-      <i aria-hidden="true" />
-      <span className={signed ? 'is-current' : ''}><b>3</b><small>Pronto</small></span>
     </div>
   )
 }
@@ -784,21 +758,22 @@ export function ClinicalDocumentsCenter({ index, patients = [], clinicName = '',
             <article key={document.id}>
               <span className={`clinical-document-center-icon is-${document.document_type}`}>{document.document_type === 'simple_prescription' ? 'Rx' : document.document_type === 'attached_pdf' ? 'PDF' : 'Ex'}</span>
               <span className="clinical-document-row__identity"><small>{documentTypeLabel(document.document_type)}</small><strong>{document.document_type === 'attached_pdf' ? document.file_name : document.patientName}</strong><em>{document.document_type === 'attached_pdf' ? document.patientName : document.author_name || 'Profissional registrado'}</em></span>
-              <span className="clinical-document-row__status"><strong>{dateLabel(document.issue_date)}</strong><small className={`is-${document.signature.status}`}>{document.signature.label}</small><em className={`clinical-document-row__next-action is-${queueCategory}`}><b>Próxima ação</b>{signatureNextAction(document, canStartSignature)}</em></span>
-              <ClinicalSignatureMiniJourney signatureStatus={document.signature.status} />
+              <span className="clinical-document-row__status"><strong>{dateLabel(document.issue_date)}</strong><small className={`is-${document.signature.status}`}>{document.signature.label}</small><em className={`clinical-document-row__next-action is-${queueCategory}`}><b>Próxima ação</b><span>{signatureNextAction(document, canStartSignature)}</span></em></span>
               <div className="clinical-document-row__actions">
-                <button type="button" onClick={openDocument}>Visualizar</button>
-                <button type="button" onClick={printDocument}>Imprimir / salvar PDF</button>
                 <button type="button" className="is-primary" disabled={signatureBusy} onClick={handleSignature}>{signingLabel}</button>
                 <button type="button" className="is-icon is-whatsapp" aria-label="Enviar no WhatsApp" disabled={!canWhatsapp} title={canWhatsapp ? 'Abrir conversa no WhatsApp sem expor o arquivo clínico' : 'Paciente sem telefone cadastrado'} onClick={() => {
                   const opened = openWhatsappForDocument({ patient, clinicName, document })
                   setNotice(opened ? 'Conversa aberta no WhatsApp. O arquivo clínico não foi enviado automaticamente; anexe-o manualmente quando autorizado.' : 'Não foi possível abrir o WhatsApp. Confira o telefone do paciente e o bloqueio de pop-ups.')
                 }}><WhatsAppGlyph size={15} /></button>
-                <button type="button" className="is-icon is-email" aria-label="Enviar por e-mail" disabled={!canEmail} title={canEmail ? 'Abrir e-mail sem expor o arquivo clínico' : 'Paciente sem e-mail cadastrado'} onClick={() => {
-                  const opened = openEmailForDocument({ patient, clinicName, document })
-                  setNotice(opened ? 'E-mail aberto no seu cliente de correio. O arquivo clínico não foi enviado automaticamente; anexe-o manualmente quando autorizado.' : 'Não foi possível abrir o e-mail. Confira o e-mail cadastrado do paciente.')
-                }}><MailGlyph size={15} /></button>
-                <details><summary aria-label="Mais opções"><ClinicalIcon name="more" size={16} /></summary><div><button type="button" onClick={() => patient && onOpenPatient(patient, 'overview')}>Abrir ficha do paciente</button><button type="button" onClick={openDocument}>Ver detalhes do documento</button></div></details>
+                <details><summary aria-label="Mais opções"><ClinicalIcon name="more" size={16} /></summary><div>
+                  <button type="button" onClick={openDocument}>Visualizar</button>
+                  <button type="button" onClick={printDocument}>Imprimir / salvar PDF</button>
+                  <button type="button" disabled={!canEmail} onClick={() => {
+                    const opened = openEmailForDocument({ patient, clinicName, document })
+                    setNotice(opened ? 'E-mail aberto no seu cliente de correio. O arquivo clínico não foi enviado automaticamente; anexe-o manualmente quando autorizado.' : 'Não foi possível abrir o e-mail. Confira o e-mail cadastrado do paciente.')
+                  }}>Enviar por e-mail</button>
+                  <button type="button" onClick={() => patient && onOpenPatient(patient, 'overview')}>Abrir ficha do paciente</button>
+                </div></details>
               </div>
             </article>
           )})}
