@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { C, base } from '../theme.js'
 import { fmt, formatDateBR, today } from '../utils.js'
 import { Card, Btn, FInput, Modal, ConfirmModal, Badge } from './UI.jsx'
@@ -837,6 +837,7 @@ function AnamneseTab({ patient }) {
 }
 
 function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries, consultations, procedures, total, setData, canSettlePayments }) {
+  const navigate = useNavigate()
   const [paymentState, setPaymentState] = useState(null)
   const [paymentError, setPaymentError] = useState('')
 
@@ -905,6 +906,7 @@ function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries,
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <span style={{ fontSize: 13, color: C.yellow, fontWeight: 700 }}>{fmt(item.value)}</span>
+                {canSettlePayments && <Btn variant="ghost" onClick={() => navigate(`/app/finance?tab=receber&editSource=${item.source}&editSourceId=${item.sourceId}`)} style={{ padding: '5px 10px', fontSize: 12 }}>Editar</Btn>}
                 {canSettlePayments && <Btn onClick={() => openPaymentForm(item)} style={{ padding: '5px 12px', fontSize: 12 }}>Marcar como pago</Btn>}
               </div>
             </div>

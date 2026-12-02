@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { C } from '../theme.js'
 import { foldRevenueOriginTail } from '../lib/revenueByOrigin.js'
 import { DEFAULT_PAGE_SIZE, paginate } from '../lib/listPagination.js'
@@ -193,6 +193,7 @@ function buildIndicatorPeriodKey(range) {
 
 export function Finance({ data, setData, saveDataNow, applyServerConfirmedData, defaultTab = 'overview' }) {
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
   const isMobile = typeof window !== 'undefined' ? window.innerWidth < 900 : false
   const SUMMARY_CARDS = [
     ['Resultado de caixa', 'cashBalance', C.cyan],
@@ -204,7 +205,7 @@ export function Finance({ data, setData, saveDataNow, applyServerConfirmedData, 
   const { toast } = useToast()
   const { ownerId, role } = useUserRole()
   const operationalFinance = role === 'financeiro'
-  const [tab, setTab] = useState(operationalFinance ? 'receber' : defaultTab)
+  const [tab, setTab] = useState(() => searchParams.get('tab') || (operationalFinance ? 'receber' : defaultTab))
   const [period, setPeriod] = useState('month')
   const [customRange, setCustomRange] = useState({ start:'', end:'' })
   const [modalType, setModalType] = useState(() => readModalDraft()?.modalType || null)
@@ -918,6 +919,21 @@ export function Finance({ data, setData, saveDataNow, applyServerConfirmedData, 
         <BillingChargeButton item={item} />
       </div>
   }
+
+  useEffect(() => {
+    const editSource = searchParams.get('editSource')
+    const editSourceId = searchParams.get('editSourceId')
+    if (!editSource || !editSourceId) return
+    const sourceRecord = (receivableEditSourceMap[editSource] || []).find(r => r.id === editSourceId)
+    const editType = receivableEditTypeMap[editSource]
+    if (sourceRecord && editType) openEdit(editType, sourceRecord)
+    setSearchParams(current => {
+      const next = new URLSearchParams(current)
+      next.delete('editSource')
+      next.delete('editSourceId')
+      return next
+    }, { replace:true })
+  }, [searchParams, data.surgeries, data.consultations])
 
   const markReceivableAsPending = item => {
     if (item.source === 'outra_receita') {
