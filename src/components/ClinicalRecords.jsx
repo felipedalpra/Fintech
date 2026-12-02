@@ -599,8 +599,7 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
                 const finalized = await finalizeClinicalEncounter(encounter.id)
                 setEncounter(finalized)
                 setEncounterStatus('ready')
-                setConsultationWorkspace(false)
-                if (location.search) navigate(location.pathname, { replace:true })
+                return finalized
               }}
               onOpenTab={tabId => {
                 setConsultationWorkspace(false)

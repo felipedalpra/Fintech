@@ -184,3 +184,8 @@
   .clinical-consultation-workspace[data-immersive="true"] .clinical-consultation-history{border-top:1px solid var(--clinical-border);border-left:0;padding:14px 16px}
   .clinical-context-button{padding-inline:8px;font-size:10px}
 }
+
+.clinical-tool-row>button:disabled{cursor:not-allowed;opacity:.55}
+.clinical-context-button:disabled{cursor:not-allowed;opacity:.55}
+.clinical-delivery-dialog{max-width:600px}
+.clinical-delivery-overlay .clinical-review-actions{justify-content:space-between}

@@ -45,6 +45,7 @@ export function ClinicalConsultationWorkspace({ patient, profile, profileStatus,
   const [showReview, setShowReview] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(true)
   const [contextMode, setContextMode] = useState('history')
+  const [finished, setFinished] = useState(false)
 
   useEffect(() => {
     const previousHtmlOverflow = document.documentElement.style.overflow
@@ -109,7 +110,7 @@ export function ClinicalConsultationWorkspace({ patient, profile, profileStatus,
           <span className="clinical-consultation-avatar">{String(patient?.full_name || '?').split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase()}</span>
           <div><strong>{patient?.full_name}</strong><span>Atendimento clínico · {appointments?.[0]?.label || 'Consulta avulsa'} · {encounter?.status === 'paused' ? 'retomado' : 'em andamento'}</span></div>
         </div>
-        <div className="clinical-consultation-status" aria-live="polite"><span className="clinical-status-dot" />{saveState}</div>
+        <div className="clinical-consultation-status" aria-live="polite"><span className="clinical-status-dot" />{finished ? 'Atendimento finalizado' : saveState}</div>
         <button type="button" className="clinical-context-button" onClick={() => setHistoryOpen(open => !open)} aria-pressed={historyOpen}>{historyOpen ? 'Ocultar histórico' : 'Histórico'}</button>
         <Btn variant="ghost" disabled={finishing} onClick={() => { setReviewError(''); setShowReview(true) }}>Revisar e finalizar</Btn>
       </header>
@@ -130,7 +131,7 @@ export function ClinicalConsultationWorkspace({ patient, profile, profileStatus,
               {groupTools.map((tool, groupPosition) => {
                 const index = orderedTools.findIndex(item => item.id === tool.id)
                 return <div className="clinical-tool-row" key={tool.id}>
-                  <button type="button" className={activeTool === tool.id ? 'is-active' : ''} onClick={() => setActiveTool(tool.id)} title={tool.description}><ClinicalIcon name={tool.icon} size={16} /><span>{tool.label}</span></button>
+                  <button type="button" disabled={finished} className={activeTool === tool.id ? 'is-active' : ''} onClick={() => setActiveTool(tool.id)} title={tool.description}><ClinicalIcon name={tool.icon} size={16} /><span>{tool.label}</span></button>
                   <div className="clinical-tool-order" aria-label={`Reordenar ${tool.label}`}><button type="button" onClick={() => moveTool(index, -1)} disabled={groupPosition === 0} aria-label={`Mover ${tool.label} para cima`}>↑</button><button type="button" onClick={() => moveTool(index, 1)} disabled={groupPosition === groupTools.length - 1} aria-label={`Mover ${tool.label} para baixo`}>↓</button></div>
                 </div>
               })}
@@ -148,7 +149,7 @@ export function ClinicalConsultationWorkspace({ patient, profile, profileStatus,
             </div>
             <div className="clinical-consultation-editor__actions">
               <button type="button" className="clinical-context-button" onClick={() => setHistoryOpen(true)}>Histórico</button>
-              <button type="button" className="clinical-context-button" onClick={() => setShowReview(true)}>Revisar atendimento</button>
+              <button type="button" className="clinical-context-button" disabled={finished} onClick={() => setShowReview(true)}>Revisar atendimento</button>
             </div>
           </div>
           <div className="clinical-consultation-document-frame">{renderTool(active)}</div>
@@ -178,7 +179,8 @@ export function ClinicalConsultationWorkspace({ patient, profile, profileStatus,
         </aside>
       </div>
 
-      {showReview && <div className="clinical-review-overlay" role="dialog" aria-modal="true" aria-labelledby="clinical-review-title"><div className="clinical-review-dialog"><span className="clinical-eyebrow">Finalização segura</span><h2 id="clinical-review-title">Revise antes de finalizar</h2><p>O atendimento será fechado no servidor. Registros do prontuário e documentos já emitidos continuam preservados; emissão e assinatura permanecem estados independentes.</p><div className="clinical-review-list"><span>Paciente identificado</span><span>Rascunho salvo no servidor</span><span>{encounterLinks.length} registro(s) vinculado(s) a este atendimento</span>{encounterDocuments.total > 0 && <span>{encounterDocuments.total} documento(s) · {encounterDocuments.pending + encounterDocuments.attention} pendente(s) de emissão ou assinatura</span>}</div>{reviewError && <div className="clinical-form-error" role="alert">{reviewError}</div>}<div className="clinical-review-actions"><Btn variant="ghost" disabled={finishing} onClick={() => setShowReview(false)}>Continuar atendimento</Btn><Btn disabled={finishing} onClick={async () => { setFinishing(true); setReviewError(''); try { await onFinish?.(); setShowReview(false) } catch (nextError) { setReviewError(nextError.message || 'Não foi possível finalizar o atendimento.') } finally { setFinishing(false) } }}>{finishing ? 'Finalizando…' : 'Finalizar atendimento'}</Btn></div></div></div>}
+      {showReview && <div className="clinical-review-overlay" role="dialog" aria-modal="true" aria-labelledby="clinical-review-title"><div className="clinical-review-dialog"><span className="clinical-eyebrow">Finalização segura</span><h2 id="clinical-review-title">Revise antes de finalizar</h2><p>O atendimento será fechado no servidor. Registros do prontuário e documentos já emitidos continuam preservados; emissão e assinatura permanecem estados independentes.</p><div className="clinical-review-list"><span>Paciente identificado</span><span>Rascunho salvo no servidor</span><span>{encounterLinks.length} registro(s) vinculado(s) a este atendimento</span>{encounterDocuments.total > 0 && <span>{encounterDocuments.total} documento(s) · {encounterDocuments.pending + encounterDocuments.attention} pendente(s) de emissão ou assinatura</span>}</div>{reviewError && <div className="clinical-form-error" role="alert">{reviewError}</div>}<div className="clinical-review-actions"><Btn variant="ghost" disabled={finishing} onClick={() => setShowReview(false)}>Continuar atendimento</Btn><Btn disabled={finishing} onClick={async () => { setFinishing(true); setReviewError(''); try { await onFinish?.(); setFinished(true); setShowReview(false) } catch (nextError) { setReviewError(nextError.message || 'Não foi possível finalizar o atendimento.') } finally { setFinishing(false) } }}>{finishing ? 'Finalizando…' : 'Finalizar atendimento'}</Btn></div></div></div>}
+      {finished && <div className="clinical-review-overlay clinical-delivery-overlay" role="dialog" aria-modal="true" aria-labelledby="clinical-delivery-title"><div className="clinical-review-dialog clinical-delivery-dialog"><span className="clinical-eyebrow">Atendimento concluído</span><h2 id="clinical-delivery-title">Registros preservados e prontos para entrega</h2><p>O atendimento foi finalizado. A emissão, assinatura, impressão e compartilhamento continuam como estados independentes e podem ser acompanhados na Central de Documentos.</p><div className="clinical-review-list"><span>{encounterLinks.length} registro(s) consolidado(s) no atendimento</span><span>{encounterDocuments.total || 0} documento(s) vinculado(s)</span><span>{encounterDocuments.signed || 0} documento(s) assinado(s) · {encounterDocuments.pending || 0} pendente(s)</span></div><div className="clinical-review-actions"><Btn variant="ghost" onClick={onExit}>Voltar para a clínica</Btn><Btn onClick={() => onOpenTab('documents')}>Abrir Central de Documentos</Btn></div></div></div>}
     </section>
   )
 }

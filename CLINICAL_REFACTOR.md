@@ -18,6 +18,7 @@ Esta primeira entrega da segunda rodada mantém as mesmas entidades e contratos 
 - o editor ganhou uma faixa documental comum com ferramenta ativa, descrição e ações contextuais de histórico/revisão, antes de anamnese, evolução, prescrição ou exames.
 - o editor de receituário simples passou a manter várias receitas independentes em abas, sem misturar itens entre elas; a emissão de cada aba continua passando pelo RPC canônico e vinculando o documento ao atendimento.
 - o painel lateral passou a consultar a biblioteca persistida em abas de Modelos e Protocolos. A busca usa versões ativas da clínica e a aplicação só preenche rascunhos nos editores compatíveis, sem emissão automática.
+- a finalização deixou de encerrar silenciosamente a tela: depois da RPC de fechamento, o workspace mostra uma etapa de entrega com registros e documentos vinculados, e encaminha para a Central de Documentos sem disparar assinatura, impressão ou compartilhamento automaticamente.
 
 Não houve migration, alteração de API, duplicação de documento ou escrita em produção nesta etapa.
 

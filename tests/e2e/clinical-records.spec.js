@@ -54,6 +54,7 @@ test('abre a agenda do dia sem duplicar no conteúdo os módulos do menu lateral
     encounterVersion += 1
     await route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify(encounterPayload()) })
   })
+  await page.route('**/rest/v1/rpc/finalize_clinical_encounter*', route => route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify({ ...encounterPayload(), status:'finalized', finalized_at:'2026-11-30T15:00:00Z' }) }))
   await page.route('**/rest/v1/rpc/list_clinical_encounter_links*', route => route.fulfill({ status:200, contentType:'application/json', body:'[]' }))
   await page.route('**/rest/v1/rpc/list_clinical_workspace_record_metadata*', async route => {
     await recordMetadataGate
@@ -135,7 +136,12 @@ test('abre a agenda do dia sem duplicar no conteúdo os módulos do menu lateral
   expect(encounterDraft.toolDrafts).toMatchObject({ body:{ weight:'68.4', height:'165' }, nutrition:{ meals:'Refeições fracionadas' } })
   await page.getByRole('button', { name:'Evolução clínica', exact:true }).click()
   await expect(page.getByTestId('medical-record')).toBeVisible()
-  await page.getByRole('button', { name:'Voltar para a ficha' }).click()
+  await page.getByRole('button', { name:'Revisar e finalizar', exact:true }).click()
+  await expect(page.getByRole('heading', { name:'Revise antes de finalizar' })).toBeVisible()
+  await page.getByRole('button', { name:'Finalizar atendimento', exact:true }).click()
+  await expect(page.getByRole('heading', { name:'Registros preservados e prontos para entrega' })).toBeVisible()
+  await expect(page.getByRole('button', { name:'Abrir Central de Documentos', exact:true })).toBeVisible()
+  await page.getByRole('button', { name:'Voltar para a clínica', exact:true }).click()
   await expect(page.getByRole('navigation', { name:'Ficha clínica do paciente' })).toBeVisible()
   await page.getByRole('button', { name:'Resumo', exact:true }).click()
   await expect(page.getByTestId('clinical-patient-summary')).toBeVisible()
