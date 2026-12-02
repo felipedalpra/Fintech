@@ -17,6 +17,7 @@ import { loadMentions } from '../lib/crmWorkspaceStore.js'
 import { loadTaskMentions } from '../lib/taskWorkspaceStore.js'
 import { mentionAlerts, memberName } from '../lib/crmUpdates.js'
 import { computeSurgeryPaymentAlerts } from '../lib/surgeryPaymentAlerts.js'
+import { fetchPatientNames } from '../lib/patientNames.js'
 
 // Sino único de notificações: antes eram dois botões/painéis lado a lado (financeiro e CRM),
 // uma duplicação sem necessidade — agora é um botão com a contagem combinada e um painel só,
@@ -122,8 +123,15 @@ function useSurgeryPaymentAlerts(data) {
   const [readKeys, setReadKeys] = useState([])
   const [notificationState, setNotificationState] = useState({})
   const [saveError, setSaveError] = useState('')
+  // `data` (src/dataModel.js) não carrega pacientes — Patients.jsx busca a lista por conta
+  // própria. Aqui só precisamos do nome, então buscamos à parte em vez de duplicar aquele load.
+  const [patients, setPatients] = useState([])
+  useEffect(() => {
+    if (!effectiveUserId) return
+    fetchPatientNames(effectiveUserId).then(setPatients)
+  }, [effectiveUserId])
 
-  const alerts = useMemo(() => computeSurgeryPaymentAlerts(data), [data])
+  const alerts = useMemo(() => computeSurgeryPaymentAlerts({ ...data, patients }), [data, patients])
   useEffect(() => {
     if (!effectiveUserId || !user?.id) return
     loadWorkspacePreferences(effectiveUserId, user.id).then(result => {
@@ -441,7 +449,7 @@ export function NotificationBell({ data, summary, onNavigate, canFinance = true 
                 : surgery.visibleAlerts.map((alert, i) => (
                   <div
                     key={alert.key}
-                    onClick={() => { setOpen(false); onNavigate?.('patients') }}
+                    onClick={() => { setOpen(false); onNavigate?.(alert.patientId ? `patients?patient=${alert.patientId}&tab=financeiro` : 'patients') }}
                     style={{
                       padding: '10px 14px',
                       borderBottom: i < surgery.visibleAlerts.length - 1 ? `1px solid ${C.border}22` : 'none',
