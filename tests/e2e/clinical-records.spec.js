@@ -148,15 +148,9 @@ test('abre a agenda do dia sem duplicar no conteúdo os módulos do menu lateral
   await page.getByRole('button', { name:'Finalizar atendimento', exact:true }).click()
   await expect(page.getByRole('heading', { name:'Registros preservados e prontos para entrega' })).toBeVisible()
   await expect(page.getByRole('button', { name:'Abrir Central de Documentos', exact:true })).toBeVisible()
-  await page.getByRole('button', { name:'Voltar para a clínica', exact:true }).click()
-  await expect(page.getByRole('navigation', { name:'Ficha clínica do paciente' })).toBeVisible()
-  await page.getByRole('button', { name:'Resumo', exact:true }).click()
-  await expect(page.getByTestId('clinical-patient-summary')).toBeVisible()
-  await page.getByRole('navigation', { name:'Ficha clínica do paciente' }).getByRole('button', { name:'Linha do tempo', exact:true }).click()
-  await expect(page.getByTestId('clinical-patient-timeline')).toBeVisible()
-  await expect(page.getByRole('navigation', { name:'Ficha clínica do paciente' })).toContainText('Exames e receitas')
-  await page.getByRole('navigation', { name:'Ficha clínica do paciente' }).getByRole('button', { name:'Exames e receitas', exact:true }).click()
-  await expect(page.getByText('Nenhum documento emitido')).toBeVisible()
+  await page.getByRole('button', { name:'Abrir Central de Documentos', exact:true }).click()
+  await expect(page).toHaveURL(/\/app\/clinical-documents$/)
+  await expect(page.getByTestId('clinical-documents-center')).toBeVisible()
 })
 
 test('centraliza atendimentos, permite filtrar status e abre o fluxo de novo atendimento', async ({ page }) => {

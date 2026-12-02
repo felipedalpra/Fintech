@@ -602,6 +602,10 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
                 return finalized
               }}
               onOpenTab={tabId => {
+                if (tabId === 'documents') {
+                  navigateModule('documents')
+                  return
+                }
                 setConsultationWorkspace(false)
                 setTab(tabId)
                 if (location.search) navigate(location.pathname, { replace:true })

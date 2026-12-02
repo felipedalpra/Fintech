@@ -30,6 +30,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Finalização do atendimento: o botão `Abrir Central de Documentos` agora troca para a rota da Central em vez de apenas alterar a aba interna da ficha do paciente (`src/components/ClinicalRecords.jsx`, `tests/e2e/clinical-records.spec.js`).
 - Administração da plataforma: contas que não são admin de plataforma (ex.: equipe/dona de clínica) agora são redirecionadas de `/zentri-admin` de volta para o app assim que acessam essa rota, em vez de ficarem presas numa tela de acesso restrito sem conseguir usar a plataforma (`src/router/ProtectedRoute.jsx`, `tests/e2e/zentri-admin-redirect.spec.js`). A variável `ZENTRI_PLATFORM_ADMIN_EMAILS` também estava vazia em produção, bloqueando o próprio acesso da Zentri Tech à ferramenta de preços; valor restaurado na Vercel (Production).
 - Assinatura da clínica (`/app/billing`): a tela mostrava sempre o preço padrão do plano (R$ 500), mesmo quando a Zentri Tech já tinha ajustado um valor contratado diferente para aquela clínica em `/zentri-admin`; a cobrança real no Asaas já usava o valor certo, só a exibição estava desatualizada. Agora mostra "Preço combinado para esta clínica" com o valor contratado (`src/pages/BillingPage.jsx`, `src/context/BillingContext.jsx`, `tests/e2e/billing-contracted-price.spec.js`).
 - Administração da plataforma: adicionada ação visível para sair da conta em `/zentri-admin`, permitindo trocar de usuário sem depender de limpar a sessão do navegador (`src/pages/PlatformAdminPage.jsx`).
