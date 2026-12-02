@@ -897,7 +897,10 @@ function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries,
           {pendingInstallments.map(item => (
             <div key={item.id} style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: '10px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
               <div>
-                <div style={{ fontSize: 13, color: C.text, fontWeight: 600 }}>{item.label}</div>
+                <div style={{ fontSize: 13, color: C.text, fontWeight: 600 }}>
+                  {item.label}
+                  {item.installmentsTotal > 1 && ` · Parcela ${item.openInstallmentRows[0].installmentNumber}/${item.installmentsTotal}`}
+                </div>
                 <div style={{ fontSize: 12, color: C.textDim }}>Vencimento {item.dueDate ? formatDateBR(item.dueDate) : '—'}</div>
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
