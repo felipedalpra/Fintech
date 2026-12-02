@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { encounterDraft } from '../lib/clinicalEncounterClient.js'
-import { calculateBodyMassIndex, calculateEnergyEstimate } from '../lib/clinicalEncounterDraft.js'
+import { applyProtocolToEncounterDraft, calculateBodyMassIndex, calculateEnergyEstimate } from '../lib/clinicalEncounterDraft.js'
 import { Btn } from './UI.jsx'
 import { ClinicalRichTextEditor } from './ClinicalRichTextEditor.jsx'
 import './ClinicalEncounterDraftTool.css'
@@ -27,7 +27,7 @@ const FIELDS = {
   certificates:[['type','Tipo de documento','text','Ex.: Declaração de comparecimento'],['period','Período ou data','text','Ex.: 30/11/2026'],['content','Conteúdo','textarea','Texto que será revisado antes da emissão']],
 }
 
-export function ClinicalEncounterDraftTool({ tool, encounter, onAutosaveState }) {
+export function ClinicalEncounterDraftTool({ tool, encounter, onAutosaveState, initialProtocolApplication, onProtocolApplicationConsumed }) {
   const copy = TOOL_COPY[tool.id] || { eyebrow:'Atendimento', title:tool.label, description:tool.description }
   const initial = encounterDraft(encounter).toolDrafts?.[tool.id] || {}
   const [draft, setDraft] = useState(initial)
@@ -37,6 +37,13 @@ export function ClinicalEncounterDraftTool({ tool, encounter, onAutosaveState })
     setDraft(encounterDraft(encounter).toolDrafts?.[tool.id] || {})
     setSaveState('Rascunho recuperado')
   }, [encounter?.id, tool.id])
+
+  useEffect(() => {
+    if (!initialProtocolApplication) return
+    setDraft(current => applyProtocolToEncounterDraft(initialProtocolApplication.version, tool.id, current))
+    setSaveState('Modelo aplicado como rascunho')
+    onProtocolApplicationConsumed?.()
+  }, [initialProtocolApplication?.id, onProtocolApplicationConsumed, tool.id])
 
   useEffect(() => {
     if (!encounter?.id || !onAutosaveState) return undefined

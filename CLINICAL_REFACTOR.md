@@ -20,6 +20,7 @@ Esta primeira entrega da segunda rodada mantém as mesmas entidades e contratos 
 - o painel lateral passou a consultar a biblioteca persistida em abas de Modelos e Protocolos. A busca usa versões ativas da clínica e a aplicação só preenche rascunhos nos editores compatíveis, sem emissão automática.
 - a finalização deixou de encerrar silenciosamente a tela: depois da RPC de fechamento, o workspace mostra uma etapa de entrega com registros e documentos vinculados, e encaminha para a Central de Documentos sem disparar assinatura, impressão ou compartilhamento automaticamente.
 - as ferramentas de rascunho passaram a compartilhar um editor rico compacto, com formatação básica e listas. O valor continua no mesmo `draft.toolDrafts` do atendimento, permitindo recuperação automática sem criar entidade duplicada.
+- o painel contextual passou a disponibilizar modelos compatíveis também para avaliação corporal, nutrição, metas, gasto energético, orientações, cirurgia, laudos e declarações. Cada destino recebe apenas os campos pertinentes e mantém a aplicação como rascunho revisável.
 
 Não houve migration, alteração de API, duplicação de documento ou escrita em produção nesta etapa.
 

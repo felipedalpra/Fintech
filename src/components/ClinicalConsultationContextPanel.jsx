@@ -5,6 +5,14 @@ const DESTINATIONS = {
   prescription:'prescription',
   exams:'exams',
   treatment:'treatment',
+  body:'body',
+  nutrition:'nutrition',
+  goals:'goals',
+  energy:'energy',
+  orientations:'orientations',
+  surgery:'surgery',
+  reports:'reports',
+  certificates:'certificates',
 }
 
 function destinationForTool(toolId) {
@@ -14,7 +22,8 @@ function destinationForTool(toolId) {
 function protocolMatchesDestination(version, destination) {
   if (destination === 'prescription') return Boolean(version?.medication_favorites?.length)
   if (destination === 'exams') return Boolean(version?.exam_kit?.length)
-  return destination === 'treatment'
+  if (destination === 'treatment') return Boolean(version?.planned_treatment || version?.guidance)
+  return Boolean(version?.indication || version?.objectives || version?.planned_treatment || version?.guidance)
 }
 
 function protocolSummary(version) {

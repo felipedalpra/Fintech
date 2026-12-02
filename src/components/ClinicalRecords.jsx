@@ -514,7 +514,7 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
 
   function renderConsultationTool(tool) {
     if (['body', 'nutrition', 'goals', 'energy', 'orientations', 'surgery', 'reports', 'certificates'].includes(tool.id)) {
-      return <ClinicalEncounterDraftTool tool={tool} encounter={encounter} onAutosaveState={autosaveEncounter} />
+      return <ClinicalEncounterDraftTool tool={tool} encounter={encounter} onAutosaveState={autosaveEncounter} initialProtocolApplication={protocolApplication?.destination === tool.id ? protocolApplication : null} onProtocolApplicationConsumed={() => setProtocolApplication(null)} />
     }
     if (tool.id === 'summary') {
       if (profileStatus === 'loading') return <div className="clinical-loading">Carregando anamnese…</div>
