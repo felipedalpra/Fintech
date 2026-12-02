@@ -903,13 +903,21 @@ export function Finance({ data, setData, saveDataNow, applyServerConfirmedData, 
     setReceivablePaymentState(null)
   }
 
-  const receivableActions = item => item.source === 'recorrencia'
-    ? <div style={{ display:'flex', gap:6 }}><Btn onClick={() => markReceivableAsPaid(item)} style={{ padding:'5px 10px', fontSize:12 }}>Recebido</Btn><Btn variant="ghost" onClick={() => markReceivableAsPending(item)} style={{ padding:'5px 10px', fontSize:12 }}>Pendente</Btn></div>
-    : <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
-      <Btn onClick={() => markReceivableAsPaid(item)} style={{ padding:'5px 12px', fontSize:12 }}>{item.source === 'outra_receita' ? 'Recebido' : 'Marcar recebido'}</Btn>
-      {item.source === 'outra_receita' && <Btn variant="ghost" onClick={() => markReceivableAsPending(item)} style={{ padding:'5px 10px', fontSize:12 }}>Pendente</Btn>}
-      <BillingChargeButton item={item} />
-    </div>
+  const receivableEditSourceMap = { cirurgia:data.surgeries, consulta:data.consultations, outra_receita:data.extraRevenues, venda_produto:data.productSales }
+  const receivableEditTypeMap = { cirurgia:'surgery', consulta:'consultation', outra_receita:'extra', venda_produto:'product-sale' }
+  const receivableActions = item => {
+    const sourceRecord = (receivableEditSourceMap[item.source] || []).find(r => r.id === item.sourceId)
+    const editType = receivableEditTypeMap[item.source]
+    const editBtn = sourceRecord && editType ? <Btn variant="ghost" style={{ padding:'5px 10px', fontSize:12 }} onClick={() => openEdit(editType, sourceRecord)}>Editar</Btn> : null
+    return item.source === 'recorrencia'
+      ? <div style={{ display:'flex', gap:6 }}>{editBtn}<Btn onClick={() => markReceivableAsPaid(item)} style={{ padding:'5px 10px', fontSize:12 }}>Recebido</Btn><Btn variant="ghost" onClick={() => markReceivableAsPending(item)} style={{ padding:'5px 10px', fontSize:12 }}>Pendente</Btn></div>
+      : <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
+        {editBtn}
+        <Btn onClick={() => markReceivableAsPaid(item)} style={{ padding:'5px 12px', fontSize:12 }}>{item.source === 'outra_receita' ? 'Recebido' : 'Marcar recebido'}</Btn>
+        {item.source === 'outra_receita' && <Btn variant="ghost" onClick={() => markReceivableAsPending(item)} style={{ padding:'5px 10px', fontSize:12 }}>Pendente</Btn>}
+        <BillingChargeButton item={item} />
+      </div>
+  }
 
   const markReceivableAsPending = item => {
     if (item.source === 'outra_receita') {
