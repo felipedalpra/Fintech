@@ -28,6 +28,19 @@ const CREDENTIAL = '70000000-0000-4000-8000-000000000001'
 const ENVELOPE = '80000000-0000-4000-8000-000000000001'
 const REQUEST_ID = '90000000-0000-4000-8000-000000000001'
 const TOKEN = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJicnkifQ.segredo-da-bry'
+const DOCUMENT_2 = '30000000-0000-4000-8000-000000000002'
+const BATCH_DOCUMENT_IDS = [
+  DOCUMENT,
+  DOCUMENT_2,
+  '30000000-0000-4000-8000-000000000003',
+  '30000000-0000-4000-8000-000000000004',
+  '30000000-0000-4000-8000-000000000005',
+  '30000000-0000-4000-8000-000000000006',
+  '30000000-0000-4000-8000-000000000007',
+  '30000000-0000-4000-8000-000000000008',
+  '30000000-0000-4000-8000-000000000009',
+  '30000000-0000-4000-8000-000000000010',
+]
 
 // ---------------------------------------------------------------------------
 // Supabase falso em memoria
@@ -284,6 +297,60 @@ function requestBody(overrides = {}) {
   }
 }
 
+function batchRequestBody(overrides = {}) {
+  return requestBody({ documentIds:BATCH_DOCUMENT_IDS, ...overrides })
+}
+
+function batchDocuments(rows = []) {
+  const byId = new Map(rows.map(row => [row.id, row]))
+  return BATCH_DOCUMENT_IDS.map((id, index) => byId.get(id) || {
+    ...documentRow,
+    id,
+    document_type:index === 1 ? 'simple_prescription' : documentRow.document_type,
+    document_data:index === 1
+      ? { items:[{ medication:'Dipirona', directions:'1x ao dia' }] }
+      : documentRow.document_data,
+  })
+}
+
+function batchAdmin(tables, options) {
+  const admin = fakeSupabase({
+    ...tables,
+    clinical_documents:batchDocuments(tables.clinical_documents || []),
+  }, options)
+  let sequence = 0
+  const originalFrom = admin.from.bind(admin)
+  admin.from = table => {
+    const builder = originalFrom(table)
+    if (table !== 'clinical_document_signatures') return builder
+    return {
+      ...builder,
+      insert:payload => {
+        sequence += 1
+        return builder.insert({
+          ...payload,
+          id:`60000000-0000-4000-8000-0000000000${String(sequence).padStart(2, '0')}`,
+        })
+      },
+    }
+  }
+  return admin
+}
+
+function batchPendingAttempts(patch = {}) {
+  const payloadHashes = batchDocuments([documentRow, documentRow2]).map(document => hashClinicalSignatureEnvelope(
+    buildClinicalSignatureEnvelope({ document, signer:signerIdentity }),
+  ))
+  return BATCH_DOCUMENT_IDS.map((documentId, index) => ({
+    ...pendingAttempt,
+    id:`60000000-0000-4000-8000-0000000000${String(index + 1).padStart(2, '0')}`,
+    document_id:documentId,
+    provider_document_id:`doc-${index + 1}`,
+    document_payload_sha256:payloadHashes[index],
+    ...patch,
+  }))
+}
+
 // ---------------------------------------------------------------------------
 // Autorizacao
 // ---------------------------------------------------------------------------
@@ -299,15 +366,15 @@ test('usuario nao autenticado nao chega ao fluxo de assinatura', async () => {
 
 test('documento de outra clinica nao e encontrado, mesmo com id valido', async () => {
   // A consulta e sempre escopada pelo ownerId resolvido no servidor.
-  const admin = fakeSupabase({ clinical_documents:[{ ...documentRow, user_id:'11111111-0000-4000-8000-000000000009' }] })
-  const error = await requestClinicalSignature(requestBody(), deps({ admin })).catch(nextError => nextError)
+  const admin = batchAdmin({ clinical_documents:[{ ...documentRow, user_id:'11111111-0000-4000-8000-000000000009' }] })
+  const error = await requestClinicalSignature(batchRequestBody(), deps({ admin })).catch(nextError => nextError)
   expect(error.statusCode).toBe(404)
   expect(admin.calls.inserts).toHaveLength(0)
 })
 
 test('profissional diferente do autor nao pode assinar', async () => {
-  const admin = fakeSupabase({ clinical_documents:[documentRow] })
-  const error = await requestClinicalSignature(requestBody(), deps({ admin, user:{ id:OTHER_DOCTOR } }))
+  const admin = batchAdmin({ clinical_documents:[documentRow] })
+  const error = await requestClinicalSignature(batchRequestBody(), deps({ admin, user:{ id:OTHER_DOCTOR } }))
     .catch(nextError => nextError)
   expect(error.statusCode).toBe(403)
   expect(error.publicCode).toBe('nao_autor')
@@ -315,10 +382,10 @@ test('profissional diferente do autor nao pode assinar', async () => {
 })
 
 test('documento arquivado nao pode ser assinado nem por chamada direta do autor', async () => {
-  const admin = fakeSupabase({
+  const admin = batchAdmin({
     clinical_documents:[{ ...documentRow, archived_at:'2026-11-01T12:00:00Z' }],
   })
-  const error = await requestClinicalSignature(requestBody(), deps({ admin })).catch(nextError => nextError)
+  const error = await requestClinicalSignature(batchRequestBody(), deps({ admin })).catch(nextError => nextError)
   expect(error.statusCode).toBe(409)
   expect(error.publicCode).toBe('documento_arquivado')
   expect(admin.calls.inserts).toHaveLength(0)
@@ -354,12 +421,12 @@ test('atualizacao real da identidade profissional substitui a conexao antiga ant
     professional_name:'Clínica da Vitória',
     professional_registration:'CRM 12345',
   }
-  const admin = fakeSupabase({
+  const admin = batchAdmin({
     clinical_documents:[documentRow],
     clinical_signature_connections:[oldConnection],
   })
 
-  await requestClinicalSignature(requestBody(), deps({ admin }))
+  await requestClinicalSignature(batchRequestBody(), deps({ admin }))
 
   const connections = admin.db.clinical_signature_connections
   expect(connections.find(item => item.id === CONNECTION)).toMatchObject({
@@ -418,7 +485,7 @@ test('migration ausente degrada sem bloquear o historico e a via manual', async 
 test('documento com tentativa pendente nao gera segunda solicitacao', async () => {
   // A chave idempotente e nova, mas o banco recusa pela regra de escopo.
   let created = false
-  const admin = fakeSupabase({
+  const admin = batchAdmin({
     clinical_documents:[documentRow],
     clinical_signature_connections:[connectionRow],
     clinical_document_signatures:[pendingAttempt],
@@ -440,7 +507,7 @@ test('documento com tentativa pendente nao gera segunda solicitacao', async () =
     },
   }
   const error = await requestClinicalSignature(
-    requestBody({ requestId:'90000000-0000-4000-8000-000000000002' }),
+    batchRequestBody({ requestId:'90000000-0000-4000-8000-000000000002' }),
     deps({ admin:guarded, bry:{ createEnvelope:async () => { created = true } } }),
   ).catch(nextError => nextError)
   expect(error.publicCode).toBe('tentativa_em_andamento')
@@ -450,12 +517,12 @@ test('documento com tentativa pendente nao gera segunda solicitacao', async () =
 
 test('a mesma chave idempotente nao cria segundo envelope nem consome outro credito', async () => {
   let creations = 0
-  const admin = fakeSupabase({
+  const admin = batchAdmin({
     clinical_documents:[documentRow],
     clinical_signature_connections:[connectionRow],
-    clinical_document_signatures:[pendingAttempt],
+    clinical_document_signatures:batchPendingAttempts(),
   })
-  const response = await requestClinicalSignature(requestBody(), deps({
+  const response = await requestClinicalSignature(batchRequestBody(), deps({
     admin,
     bry:{
       createEnvelope:async () => { creations += 1; throw new Error('nao deveria criar') },
@@ -472,12 +539,14 @@ test('a mesma chave idempotente nao cria segundo envelope nem consome outro cred
 })
 
 test('solicitacao reapresentada com conteudo diferente e recusada', async () => {
-  const admin = fakeSupabase({
+  const admin = batchAdmin({
     clinical_documents:[documentRow],
     clinical_signature_connections:[connectionRow],
-    clinical_document_signatures:[{ ...pendingAttempt, document_payload_sha256:'f'.repeat(64), provider_request_id:null, dispatch_state:'reserved' }],
+    clinical_document_signatures:batchPendingAttempts({ document_payload_sha256:PAYLOAD_SHA256, provider_request_id:null, dispatch_state:'reserved' }).map((attempt, index) => index === 0
+      ? { ...attempt, document_payload_sha256:'f'.repeat(64) }
+      : attempt),
   })
-  const error = await requestClinicalSignature(requestBody(), deps({ admin })).catch(nextError => nextError)
+  const error = await requestClinicalSignature(batchRequestBody(), deps({ admin })).catch(nextError => nextError)
   expect(error.publicCode).toBe('solicitacao_divergente')
 })
 
@@ -487,11 +556,11 @@ test('solicitacao reapresentada com conteudo diferente e recusada', async () => 
 
 test('timeout ambiguo grava resultado desconhecido e nao reenvia', async () => {
   let attempts = 0
-  const admin = fakeSupabase({
+  const admin = batchAdmin({
     clinical_documents:[documentRow],
     clinical_signature_connections:[connectionRow],
   })
-  const error = await requestClinicalSignature(requestBody(), deps({
+  const error = await requestClinicalSignature(batchRequestBody(), deps({
     admin,
     bry:{
       createEnvelope:async () => {
@@ -512,21 +581,21 @@ test('timeout ambiguo grava resultado desconhecido e nao reenvia', async () => {
 })
 
 test('tentativa com resultado desconhecido bloqueia nova solicitacao automatica', async () => {
-  const admin = fakeSupabase({
+  const admin = batchAdmin({
     clinical_documents:[documentRow],
     clinical_signature_connections:[connectionRow],
-    clinical_document_signatures:[{ ...pendingAttempt, provider_request_id:null, dispatch_state:'unknown' }],
+    clinical_document_signatures:batchPendingAttempts({ provider_request_id:null, dispatch_state:'unknown' }),
   })
-  const error = await requestClinicalSignature(requestBody(), deps({ admin })).catch(nextError => nextError)
+  const error = await requestClinicalSignature(batchRequestBody(), deps({ admin })).catch(nextError => nextError)
   expect(error.publicCode).toBe('resultado_desconhecido')
 })
 
 test('erro definitivo do provedor encerra a tentativa com causa auditavel', async () => {
-  const admin = fakeSupabase({
+  const admin = batchAdmin({
     clinical_documents:[documentRow],
     clinical_signature_connections:[connectionRow],
   })
-  const error = await requestClinicalSignature(requestBody(), deps({
+  const error = await requestClinicalSignature(batchRequestBody(), deps({
     admin,
     bry:{
       createEnvelope:async () => { throw new BryEasySignError('A BRy recusou a credencial da aplicacao.', { kind:'auth', statusCode:401 }) },
@@ -539,12 +608,12 @@ test('erro definitivo do provedor encerra a tentativa com causa auditavel', asyn
 })
 
 test('falha ao renderizar o PDF encerra a tentativa sem travar o documento', async () => {
-  const admin = fakeSupabase({
+  const admin = batchAdmin({
     clinical_documents:[documentRow],
     clinical_signature_connections:[connectionRow],
   })
   let created = false
-  const error = await requestClinicalSignature(requestBody(), deps({
+  const error = await requestClinicalSignature(batchRequestBody(), deps({
     admin,
     renderPdf:async () => { throw new Error('fonte indisponivel') },
     bry:{ createEnvelope:async () => { created = true } },
@@ -560,11 +629,11 @@ test('falha ao renderizar o PDF encerra a tentativa sem travar o documento', asy
 // ---------------------------------------------------------------------------
 
 test('solicitacao bem-sucedida grava identificadores e devolve so o link ao autor', async () => {
-  const admin = fakeSupabase({
+  const admin = batchAdmin({
     clinical_documents:[documentRow],
     clinical_signature_connections:[connectionRow],
   })
-  const response = await requestClinicalSignature(requestBody(), deps({ admin }))
+  const response = await requestClinicalSignature(batchRequestBody(), deps({ admin }))
 
   const row = admin.db.clinical_document_signatures[0]
   expect(row.status).toBe('pending')
@@ -582,14 +651,14 @@ test('solicitacao bem-sucedida grava identificadores e devolve so o link ao auto
 })
 
 test('a auditoria registra a solicitacao sem link, token ou dado do paciente', async () => {
-  const admin = fakeSupabase({
+  const admin = batchAdmin({
     clinical_documents:[documentRow],
     clinical_signature_connections:[connectionRow],
   })
-  await requestClinicalSignature(requestBody(), deps({ admin }))
+  await requestClinicalSignature(batchRequestBody(), deps({ admin }))
   const log = admin.calls.inserts.find(entry => entry.table === 'audit_logs')
   expect(log.row.action).toBe('request_clinical_signature')
-  expect(log.row.details.document_count).toBe(1)
+  expect(log.row.details.document_count).toBe(10)
   expect(log.row.user_id).toBe(OWNER)
   expect(log.row.actor_id).toBe(AUTHOR)
   const serialized = JSON.stringify(log.row)
@@ -891,13 +960,13 @@ test('webhook com integracao desabilitada e aceito e descartado', async () => {
 // ---------------------------------------------------------------------------
 
 test('a criacao inicia o envelope em seguida e nomeia o envelope pelo lote', async () => {
-  const admin = fakeSupabase({
+  const admin = batchAdmin({
     clinical_documents:[documentRow],
     clinical_signature_connections:[connectionRow],
   })
   let payload = null
   let started = null
-  await requestClinicalSignature(requestBody(), deps({
+  await requestClinicalSignature(batchRequestBody(), deps({
     admin,
     bry:{
       createEnvelope:async (_config, body) => {
@@ -918,17 +987,18 @@ test('a criacao inicia o envelope em seguida e nomeia o envelope pelo lote', asy
   expect(payload.name).toBe(`SurgiMetrics ${REQUEST_ID}`)
   expect(payload.name.length).toBeLessThanOrEqual(50)
   // O nonce de cada documento e o id da tentativa.
+  expect(payload.documents).toHaveLength(10)
   expect(payload.documents[0].documentNonce).toBe(admin.db.clinical_document_signatures[0].id)
   expect(started).toBe(ENVELOPE)
   expect(admin.db.clinical_document_signatures[0].provider_envelope_status).toBe('CREATED')
 })
 
 test('falha ao iniciar preserva o envelope registrado e nao entrega o link', async () => {
-  const admin = fakeSupabase({
+  const admin = batchAdmin({
     clinical_documents:[documentRow],
     clinical_signature_connections:[connectionRow],
   })
-  const error = await requestClinicalSignature(requestBody(), deps({
+  const error = await requestClinicalSignature(batchRequestBody(), deps({
     admin,
     bry:{ startEnvelope:async () => { throw new BryEasySignError('indisponivel', { kind:'provider' }) } },
   })).catch(nextError => nextError)
@@ -1154,12 +1224,12 @@ test('envelope sem link devolvido orienta atualizar o status', async () => {
 })
 
 test('criacao sem link recupera a pagina de assinatura apos iniciar o envelope', async () => {
-  const admin = fakeSupabase({
+  const admin = batchAdmin({
     clinical_documents:[documentRow],
     clinical_signature_connections:[connectionRow],
   })
   const order = []
-  const response = await requestClinicalSignature(requestBody(), deps({
+  const response = await requestClinicalSignature(batchRequestBody(), deps({
     admin,
     bry:{
       createEnvelope:async () => {
@@ -1185,13 +1255,12 @@ test('criacao sem link recupera a pagina de assinatura apos iniciar o envelope',
 // Assinatura em lote: ate 10 documentos num envelope
 // ---------------------------------------------------------------------------
 
-const DOCUMENT_2 = '30000000-0000-4000-8000-000000000002'
 const documentRow2 = { ...documentRow, id:DOCUMENT_2, document_type:'simple_prescription',
   document_data:{ items:[{ medication:'Dipirona', directions:'1x ao dia' }] } }
 
 // O fake atribui sempre o mesmo id; para o lote precisamos de ids distintos.
 function batchSupabase(tables) {
-  const admin = fakeSupabase(tables)
+  const admin = batchAdmin(tables)
   let seq = 0
   const original = admin.from.bind(admin)
   admin.from = table => {
@@ -1229,14 +1298,14 @@ test('a BRy recusa qualquer lote diferente de dez antes de consultar ou escrever
   expect(admin.calls.inserts).toHaveLength(0)
 })
 
-test('dois documentos viram UM envelope, cada um com seu OID e seu nonce', async () => {
+test('dez documentos viram UM envelope, cada um com seu OID e seu nonce', async () => {
   const admin = batchSupabase({
     clinical_documents:[documentRow, documentRow2],
     clinical_signature_connections:[connectionRow],
   })
   let payload = null
   let envelopesCriados = 0
-  const response = await requestClinicalSignature(batchBody([DOCUMENT, DOCUMENT_2]), deps({
+  const response = await requestClinicalSignature(batchBody(BATCH_DOCUMENT_IDS), deps({
     admin,
     bry:{
       createEnvelope:async (_config, body) => {
@@ -1251,15 +1320,15 @@ test('dois documentos viram UM envelope, cada um com seu OID e seu nonce', async
     },
   }))
 
-  // O ponto economico: UM envelope para dois documentos.
+  // O ponto economico: UM envelope para dez documentos.
   expect(envelopesCriados).toBe(1)
-  expect(payload.documents).toHaveLength(2)
+  expect(payload.documents).toHaveLength(10)
   // Cada documento leva o OID do SEU tipo.
   expect(Object.keys(payload.documents[0].metadata)[0]).toBe('2.16.76.1.12.1.3')
   expect(Object.keys(payload.documents[1].metadata)[0]).toBe('2.16.76.1.12.1.1')
 
   const rows = admin.db.clinical_document_signatures
-  expect(rows).toHaveLength(2)
+  expect(rows).toHaveLength(10)
   // As duas tentativas compartilham envelope e chave idempotente...
   expect(new Set(rows.map(r => r.provider_request_id))).toEqual(new Set([ENVELOPE]))
   expect(new Set(rows.map(r => r.request_id))).toEqual(new Set([REQUEST_ID]))
@@ -1267,7 +1336,7 @@ test('dois documentos viram UM envelope, cada um com seu OID e seu nonce', async
   expect(rows[0].provider_document_id).toBe(rows[0].id)
   expect(rows[1].provider_document_id).toBe(rows[1].id)
   expect(rows[0].provider_document_id).not.toBe(rows[1].provider_document_id)
-  expect(response.attempts).toHaveLength(2)
+  expect(response.attempts).toHaveLength(10)
 })
 
 test('se um documento nao voltar identificado, o lote inteiro falha', async () => {
@@ -1276,7 +1345,7 @@ test('se um documento nao voltar identificado, o lote inteiro falha', async () =
     clinical_documents:[documentRow, documentRow2],
     clinical_signature_connections:[connectionRow],
   })
-  const error = await requestClinicalSignature(batchBody([DOCUMENT, DOCUMENT_2]), deps({
+  const error = await requestClinicalSignature(batchBody(BATCH_DOCUMENT_IDS), deps({
     admin,
     bry:{
       createEnvelope:async (_config, body) => ({
@@ -1303,15 +1372,15 @@ test('lote acima do limite da BRy e recusado antes de qualquer chamada', async (
   const error = await requestClinicalSignature(batchBody(ids), deps({
     admin, bry:{ createEnvelope:async () => { chamou = true } },
   })).catch(nextError => nextError)
-  expect(error.publicCode).toBe('lote_grande_demais')
+  expect(error.publicCode).toBe('lote_incompleto')
   expect(chamou).toBe(false)
 })
 
 test('documento repetido no mesmo lote nao duplica tentativa', async () => {
   const admin = batchSupabase({ clinical_documents:[documentRow], clinical_signature_connections:[connectionRow] })
-  const response = await requestClinicalSignature(batchBody([DOCUMENT, DOCUMENT, DOCUMENT]), deps({ admin }))
-  expect(admin.db.clinical_document_signatures).toHaveLength(1)
-  expect(response.attempts).toHaveLength(1)
+  const response = await requestClinicalSignature(batchBody([DOCUMENT, DOCUMENT, ...BATCH_DOCUMENT_IDS.slice(1)]), deps({ admin }))
+  expect(admin.db.clinical_document_signatures).toHaveLength(10)
+  expect(response.attempts).toHaveLength(10)
 })
 
 test('um documento de outro profissional recusa o lote inteiro', async () => {
@@ -1320,7 +1389,7 @@ test('um documento de outro profissional recusa o lote inteiro', async () => {
     clinical_documents:[documentRow, { ...documentRow2, created_by:OTHER_DOCTOR }],
     clinical_signature_connections:[connectionRow],
   })
-  const error = await requestClinicalSignature(batchBody([DOCUMENT, DOCUMENT_2]), deps({ admin }))
+  const error = await requestClinicalSignature(batchBody(BATCH_DOCUMENT_IDS), deps({ admin }))
     .catch(nextError => nextError)
   expect(error.publicCode).toBe('nao_autor')
   expect(admin.db.clinical_document_signatures ?? []).toHaveLength(0)
@@ -1332,13 +1401,13 @@ test('falha ao renderizar encerra TODAS as tentativas do lote', async () => {
     clinical_signature_connections:[connectionRow],
   })
   let criou = false
-  await requestClinicalSignature(batchBody([DOCUMENT, DOCUMENT_2]), deps({
+  await requestClinicalSignature(batchBody(BATCH_DOCUMENT_IDS), deps({
     admin,
     renderPdf:async () => { throw new Error('fonte indisponivel') },
     bry:{ createEnvelope:async () => { criou = true } },
   })).catch(() => {})
   expect(criou).toBe(false)
-  expect(admin.db.clinical_document_signatures).toHaveLength(2)
+  expect(admin.db.clinical_document_signatures).toHaveLength(10)
   for (const row of admin.db.clinical_document_signatures) {
     expect(row.status).toBe('failed')
     expect(row.failure_code).toBe('render_failed')
@@ -1349,15 +1418,15 @@ test('falha ao renderizar encerra TODAS as tentativas do lote', async () => {
 // Defeitos encontrados na revisao de codigo (30/10/2026)
 // ---------------------------------------------------------------------------
 
-test('o contrato do cliente aceita um id solto, nao so lista', async () => {
-  // A ficha do paciente passava `record.id` (string) para um backend que exige
-  // lista: Array.isArray falhava e TODA assinatura de documento unico dava 400.
+test('o contrato do cliente envia um lote completo para a assinatura', async () => {
+  // A BRy exige exatamente dez documentos por envelope; a ficha envia a lista
+  // completa e o backend preserva a identidade de cada tentativa.
   const admin = batchSupabase({
     clinical_documents:[documentRow],
     clinical_signature_connections:[connectionRow],
   })
-  const response = await requestClinicalSignature(batchBody([DOCUMENT]), deps({ admin }))
-  expect(response.attempts).toHaveLength(1)
+  const response = await requestClinicalSignature(batchBody(BATCH_DOCUMENT_IDS), deps({ admin }))
+  expect(response.attempts).toHaveLength(10)
   expect(admin.db.clinical_document_signatures[0].provider_request_id).toBe(ENVELOPE)
 })
 
@@ -1374,7 +1443,7 @@ test('documento ja em andamento recusa o lote ANTES de reservar qualquer tentati
     }],
   })
   let criou = false
-  const error = await requestClinicalSignature(batchBody([DOCUMENT, DOCUMENT_2]), deps({
+  const error = await requestClinicalSignature(batchBody(BATCH_DOCUMENT_IDS), deps({
     admin, bry:{ createEnvelope:async () => { criou = true } },
   })).catch(nextError => nextError)
 
@@ -1393,7 +1462,7 @@ test('documento ja assinado recusa o lote com mensagem propria', async () => {
       document_id:DOCUMENT_2, status:'signed', request_id:'90000000-0000-4000-8000-0000000000ef',
     }],
   })
-  const error = await requestClinicalSignature(batchBody([DOCUMENT, DOCUMENT_2]), deps({ admin }))
+  const error = await requestClinicalSignature(batchBody(BATCH_DOCUMENT_IDS), deps({ admin }))
     .catch(nextError => nextError)
   expect(error.publicCode).toBe('tentativa_em_andamento')
   expect(error.message).toContain('assinatura valida')
@@ -1411,7 +1480,7 @@ test('lote misto no reuso falha fechado em vez de deixar documento fora do envel
       document_payload_sha256:PAYLOAD_SHA256,
     }],
   })
-  const error = await requestClinicalSignature(batchBody([DOCUMENT, DOCUMENT_2]), deps({ admin }))
+  const error = await requestClinicalSignature(batchBody(BATCH_DOCUMENT_IDS), deps({ admin }))
     .catch(nextError => nextError)
   expect(error.publicCode).toBe('lote_divergente')
 })
@@ -1438,8 +1507,8 @@ test('dois despachos simultaneos nao criam dois envelopes nem gastam credito em 
   })
 
   const [first, second] = await Promise.allSettled([
-    requestClinicalSignature(batchBody([DOCUMENT]), slowCreate),
-    requestClinicalSignature(batchBody([DOCUMENT]), slowCreate),
+    requestClinicalSignature(batchBody(BATCH_DOCUMENT_IDS), slowCreate),
+    requestClinicalSignature(batchBody(BATCH_DOCUMENT_IDS), slowCreate),
   ])
   const outcomes = [first, second]
   // Um envelope só, custe o que custar a corrida.

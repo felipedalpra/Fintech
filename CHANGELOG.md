@@ -9,6 +9,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Changed
 
+- Testes da assinatura BRy: fixtures de backend agora respeitam o contrato real de lote fechado com exatamente 10 documentos, cobrindo idempotência, reuso, falhas, auditoria e concorrência sem mascarar divergências da integração.
 - Workspace clínico: ao iniciar um atendimento, a consulta passa a ocupar a janela inteira, ocultando visualmente o shell administrativo sem desmontar a rota ou alterar os dados. O cabeçalho mantém paciente, status de salvamento, histórico e finalização; a sidebar fica restrita às ferramentas clínicas e editor/histórico ganham rolagem independente (`src/components/ClinicalConsultationWorkspace.jsx`, `src/components/ClinicalConsultationWorkspace.css`).
 - Workspace clínico: o editor agora apresenta a ferramenta ativa, sua descrição e ações contextuais de histórico/revisão em uma faixa documental comum, antes do componente clínico específico.
 - Prescrições: o editor de receituário simples agora permite abrir várias receitas independentes em abas no mesmo atendimento. Cada aba mantém seus próprios itens e, ao emitir uma receita, as demais continuam disponíveis para revisão; a persistência segue usando um documento clínico canônico por emissão (`src/components/ClinicalDocuments.jsx`, `src/components/ClinicalRecords.css`).
