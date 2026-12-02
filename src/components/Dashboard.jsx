@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { C } from '../theme.js'
 import { fmt, fmtN, today, getPeriodRange, formatDateInput } from '../utils.js'
 import { buildMetrics } from '../useMetrics.js'
+import { computeSurgeryPaymentAlerts } from '../lib/surgeryPaymentAlerts.js'
 import { Card, Progress } from './UI.jsx'
 import { maskFinancialValue, useFinancialPrivacy } from '../context/FinancialPrivacyContext.jsx'
 import { CompareModal } from './CompareModal.jsx'
@@ -256,6 +258,8 @@ function FlowLineChart({ monthKeys, revenueByMonth, expenseByMonth, formatMoney,
 }
 
 export function Dashboard({ data, saveError }) {
+  const navigate = useNavigate()
+  const surgeryPaymentAlerts = useMemo(() => computeSurgeryPaymentAlerts(data), [data])
   const windowWidth = useWindowWidth()
   const isMobile = windowWidth < 900
   const { financialPrivacyMode, toggleFinancialPrivacy, presentationMode } = useFinancialPrivacy()
@@ -524,6 +528,32 @@ export function Dashboard({ data, saveError }) {
           </div>
         )}
       </div>
+
+      {/* Cirurgias com pagamento pendente perto da data */}
+      {surgeryPaymentAlerts.length > 0 && (
+        <Card style={{ border:`1px solid ${(surgeryPaymentAlerts[0].tier === 'alarm' ? C.red : C.yellow)}55` }}>
+          <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:14 }}>
+            <h3 style={{ margin:0, fontSize:13, color:C.textSub, fontWeight:700, letterSpacing:'0.08em', textTransform:'uppercase' }}>Cirurgias com pagamento pendente</h3>
+            <span style={{ fontSize:11, color:C.textDim }}>{surgeryPaymentAlerts.length} paciente{surgeryPaymentAlerts.length !== 1 ? 's' : ''}</span>
+          </div>
+          <div style={{ display:'grid', gap:10 }}>
+            {surgeryPaymentAlerts.map(alert => {
+              const color = alert.tier === 'alarm' ? C.red : C.yellow
+              const dayLabel = alert.daysUntil < 0 ? 'cirurgia atrasada' : alert.daysUntil === 0 ? 'cirurgia hoje' : `cirurgia em ${alert.daysUntil}d`
+              return (
+                <div key={alert.key} role="button" tabIndex={0} onClick={() => navigate('/app/patients')} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') navigate('/app/patients') }}
+                  style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:12, padding:'12px 14px', borderRadius:10, background:color+'0d', border:`1px solid ${color}33`, cursor:'pointer' }}>
+                  <div>
+                    <div style={{ fontSize:13.5, fontWeight:700, color:C.text }}>{alert.patientName}</div>
+                    <div style={{ fontSize:11.5, color, fontWeight:700, marginTop:2 }}>{dayLabel}</div>
+                  </div>
+                  <div style={{ fontSize:14, fontWeight:800, color }}>{fmt(alert.openAmount)}</div>
+                </div>
+              )
+            })}
+          </div>
+        </Card>
+      )}
 
       {/* KPI cards */}
       <div className="dashboard-kpi-grid" style={{ gap:isMobile ? 10 : 16 }}>

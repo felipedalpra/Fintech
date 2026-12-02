@@ -10,6 +10,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 ### Added
 
 - Ficha do paciente (aba Financeiro): novo card "Último pagamento" (data, valor, forma e referência) e lista "Pendente" com as parcelas abertas de cirurgia/consulta, com ação "Marcar como pago" (admin, gestão e equipe) que reusa exatamente a mesma lógica de baixa da tela Financeiro (`src/lib/receivablePaymentSettlement.js`, `src/lib/patientReceivables.js`, `src/components/Patients.jsx`). O badge de cada lançamento na lista existente agora mostra "X/Y parcelas pagas" quando há parcelamento.
+- Alerta de pagamento pendente antes da cirurgia: aviso (4 dias antes) e alarme (48h antes/atrasada) quando uma cirurgia não cancelada ainda tem saldo em aberto, calculado a partir do mesmo `paymentScheduleFlow` usado no financeiro. Aparece numa nova seção "Cirurgias" no sino de notificações, visível para todos os perfis (admin, gestão, financeiro, concierge, equipe) por não depender do financeiro completo, e num card no Dashboard para quem acessa essa tela (`src/lib/surgeryPaymentAlerts.js`, `src/components/NotificationBell.jsx`, `src/components/Dashboard.jsx`).
 
 ### Changed
 
