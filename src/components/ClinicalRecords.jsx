@@ -585,11 +585,16 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
               encounter={encounter}
               encounterLinks={encounterLinks}
               encounterDocuments={encounterDocuments}
+              ownerId={ownerId}
+              canPrescribe={canIssueClinicalPrescription(role, { clinicalAccess })}
               onExit={() => {
                 setConsultationWorkspace(false)
                 if (location.search) navigate(location.pathname, { replace:true })
               }}
               onAutosaveState={autosaveEncounter}
+              onApplyProtocol={(version, destination) => {
+                setProtocolApplication({ id:uid(), destination, version })
+              }}
               onFinish={async () => {
                 const finalized = await finalizeClinicalEncounter(encounter.id)
                 setEncounter(finalized)

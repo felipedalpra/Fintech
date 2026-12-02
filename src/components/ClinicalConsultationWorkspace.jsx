@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Btn } from './UI.jsx'
 import { ClinicalIcon } from './ClinicalIcons.jsx'
+import { ClinicalConsultationContextPanel } from './ClinicalConsultationContextPanel.jsx'
 import { encounterDraft } from '../lib/clinicalEncounterClient.js'
 import './ClinicalEncounterContext.css'
 
@@ -30,7 +31,7 @@ const TOOL_GROUPS = [
   { id:'documents', label:'Documentos' },
 ]
 
-export function ClinicalConsultationWorkspace({ patient, profile, profileStatus, appointments, timeline, encounter, encounterLinks = [], encounterDocuments = {}, onExit, onFinish, onAutosaveState, onOpenTab, renderTool, renderHistory, alerts = [] }) {
+export function ClinicalConsultationWorkspace({ patient, profile, profileStatus, appointments, timeline, encounter, encounterLinks = [], encounterDocuments = {}, ownerId = '', canPrescribe = false, onExit, onFinish, onAutosaveState, onOpenTab, onApplyProtocol, renderTool, renderHistory, alerts = [] }) {
   const savedState = encounterDraft(encounter)
   const savedOrder = Array.isArray(savedState.toolsOrder) ? savedState.toolsOrder : []
   const orderedFromServer = savedOrder.length
@@ -43,6 +44,7 @@ export function ClinicalConsultationWorkspace({ patient, profile, profileStatus,
   const [reviewError, setReviewError] = useState('')
   const [showReview, setShowReview] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(true)
+  const [contextMode, setContextMode] = useState('history')
 
   useEffect(() => {
     const previousHtmlOverflow = document.documentElement.style.overflow
@@ -157,17 +159,22 @@ export function ClinicalConsultationWorkspace({ patient, profile, profileStatus,
             <span><span className="clinical-eyebrow">Contexto</span><strong>Histórico rápido</strong></span>
             <span aria-hidden="true">{historyOpen ? '−' : '+'}</span>
           </button>
-          {historyOpen && <div className="clinical-consultation-history__content">
-            <div className="clinical-history-summary"><strong>{timeline?.length || 0}</strong><span>registros na linha do tempo</span></div>
-            {renderHistory ? renderHistory() : <p>O histórico clínico aparecerá aqui durante o atendimento.</p>}
-            <div className="clinical-encounter-linked-summary">
-              <strong>{encounterLinks.length}</strong>
-              <span>registros vinculados a este atendimento</span>
-              {encounterLinks.length > 0 && <div>{encounterLinks.slice(0, 5).map(link => <small key={link.id}>{linkedSourceLabels[link.source_type] || 'Registro clínico'}</small>)}</div>}
-              {encounterDocuments.total > 0 && <span>{encounterDocuments.total} documento(s): {encounterDocuments.signed} assinado(s), {encounterDocuments.pending} pendente(s)</span>}
+          {historyOpen && <>
+            <div className="clinical-context-tabs" role="tablist" aria-label="Contexto da consulta">
+              {[['history', 'Histórico'], ['models', 'Modelos'], ['protocols', 'Protocolos']].map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={contextMode === id} className={contextMode === id ? 'is-active' : ''} onClick={() => setContextMode(id)}>{label}</button>)}
             </div>
-            <button type="button" className="clinical-history-link" onClick={() => onOpenTab('timeline')}>Abrir histórico completo →</button>
-          </div>}
+            {contextMode === 'history' ? <div className="clinical-consultation-history__content">
+              <div className="clinical-history-summary"><strong>{timeline?.length || 0}</strong><span>registros na linha do tempo</span></div>
+              {renderHistory ? renderHistory() : <p>O histórico clínico aparecerá aqui durante o atendimento.</p>}
+              <div className="clinical-encounter-linked-summary">
+                <strong>{encounterLinks.length}</strong>
+                <span>registros vinculados a este atendimento</span>
+                {encounterLinks.length > 0 && <div>{encounterLinks.slice(0, 5).map(link => <small key={link.id}>{linkedSourceLabels[link.source_type] || 'Registro clínico'}</small>)}</div>}
+                {encounterDocuments.total > 0 && <span>{encounterDocuments.total} documento(s): {encounterDocuments.signed} assinado(s), {encounterDocuments.pending} pendente(s)</span>}
+              </div>
+              <button type="button" className="clinical-history-link" onClick={() => onOpenTab('timeline')}>Abrir histórico completo →</button>
+            </div> : <ClinicalConsultationContextPanel ownerId={ownerId} mode={contextMode} activeTool={activeTool} canPrescribe={canPrescribe} onApplyProtocol={onApplyProtocol} />}
+          </>}
         </aside>
       </div>
 

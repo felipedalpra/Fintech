@@ -116,6 +116,26 @@
   color:var(--clinical-text);
   background:color-mix(in srgb,var(--clinical-accent) 9%,transparent);
 }
+.clinical-context-tabs{display:flex;gap:4px;margin:14px 0 12px;padding-bottom:8px;border-bottom:1px solid var(--clinical-border)}
+.clinical-context-tabs button{padding:0 7px 7px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--clinical-dim);font:700 10px inherit;cursor:pointer}
+.clinical-context-tabs button:hover,.clinical-context-tabs button.is-active{border-bottom-color:var(--clinical-accent);color:var(--clinical-text)}
+.clinical-context-library{display:grid;gap:12px}
+.clinical-context-library__intro{display:grid;gap:4px}
+.clinical-context-library__intro strong{font-size:14px}
+.clinical-context-library__intro p,.clinical-context-library__state{margin:0;color:var(--clinical-sub);font-size:11px;line-height:1.5}
+.clinical-context-library__search{display:grid;gap:5px}
+.clinical-context-library__search span{color:var(--clinical-dim);font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.08em}
+.clinical-context-library__search input{width:100%;min-height:34px;padding:0 9px;border:1px solid var(--clinical-border);border-radius:7px;background:var(--clinical-bg);color:var(--clinical-text);font:12px inherit;outline:none}
+.clinical-context-library__search input:focus{border-color:var(--clinical-accent)}
+.clinical-context-library__items{display:grid;gap:8px}
+.clinical-context-library__item{display:grid;gap:8px;padding:10px;border:1px solid var(--clinical-border);border-radius:8px;background:color-mix(in srgb,var(--clinical-card) 60%,transparent)}
+.clinical-context-library__item>div{display:grid;gap:3px;min-width:0}
+.clinical-context-library__item span,.clinical-context-library__item small{color:var(--clinical-dim);font-size:10px;line-height:1.35}
+.clinical-context-library__item strong{overflow:hidden;font-size:12px;text-overflow:ellipsis;white-space:nowrap}
+.clinical-context-library__item button{min-height:30px;padding:0 8px;border:1px solid var(--clinical-border);border-radius:6px;background:transparent;color:var(--clinical-accent);font:700 10px inherit;cursor:pointer}
+.clinical-context-library__item button:hover:not(:disabled){background:color-mix(in srgb,var(--clinical-accent) 10%,transparent);border-color:var(--clinical-accent)}
+.clinical-context-library__item button:disabled{cursor:default;color:var(--clinical-dim);opacity:.7}
+.clinical-context-library__guardrail{color:var(--clinical-dim);font-size:10px;line-height:1.45}
 .clinical-consultation-editor__context{
   display:flex;
   align-items:flex-start;
