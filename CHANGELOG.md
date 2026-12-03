@@ -27,6 +27,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 ### Fixed
 
 - Workspace Clínico: a leitura dos documentos agora tolera schema/cache parcial das colunas opcionais do Memed, preservando o índice clínico com as colunas base (`src/lib/clinicalWorkspaceIndexClient.js`).
+- Workspace Clínico: o fallback dos documentos não depende mais da coluna opcional de anexos `source_asset_id`, evitando que uma migration de assinatura ausente mantenha todas as abas clínicas em estado incompleto (`src/lib/clinicalWorkspaceIndexClient.js`).
 
 - Workspace Clínico: o aviso de fontes indisponíveis agora identifica quais conjuntos falharam e registra o erro técnico no console, permitindo diagnosticar divergências de consulta, RLS ou schema sem esconder a causa (`src/lib/clinicalWorkspaceIndexClient.js`, `src/components/ClinicalWorkspaceViews.jsx`).
 

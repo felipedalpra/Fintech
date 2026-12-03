@@ -17,7 +17,7 @@ const SOURCE_QUERIES = [
   ['encounters', (ownerId, from, to) => supabase.from('clinical_encounters').select('id,patient_id,source_type,source_id,status,started_at,last_saved_at,finalized_at,created_at,updated_at').eq('user_id', ownerId).order('last_saved_at', { ascending:false }).range(from, to)],
 ]
 
-const LEGACY_DOCUMENTS_SELECT = 'id,patient_id,patient_name,patient_cpf,patient_address,document_type,issue_date,document_data,author_name,author_registration,author_council,issuer_contact,issuer_address,clinic_name,clinic_logo_data_url,created_at,source_asset_id,created_by'
+const LEGACY_DOCUMENTS_SELECT = 'id,patient_id,patient_name,patient_cpf,patient_address,document_type,issue_date,document_data,author_name,author_registration,author_council,issuer_contact,issuer_address,clinic_name,clinic_logo_data_url,created_at,created_by'
 
 async function loadDocumentsPage(ownerId, from, to) {
   const documentsQuery = SOURCE_QUERIES.find(([key]) => key === 'documents')[1]
