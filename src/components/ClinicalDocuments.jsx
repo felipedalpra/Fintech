@@ -26,19 +26,21 @@ import { loadClinicalProtocols } from '../lib/clinicalProtocolClient.js'
 import { applyProtocolToDocumentDraft, buildClinicalProtocolRpcArgs } from '../lib/clinicalProtocols.js'
 import { buildClinicalDocumentTemplate, defaultClinicalDocumentTemplateName } from '../lib/clinicalDocumentTemplates.js'
 import { AutoGrowTextarea } from './AutoGrowTextarea.jsx'
+import { MemedPrescriptionPanel } from './MemedPrescriptionPanel.jsx'
+import { getMemedStatus } from '../lib/memedClient.js'
 
 const { EXAM_REQUEST, SIMPLE_PRESCRIPTION } = CLINICAL_DOCUMENT_TYPES
 
 async function fetchDocuments(patientId, ownerId) {
   const { data, error } = await supabase
     .from('clinical_documents')
+    .is('archived_at', null)
     .select('*')
     .eq('patient_id', patientId)
     .eq('user_id', ownerId)
-    .in('document_type', [EXAM_REQUEST, SIMPLE_PRESCRIPTION])
+    .in('document_type', [EXAM_REQUEST, SIMPLE_PRESCRIPTION, 'memed_prescription'])
     // Arquivado some das telas, mas permanece integro no banco: documento de
     // prontuario nao e apagado (CFM/LGPD).
-    .is('archived_at', null)
     .order('created_at', { ascending:false })
   if (error) throw error
   return data || []
@@ -110,6 +112,10 @@ function dateLabel(value) {
 
 function DocumentSummary({ record }) {
   const data = record.document_data || {}
+  if (record.document_type === 'memed_prescription') {
+    const items = data.prescription?.items || []
+    return <>{items.map(item => [item.name, item.directions].filter(Boolean).join(' — ')).filter(Boolean).join(' · ') || 'Prescrição Memed emitida'}</>
+  }
   if (record.document_type === SIMPLE_PRESCRIPTION) {
     return <>{(data.items || []).map(item => [item.medication, item.presentation, item.directions].filter(Boolean).join(' — ')).filter(Boolean).join(' · ') || 'Receita sem itens disponíveis'}</>
   }
@@ -142,6 +148,13 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
   const [modelName, setModelName] = useState('')
   const [prescriptionTabs, setPrescriptionTabs] = useState([])
   const [activePrescriptionTab, setActivePrescriptionTab] = useState(0)
+  const [memedStatus, setMemedStatus] = useState({ integration:{ available:false }, linked:false })
+  const [memedOpen, setMemedOpen] = useState(false)
+
+  useEffect(() => {
+    if (!canPrescribe) return
+    getMemedStatus().then(setMemedStatus).catch(() => setMemedStatus({ integration:{ available:false }, linked:false }))
+  }, [canPrescribe, ownerId])
 
   useEffect(() => {
     if (!editorExpanded) return undefined
@@ -185,9 +198,10 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
       onInitialDocumentTypeConsumed?.()
       return
     }
-    begin(initialDocumentType)
+    if (initialDocumentType === SIMPLE_PRESCRIPTION && memedStatus.integration?.available && memedStatus.linked) setMemedOpen(true)
+    else begin(initialDocumentType)
     onInitialDocumentTypeConsumed?.()
-  }, [initialDocumentType, profileLoading, patient.id])
+  }, [initialDocumentType, profileLoading, patient.id, memedStatus.integration?.available, memedStatus.linked])
 
   useEffect(() => {
     if (!initialProtocolApplication || profileLoading) return
@@ -518,7 +532,7 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
     <div className="clinical-documents">
       <header className="clinical-documents__toolbar">
         <div><span>Documentos emitidos</span><strong>{records.length} no histórico</strong><small>{groupedCount.exams} exames · {groupedCount.prescriptions} receitas</small></div>
-        <div><Btn variant="ghost" disabled={profileLoading} onClick={() => begin(EXAM_REQUEST)}>+ Pedido de exames</Btn>{canPrescribe && <Btn disabled={profileLoading} onClick={() => begin(SIMPLE_PRESCRIPTION)}>+ Receita simples</Btn>}</div>
+        <div><Btn variant="ghost" disabled={profileLoading} onClick={() => begin(EXAM_REQUEST)}>+ Pedido de exames</Btn>{canPrescribe && (memedStatus.integration?.available && memedStatus.linked ? <Btn disabled={profileLoading} onClick={() => setMemedOpen(true)}>+ Nova prescrição</Btn> : <Btn disabled={profileLoading} onClick={() => begin(SIMPLE_PRESCRIPTION)}>+ Receita simples</Btn>)}</div>
       </header>
 
       {error && <div className="clinical-form-error" role="alert">{error}</div>}
@@ -540,6 +554,7 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
           habilitada e homologada. */}
       {!signatureEvidenceAvailable && <div className="clinical-document-access-note">Não conseguimos checar o status da assinatura agora. Você ainda pode imprimir e assinar à mão.</div>}
       {!canPrescribe && <div className="clinical-document-access-note">Receitas podem ser emitidas somente por usuários com perfil administrador. Você ainda pode consultar o histórico e emitir pedidos de exames.</div>}
+      {canPrescribe && memedStatus.integration?.available && !memedStatus.linked && <div className="clinical-document-access-note">A Memed está disponível para esta clínica, mas o prescritor ainda precisa vincular a conta em Configurações Médicas.</div>}
 
       {records.length === 0 ? (
         <div className="clinical-empty-panel"><strong>Nenhum documento emitido</strong><p>Crie pedidos de exames ou receitas simples sem sair da ficha do paciente.</p></div>
@@ -547,18 +562,20 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
         <div className="clinical-document-history">
           {records.map(record => {
             const attempt = signatureByDocument[record.id]
-            const signatureState = clinicalSignatureActionState({
-              record,
-              attempt,
-              integration:signatureIntegration,
-              viewerId,
-              evidenceAvailable:signatureEvidenceAvailable,
-            })
-            const eligible = isClinicalSignatureEligible(record)
+            const signatureState = record.provider === 'memed'
+              ? { label:'Assinado pela Memed', tone:'signed', note:'Prescrição emitida e assinada no módulo oficial da Memed.' }
+              : clinicalSignatureActionState({
+                record,
+                attempt,
+                integration:signatureIntegration,
+                viewerId,
+                evidenceAvailable:signatureEvidenceAvailable,
+              })
+            const eligible = record.provider !== 'memed' && isClinicalSignatureEligible(record)
             const canArchive = record.created_by === viewerId || canPrescribe
-            const primaryActionLabel = clinicalSignaturePrimaryActionLabel(signatureState)
+            const primaryActionLabel = record.provider === 'memed' ? 'Ver receita Memed' : clinicalSignaturePrimaryActionLabel(signatureState)
             return <article key={record.id} data-testid={`clinical-document-${record.id}`}>
-              <div className={`clinical-document-icon is-${record.document_type}`}>{record.document_type === SIMPLE_PRESCRIPTION ? 'Rx' : 'Ex'}</div>
+              <div className={`clinical-document-icon is-${record.document_type}`}>{record.document_type === SIMPLE_PRESCRIPTION || record.document_type === 'memed_prescription' ? 'Rx' : 'Ex'}</div>
               <div className="clinical-document-history__body">
                 <span>{clinicalDocumentTypeLabel(record.document_type)} · {dateLabel(record.issue_date)}</span>
                 <strong><DocumentSummary record={record} /></strong>
@@ -571,7 +588,7 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
                     pra nao ter dois lugares com botoes diferentes pra mesma coisa. */}
                 {primaryActionLabel && (
                   <div className="clinical-signature-actions">
-                    <Btn variant="ghost" onClick={() => onOpenSignatureCenter?.(record)}>{primaryActionLabel}</Btn>
+                    <Btn variant="ghost" onClick={() => record.provider === 'memed' ? window.open(record.provider_pdf_url || record.provider_link, '_blank', 'noopener,noreferrer') : onOpenSignatureCenter?.(record)}>{record.provider === 'memed' ? 'Ver receita Memed' : primaryActionLabel}</Btn>
                   </div>
                 )}
               </div>
@@ -600,6 +617,7 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
           })}
         </div>
       )}
+      {memedOpen && <MemedPrescriptionPanel patient={patient} encounterId={encounterId} scriptUrl={memedStatus.integration?.scriptUrl} onClose={() => setMemedOpen(false)} onRecorded={async () => { setMemedOpen(false); const fresh = await fetchDocumentBundle(patient.id, ownerId); setRecords(fresh.documents); Promise.resolve(onDocumentCreated?.()).catch(() => {}) }} />}
     </div>
   )
 }

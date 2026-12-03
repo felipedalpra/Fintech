@@ -19,6 +19,7 @@ export function prescriptionItemCategoryLabel(category) {
 
 export function clinicalDocumentTypeLabel(type) {
   if (type === 'uploaded_pdf') return 'PDF anexado'
+  if (type === 'memed_prescription') return 'Prescrição Memed'
   return type === SIMPLE_PRESCRIPTION ? 'Receituário simples' : 'Pedido de exames'
 }
 

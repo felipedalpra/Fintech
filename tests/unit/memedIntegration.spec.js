@@ -1,0 +1,43 @@
+import { test, expect } from '@playwright/test'
+import fs from 'fs'
+
+const read = file => fs.readFileSync(file, 'utf8')
+
+test('migration Memed é aditiva, preserva uploaded_pdf e mantém RLS/flags', () => {
+  const sql = read('supabase/memed_prescriptions_schema.sql')
+  expect(sql).toContain("'uploaded_pdf'")
+  expect(sql).toContain("'memed_prescription'")
+  expect(sql).toContain('enable row level security')
+  expect(sql).toContain('unique(user_id, provider, external_id, event_type)')
+  expect(sql).not.toMatch(/drop\s+table/i)
+  expect(sql).not.toMatch(/delete\s+from/i)
+})
+
+test('backend Memed usa somente rotas documentadas e não expõe chaves ao frontend', () => {
+  const backend = read('api/_lib/memed.js')
+  const frontend = read('src/lib/memedClient.js')
+  expect(backend).toContain('sinapse-prescricao/usuarios/')
+  expect(backend).toContain('sinapse-prescricao/usuarios')
+  expect(backend).toContain('prescricoes/')
+  expect(backend).toContain('get-digital-prescription-link')
+  expect(backend).toContain('url-document/full')
+  expect(backend).toContain('MEMED_SECRET_KEY')
+  expect(frontend).not.toContain('MEMED_SECRET_KEY')
+  expect(frontend).not.toContain('api-key')
+})
+
+test('eventos oficiais de emissão e exclusão são tratados com deduplicação', () => {
+  const backend = read('api/_lib/memed.js')
+  const panel = read('src/components/MemedPrescriptionPanel.jsx')
+  expect(panel).toContain("'prescricaoImpressa'")
+  expect(panel).toContain("'prescricaoExcluida'")
+  expect(backend).toContain("onConflict:'user_id,provider,external_id,event_type'")
+  expect(backend).toContain("eventType === 'prescricaoExcluida'")
+})
+
+test('BRy continua roteada pela ação própria e não é substituída pela Memed', () => {
+  const endpoint = read('api/secure-profile.js')
+  expect(endpoint).toContain("action === 'bry-webhook'")
+  expect(endpoint).toContain("action === 'memed'")
+  expect(read('src/components/ClinicalDocuments.jsx')).toContain('signatureIntegration')
+})

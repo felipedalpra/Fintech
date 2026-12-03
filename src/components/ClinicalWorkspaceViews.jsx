@@ -51,11 +51,13 @@ const includesText = (values, query) => values.some(value => String(value || '')
 
 const documentTypeLabel = type => ({
   simple_prescription:'Receita simples',
+  memed_prescription:'Prescrição Memed',
   attached_pdf:'PDF anexado',
   exam_request:'Pedido de exames',
 })[type] || 'Documento clínico'
 
 const signatureQueueCategory = (document, viewerId = '') => {
+  if (document.provider === 'memed') return 'signed'
   if (document.signature.status === 'signed') return 'signed'
   if (['failed', 'cancelled'].includes(document.signature.status)) return 'attention'
   if (document.signature.status === 'pending') return 'pending'
@@ -63,6 +65,7 @@ const signatureQueueCategory = (document, viewerId = '') => {
 }
 
 const signatureNextAction = (document, canStartSignature) => {
+  if (document.provider === 'memed') return 'Prescrição emitida e assinada no módulo oficial da Memed.'
   if (document.signature.status === 'signed') return 'Documento confirmado e pronto para uso.'
   if (document.signature.status === 'pending') return 'Abra a página segura ou atualize o status da assinatura.'
   if (['failed', 'cancelled'].includes(document.signature.status)) {
@@ -729,15 +732,22 @@ export function ClinicalDocumentsCenter({ index, patients = [], clinicName = '',
                 setNotice('Este PDF é um arquivo privado anexado. Abra os detalhes para visualizá-lo; a Central não duplica nem reprocessa o arquivo original.')
                 return
               }
-              const opened = printClinicalDocument({ patient, document })
+              const opened = document.provider === 'memed' && (document.provider_pdf_url || document.provider_link)
+                ? Boolean(window.open(document.provider_pdf_url || document.provider_link, '_blank', 'noopener,noreferrer'))
+                : printClinicalDocument({ patient, document })
               if (!opened) setNotice('O navegador bloqueou a janela de impressão. Libere pop-ups para imprimir ou salvar em PDF.')
             }
             const canWhatsapp = Boolean(normalizeWhatsappPhone(patient?.phone))
             const canEmail = Boolean(String(patient?.email || '').trim())
             const canStartSignature = Boolean(viewerId && document.created_by === viewerId)
             const queueCategory = signatureQueueCategory(document, viewerId)
-            const signingLabel = document.signature.status === 'pending' ? 'Acompanhar assinatura' : document.signature.status === 'signed' ? 'Ver assinado' : !canStartSignature ? 'Ver assinatura' : document.signature.status === 'failed' ? 'Entrar no lote de 10' : 'Entrar no lote de 10'
+            const signingLabel = document.provider === 'memed' ? 'Ver receita' : document.signature.status === 'pending' ? 'Acompanhar assinatura' : document.signature.status === 'signed' ? 'Ver assinado' : !canStartSignature ? 'Ver assinatura' : document.signature.status === 'failed' ? 'Entrar no lote de 10' : 'Entrar no lote de 10'
             const handleSignature = () => {
+              if (document.provider === 'memed') {
+                const popup = window.open(document.provider_pdf_url || document.provider_link, '_blank', 'noopener,noreferrer')
+                if (!popup) setNotice('O navegador bloqueou a abertura da receita Memed.')
+                return
+              }
               if (document.signature.status === 'signed' && document.signature.attemptId) {
                 openDocumentSignature(document)
                 return
@@ -756,7 +766,7 @@ export function ClinicalDocumentsCenter({ index, patients = [], clinicName = '',
             }
             return (
             <article key={document.id}>
-              <span className={`clinical-document-center-icon is-${document.document_type}`}>{document.document_type === 'simple_prescription' ? 'Rx' : document.document_type === 'attached_pdf' ? 'PDF' : 'Ex'}</span>
+              <span className={`clinical-document-center-icon is-${document.document_type}`}>{document.document_type === 'simple_prescription' || document.document_type === 'memed_prescription' ? 'Rx' : document.document_type === 'attached_pdf' ? 'PDF' : 'Ex'}</span>
               <span className="clinical-document-row__identity"><small>{documentTypeLabel(document.document_type)}</small><strong>{document.document_type === 'attached_pdf' ? document.file_name : document.patientName}</strong><em>{document.document_type === 'attached_pdf' ? document.patientName : document.author_name || 'Profissional registrado'}</em></span>
               <span className="clinical-document-row__status"><strong>{dateLabel(document.issue_date)}</strong><small className={`is-${document.signature.status}`}>{document.signature.label}</small><em className={`clinical-document-row__next-action is-${queueCategory}`}><b>Próxima ação</b><span>{signatureNextAction(document, canStartSignature)}</span></em></span>
               <div className="clinical-document-row__actions">

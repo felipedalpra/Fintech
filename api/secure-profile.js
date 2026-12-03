@@ -19,6 +19,7 @@ import {
   reconcileClinicalSignature,
   requestClinicalSignature,
 } from './_lib/clinicalSignatureBry.js'
+import { memedPrescriberAction } from './_lib/memed.js'
 
 // Endpoint consolidado do perfil seguro e da assinatura clinica BRy Easy Sign.
 // Uma unica funcao serverless porque o projeto opera no limite de 12 funcoes do
@@ -34,6 +35,7 @@ import {
 //   clinical-signature-abandon        -> encerra tentativa de resultado desconhecido
 //   clinical-signature-artifact       -> URL assinada curta e auditada do PDF
 //   bry-webhook                       -> PUBLICO, apenas notificacao (ver abaixo)
+//   memed                         -> integração Memed autenticada
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     res.setHeader('Allow', 'POST')
@@ -105,6 +107,10 @@ export default async function handler(req, res) {
 
     if (action === 'clinical-signature-artifact') {
       return res.status(200).json(await openClinicalSignatureArtifact(req))
+    }
+
+    if (action === 'memed') {
+      return res.status(200).json(await memedPrescriberAction(req))
     }
 
     res.setHeader('Allow', 'POST')

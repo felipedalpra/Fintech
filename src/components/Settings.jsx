@@ -15,6 +15,7 @@ import { MetaConnection } from './MetaConnection.jsx'
 import { FollowupRules } from './FollowupRules.jsx'
 import { IntegrationHealth } from './IntegrationHealth.jsx'
 import { BillingConnection } from './BillingConnection.jsx'
+import { MemedIntegrationSettings } from './MemedIntegrationSettings.jsx'
 import { clinicalSignerReadiness } from '../lib/clinicalSignature.js'
 import { ExportPeriodFields } from './ExportPeriodFields.jsx'
 import { emptyExportPeriod } from '../lib/exportPeriod.js'
@@ -264,6 +265,8 @@ export function Settings({ google, data }) {
                     </div>
                   </div>
                 </SectionCard>
+
+                <MemedIntegrationSettings />
 
                 <SectionCard title="Informações da clínica" subtitle="Dados institucionais para identidade visual, contato e documentos da operação.">
                   <Grid>

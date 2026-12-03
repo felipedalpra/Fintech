@@ -41,6 +41,7 @@ const operationalAppointments = data => [
 ]
 
 function documentSignatureState(document, latestSignatureByDocument) {
+  if (document.provider === 'memed') return { status:'signed', label:'Assinado pela Memed' }
   const signature = latestSignatureByDocument.get(document.id)
   if (!signature) return { status:'manual', label:'Ainda não assinado' }
   const attemptId = signature.id || ''
@@ -71,7 +72,7 @@ export function buildClinicalTimeline(bundle, patientId) {
   })
   for (const document of bundle.documents || []) push({
     id:`document:${document.id}`, patientId:document.patient_id, type:'document',
-    title:document.document_type === 'simple_prescription' ? 'Receita simples emitida' : 'Pedido de exames emitido',
+    title:document.document_type === 'memed_prescription' ? 'Prescrição Memed emitida' : document.document_type === 'simple_prescription' ? 'Receita simples emitida' : 'Pedido de exames emitido',
     detail:document.author_name || 'Documento clínico', occurredAt:document.created_at || document.issue_date,
   })
   for (const asset of bundle.assets || []) {
