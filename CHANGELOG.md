@@ -26,6 +26,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Workspace Clínico: a consulta transversal de documentos deixou de usar `select('*')` após a integração Memed e passou a solicitar explicitamente as colunas clínicas e de provedor necessárias, evitando que uma divergência de schema/cache do PostgREST derrube a fonte inteira e exiba o aviso global de dados incompletos (`src/lib/clinicalWorkspaceIndexClient.js`).
+
 - Teste E2E de receita extra: fixture passou a usar o mês corrente, evitando falha falsa quando o filtro padrão do Financeiro não inclui datas históricas (`tests/e2e/extra-revenue-origin.spec.js`).
 
 - Alerta de pagamento pendente antes da cirurgia (sino e Dashboard): o nome do paciente aparecia como "Paciente" genérico porque `data` (estado compartilhado do app) não carrega a lista de pacientes — agora busca os nomes à parte (`src/lib/patientNames.js`) e passa para `computeSurgeryPaymentAlerts`. O clique no alerta agora leva direto para a ficha do paciente certo, já na aba Financeiro (`?patient=<id>&tab=financeiro`, suportado em `src/components/Patients.jsx`), em vez de só abrir a lista.
