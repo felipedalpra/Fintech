@@ -9,6 +9,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Added
 
+- Financeiro: Contas a Receber agora permite cancelar títulos originados de consultas, cirurgias e vendas, além de excluir receitas extras; Contas a Pagar permite cancelar custos clínicos vinculados a consultas/cirurgias e excluir despesas ou compras de produtos, preservando os registros clínicos quando aplicável (`src/components/Finance.jsx`).
+
 - Integração inicial da Memed em homologação, isolada da assinatura BRy: migration aditiva para provedor/referências externas e vínculo individual de prescritores, cliente backend com credenciais somente server-side, feature flag por clínica/profissional, sincronização de conta existente, token dinâmico, carregamento oficial e registro idempotente dos eventos `prescricaoImpressa`/`prescricaoExcluida` no prontuário (`api/_lib/memed.js`, `api/secure-profile.js`, `src/lib/memedClient.js`, `supabase/memed_prescriptions_schema.sql`, `.env.example`).
 - Cobertura contratual da integração Memed para preservar `uploaded_pdf`, RLS, rotas oficiais, ausência de segredos no frontend, idempotência de eventos e roteamento independente da BRy (`tests/unit/memedIntegration.spec.js`).
 
@@ -23,6 +25,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 - `Finance.jsx` passa a reusar a lógica de baixa de cirurgia/consulta extraída para `src/lib/receivablePaymentSettlement.js` e a lista de formas de pagamento extraída para `src/lib/paymentMethods.js`, sem mudança de comportamento (cobertura em `tests/unit/receivablePaymentSettlement.spec.js`).
 
 ### Fixed
+
+- Teste E2E de receita extra: fixture passou a usar o mês corrente, evitando falha falsa quando o filtro padrão do Financeiro não inclui datas históricas (`tests/e2e/extra-revenue-origin.spec.js`).
 
 - Alerta de pagamento pendente antes da cirurgia (sino e Dashboard): o nome do paciente aparecia como "Paciente" genérico porque `data` (estado compartilhado do app) não carrega a lista de pacientes — agora busca os nomes à parte (`src/lib/patientNames.js`) e passa para `computeSurgeryPaymentAlerts`. O clique no alerta agora leva direto para a ficha do paciente certo, já na aba Financeiro (`?patient=<id>&tab=financeiro`, suportado em `src/components/Patients.jsx`), em vez de só abrir a lista.
 - Ficha do paciente: o botão "Marcar como pago" não aparecia para o perfil "Financeiro operacional" (usado pelo Jonas) — `canSettlePayments` passa a incluir esse perfil, já que ele é quem mais lança valores de procedimento e precisa dar baixa.

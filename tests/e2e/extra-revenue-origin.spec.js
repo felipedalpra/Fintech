@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test'
 
 const DRAFT_KEY = 'surgimetrics_workspace_draft_e2e-user-id'
+const currentYear = new Date().getFullYear()
+const currentMonth = String(new Date().getMonth() + 1).padStart(2, '0')
+const currentDate = `${currentYear}-${currentMonth}-10`
 
 test('conta a receber exibe a origem digitada na receita extra', async ({ page }) => {
   const draft = {
@@ -12,8 +15,8 @@ test('conta a receber exibe a origem digitada na receita extra', async ({ page }
       value:100,
       patient:'Julia Ribeiro',
       date:'',
-      competenceDate:'2026-10-12',
-      dueDate:'2026-11-12',
+      competenceDate:currentDate,
+      dueDate:currentDate,
       receivedDate:null,
       status:'pendente',
       originLabel:'Instagram',

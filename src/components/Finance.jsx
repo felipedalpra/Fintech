@@ -85,6 +85,19 @@ function settleClinicalCostComponent(record, item, paidDate, paymentMethod) {
   }
 }
 
+function cancelClinicalCostComponent(record, item) {
+  const componentKey = item.sourceComponent
+  if (!componentKey) return record
+  const existing = record.costSettlements?.[componentKey] || {}
+  return {
+    ...record,
+    costSettlements:{
+      ...(record.costSettlements || {}),
+      [componentKey]:{ ...existing, status:'cancelado', paymentDate:null, paymentMethod:null },
+    },
+  }
+}
+
 const EXPENSE_CATEGORIES = ['aluguel', 'salarios', 'marketing', 'marketing_vendas', 'hospital', 'anestesia', 'equipamentos', 'softwares', 'impostos', 'juros', 'depreciacao', 'amortizacao', 'fornecedores', 'variaveis', 'outros']
 
 const PERIOD_PILLS = [
@@ -916,6 +929,7 @@ export function Finance({ data, setData, saveDataNow, applyServerConfirmedData, 
         {editBtn}
         <Btn onClick={() => markReceivableAsPaid(item)} style={{ padding:'5px 12px', fontSize:12 }}>{item.source === 'outra_receita' ? 'Recebido' : 'Marcar recebido'}</Btn>
         {item.source === 'outra_receita' && <Btn variant="ghost" onClick={() => markReceivableAsPending(item)} style={{ padding:'5px 10px', fontSize:12 }}>Pendente</Btn>}
+        {['cirurgia', 'consulta', 'outra_receita', 'venda_produto'].includes(item.source) && <Btn variant="danger" onClick={() => requestReceivableRemoval(item)} style={{ padding:'5px 10px', fontSize:12 }}>{item.source === 'outra_receita' ? 'Excluir' : 'Cancelar'}</Btn>}
         <BillingChargeButton item={item} />
       </div>
   }
@@ -997,6 +1011,26 @@ export function Finance({ data, setData, saveDataNow, applyServerConfirmedData, 
     toast('Recorrência marcada como pendente.', 'warning')
   }
 
+  const requestReceivableRemoval = item => {
+    const messages = {
+      cirurgia:'Cancelar esta conta a receber? A cirurgia será preservada, mas o título financeiro deixará de aparecer como pendente.',
+      consulta:'Cancelar esta conta a receber? A consulta será preservada, mas o título financeiro deixará de aparecer como pendente.',
+      outra_receita:'Excluir esta receita adicional? Ela será removida do financeiro.',
+      venda_produto:'Cancelar esta conta a receber? A venda será preservada, mas o título financeiro deixará de aparecer como pendente.',
+    }
+    setConfirmState({ action:'delete-receivable', source:item.source, sourceId:item.sourceId, title:item.source === 'outra_receita' ? 'Excluir receita' : 'Cancelar conta a receber', message:messages[item.source] || 'Deseja remover esta conta a receber?', confirmLabel:item.source === 'outra_receita' ? 'Excluir' : 'Cancelar conta', confirmVariant:'danger' })
+  }
+
+  const requestPayableRemoval = item => {
+    const messages = {
+      custo_cirurgico:'Cancelar este custo cirúrgico? A cirurgia será preservada, mas este custo deixará de aparecer em Contas a Pagar.',
+      custo_consulta:'Cancelar este custo da consulta? A consulta será preservada, mas este custo deixará de aparecer em Contas a Pagar.',
+      despesa:'Excluir esta despesa? Ela será removida do financeiro.',
+      compra_produto:'Excluir esta compra de produto? Ela será removida do financeiro.',
+    }
+    setConfirmState({ action:'delete-payable', source:item.source, sourceId:item.sourceId, sourceComponent:item.sourceComponent, title:item.source?.startsWith('custo_') ? 'Cancelar custo' : 'Excluir conta a pagar', message:messages[item.source] || 'Deseja remover esta conta a pagar?', confirmLabel:item.source?.startsWith('custo_') ? 'Cancelar custo' : 'Excluir', confirmVariant:'danger' })
+  }
+
   const removeRecord = record => {
     if (isProtectedFinancialImportRow(record)) {
       toast('Lançamentos importados não podem ser removidos por esta tela. Use o fluxo auditado da importação.', 'warning')
@@ -1018,6 +1052,50 @@ export function Finance({ data, setData, saveDataNow, applyServerConfirmedData, 
       }
       setData(current => ({ ...current, expenses:current.expenses.filter(record => record.id !== confirmState.id) }))
       toast('Saída removida.', 'warning')
+      setConfirmState(null)
+      return
+    }
+    if (confirmState.action === 'delete-receivable') {
+      const { source, sourceId } = confirmState
+      if (source === 'outra_receita') {
+        const revenue = data.extraRevenues.find(record => record.id === sourceId)
+        if (isProtectedFinancialImportRow(revenue)) {
+          toast('Esta receita veio de uma importação e está protegida contra remoção não auditada.', 'warning')
+          setConfirmState(null)
+          return
+        }
+        setData(current => ({ ...current, extraRevenues:current.extraRevenues.filter(record => record.id !== sourceId) }))
+        toast('Receita removida.', 'warning')
+      } else if (source === 'cirurgia' || source === 'consulta') {
+        const collection = source === 'cirurgia' ? 'surgeries' : 'consultations'
+        setData(current => ({ ...current, [collection]:(current[collection] || []).map(record => record.id === sourceId ? { ...record, paymentStatus:'cancelado' } : record) }))
+        toast('Conta a receber cancelada; o registro de origem foi preservado.', 'warning')
+      } else if (source === 'venda_produto') {
+        setData(current => ({ ...current, productSales:(current.productSales || []).map(record => record.id === sourceId ? { ...record, paymentStatus:'cancelado' } : record) }))
+        toast('Conta a receber cancelada; a venda foi preservada.', 'warning')
+      }
+      setConfirmState(null)
+      return
+    }
+    if (confirmState.action === 'delete-payable') {
+      const { source, sourceId, sourceComponent } = confirmState
+      if (source === 'despesa') {
+        const expense = data.expenses.find(record => record.id === sourceId)
+        if (isProtectedFinancialImportRow(expense)) {
+          toast('Esta despesa veio de uma importação e está protegida contra remoção não auditada.', 'warning')
+          setConfirmState(null)
+          return
+        }
+        setData(current => ({ ...current, expenses:current.expenses.filter(record => record.id !== sourceId) }))
+        toast('Despesa removida.', 'warning')
+      } else if (source === 'compra_produto') {
+        setData(current => ({ ...current, productPurchases:(current.productPurchases || []).filter(record => record.id !== sourceId) }))
+        toast('Compra de produto removida.', 'warning')
+      } else if (source === 'custo_cirurgico' || source === 'custo_consulta') {
+        const collection = source === 'custo_cirurgico' ? 'surgeries' : 'consultations'
+        setData(current => ({ ...current, [collection]:(current[collection] || []).map(record => record.id === sourceId ? cancelClinicalCostComponent(record, { sourceComponent }) : record) }))
+        toast('Custo cancelado; o registro de origem foi preservado.', 'warning')
+      }
       setConfirmState(null)
       return
     }
@@ -1748,7 +1826,7 @@ export function Finance({ data, setData, saveDataNow, applyServerConfirmedData, 
           const editType = editTypeMap[item.source]
           const statusActions = item.source === 'recorrencia'
             ? <><Btn onClick={() => markExpenseAsPaid(item)} style={{ padding:'5px 10px', fontSize:12 }}>Pago</Btn><Btn variant="ghost" onClick={() => markExpenseAsPending(item)} style={{ padding:'5px 10px', fontSize:12 }}>Pendente</Btn></>
-            : <Btn onClick={() => markExpenseAsPaid(item)} style={{ padding:'5px 12px', fontSize:12 }}>Marcar pago</Btn>
+            : <><Btn onClick={() => markExpenseAsPaid(item)} style={{ padding:'5px 12px', fontSize:12 }}>Marcar pago</Btn><Btn variant="danger" onClick={() => requestPayableRemoval(item)} style={{ padding:'5px 10px', fontSize:12 }}>{item.source?.startsWith('custo_') ? 'Cancelar' : 'Excluir'}</Btn></>
           return {
             key:item.id,
             rawCells:[item.category || '', item.supplier || '', item.referenceLabel || '', item.competenceDate || item.dueDate || '', item.dueDate || '', Number(item.value || 0), fiscalDocumentsSearchText(fiscalDocsFor(item)), item.status || '', ''],
