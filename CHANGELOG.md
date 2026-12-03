@@ -26,6 +26,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Workspace Clínico: o aviso de fontes indisponíveis agora identifica quais conjuntos falharam e registra o erro técnico no console, permitindo diagnosticar divergências de consulta, RLS ou schema sem esconder a causa (`src/lib/clinicalWorkspaceIndexClient.js`, `src/components/ClinicalWorkspaceViews.jsx`).
+
 - Workspace Clínico: a consulta transversal de documentos deixou de usar `select('*')` após a integração Memed e passou a solicitar explicitamente as colunas clínicas e de provedor necessárias, evitando que uma divergência de schema/cache do PostgREST derrube a fonte inteira e exiba o aviso global de dados incompletos (`src/lib/clinicalWorkspaceIndexClient.js`).
 
 - Teste E2E de receita extra: fixture passou a usar o mês corrente, evitando falha falsa quando o filtro padrão do Financeiro não inclui datas históricas (`tests/e2e/extra-revenue-origin.spec.js`).

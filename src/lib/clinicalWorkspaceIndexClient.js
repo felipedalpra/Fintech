@@ -26,9 +26,13 @@ export async function loadClinicalWorkspaceSources(ownerId) {
   const entries = await Promise.all(SOURCE_QUERIES.map(async ([key, query]) => {
     try {
       const result = await collectClinicalWorkspacePages((from, to) => query(ownerId, from, to))
-      if (result.error) return [key, [], true]
+      if (result.error) {
+        console.error(`[SurgiMetrics] fonte clínica indisponível: ${key}`, result.error)
+        return [key, [], true]
+      }
       return [key, result.data || [], false]
-    } catch {
+    } catch (error) {
+      console.error(`[SurgiMetrics] erro ao carregar fonte clínica: ${key}`, error)
       return [key, [], true]
     }
   }))

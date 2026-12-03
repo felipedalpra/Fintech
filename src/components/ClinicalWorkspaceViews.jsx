@@ -49,6 +49,14 @@ const dateLabel = (value, withTime = false) => {
 
 const includesText = (values, query) => values.some(value => String(value || '').toLocaleLowerCase('pt-BR').includes(query))
 
+const clinicalSourceLabels = {
+  records:'evoluções', anamneses:'anamneses', intakeRequests:'pré-anamneses',
+  intakeSubmissions:'respostas de pré-anamnese', documents:'documentos', signatures:'assinaturas',
+  assets:'fotos e anexos', plans:'planos de tratamento', planVersions:'versões de planos',
+  planStatuses:'status de planos', sessions:'sessões de tratamento', sessionEvents:'eventos de sessões',
+  encounters:'atendimentos',
+}
+
 const documentTypeLabel = type => ({
   simple_prescription:'Receita simples',
   memed_prescription:'Prescrição Memed',
@@ -269,7 +277,7 @@ function WorkspaceState({ loading, unavailableSources, onRefresh }) {
   if (!unavailableSources?.length) return null
   return (
     <div className="clinical-index-warning" role="status">
-      <span>Algumas fontes clínicas ainda não estão disponíveis neste ambiente. Os dados carregados continuam visíveis.</span>
+      <span>Algumas fontes clínicas ainda não estão disponíveis neste ambiente ({unavailableSources.map(source => clinicalSourceLabels[source] || source).join(', ')}). Os dados carregados continuam visíveis.</span>
       <Btn variant="ghost" onClick={onRefresh}>Tentar novamente</Btn>
     </div>
   )
