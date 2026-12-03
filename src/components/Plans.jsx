@@ -10,19 +10,21 @@ const COLORS = ['#0EA5E9', '#10B981', '#F97316', '#EC4899', '#8B5CF6', '#F59E0B'
 
 export function Plans({ data, setData }) {
   const defaultRevenueAccount = findChartAccount(data?.chartAccounts || [], { systemKey:'revenue_surgery_default', direction:'receivable' })
-  const empty = { name:'', price:0, durationHours:3, color:C.accent, desc:'', checklist:'', chartAccountId:defaultRevenueAccount?.id || '' }
+  const empty = { name:'', procedureType:'surgery', price:0, durationHours:3, color:C.accent, desc:'', checklist:'', chartAccountId:defaultRevenueAccount?.id || '' }
   const [form, setForm] = useState(empty)
   const [editing, setEditing] = useState(null)
   const [showModal, setShowModal] = useState(false)
   const [confirmId, setConfirmId] = useState(null)
   const [search, setSearch] = useState('')
   const [sortBy, setSortBy] = useState('nome') // 'nome' | 'preco_maior' | 'preco_menor'
+  const [typeFilter, setTypeFilter] = useState('all')
   const m = useMetrics(data)
   const procedureMap = new Map(m.byProcedure.map(item => [item.id, item]))
   const revenueAccounts = postingAccountOptions(data?.chartAccounts || [], 'receivable').filter(option => option.account.nature === 'revenue')
 
   const filtered = data.procedures
     .filter(p => p.name.toLowerCase().includes(search.toLowerCase()))
+    .filter(p => typeFilter === 'all' || (p.procedureType || 'surgery') === typeFilter)
     .sort((a, b) => {
       if (sortBy === 'preco_maior') return (b.price || 0) - (a.price || 0)
       if (sortBy === 'preco_menor') return (a.price || 0) - (b.price || 0)
@@ -71,9 +73,15 @@ export function Plans({ data, setData }) {
         ]}
         count={filtered.length}
         countLabel="procedimento"
-        onClear={() => { setSearch(''); setSortBy('nome') }}
+        onClear={() => { setSearch(''); setSortBy('nome'); setTypeFilter('all') }}
         right={<Btn onClick={openAdd}>+ Novo Procedimento</Btn>}
       />
+
+      <div style={{ display:'flex', gap:8, flexWrap:'wrap', borderBottom:`1px solid ${C.border}`, paddingBottom:10 }}>
+        {[['all','Todos'], ['surgery','Cirúrgicos'], ['procedure','Estéticos e ambulatoriais']].map(([value, label]) => (
+          <button key={value} type="button" onClick={() => setTypeFilter(value)} style={{ border:`1px solid ${typeFilter === value ? C.accent : C.border}`, borderRadius:999, padding:'7px 12px', background:typeFilter === value ? `${C.accent}22` : 'transparent', color:typeFilter === value ? C.accentLight : C.textSub, cursor:'pointer', fontWeight:700, fontSize:12 }}>{label}</button>
+        ))}
+      </div>
 
       {data.procedures.length === 0 && (
         <Card>
@@ -102,7 +110,7 @@ export function Plans({ data, setData }) {
                 <Btn variant="danger" onClick={() => setConfirmId(procedure.id)} style={{ padding:'3px 8px', fontSize:11 }}>Excluir</Btn>
               </div>
               <div style={{ fontSize:22, fontWeight:800, color:C.text }}>{fmt(procedure.price)}</div>
-              <div style={{ fontSize:11, color:C.textDim }}>{procedure.durationHours || 0}h estimadas de sala / equipe</div>
+              <div style={{ fontSize:11, color:C.textDim }}>{procedure.procedureType === 'procedure' ? 'Estético / ambulatorial' : 'Cirúrgico'} · {procedure.durationHours || 0}h estimadas</div>
               {revenueAccount && <div style={{ fontSize:11, color:C.textSub }}>{revenueAccount.code} · {revenueAccount.name}</div>}
               <div style={{ borderTop:`1px solid ${C.border}`, paddingTop:10, display:'flex', gap:20, marginTop:2 }}>
                 <div>
@@ -122,6 +130,7 @@ export function Plans({ data, setData }) {
       <Modal open={showModal} onClose={() => setShowModal(false)} title={editing ? 'Editar Procedimento' : 'Novo Procedimento'}>
         <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
           <FInput label="Nome do procedimento" required value={form.name} onChange={value => setForm(current => ({ ...current, name:value }))} placeholder="Ex: Mamoplastia" />
+          <FInput label="Tipo de procedimento" value={form.procedureType || 'surgery'} onChange={value => setForm(current => ({ ...current, procedureType:value }))} options={[{ v:'surgery', l:'Cirúrgico' }, { v:'procedure', l:'Estético / ambulatorial' }]} />
           <FInput label="Preço base (R$)" value={form.price} onChange={value => setForm(current => ({ ...current, price:value }))} type="number" placeholder="0" />
           <FInput label="Duração estimada (horas)" value={form.durationHours} onChange={value => setForm(current => ({ ...current, durationHours:value }))} type="number" placeholder="3" />
           <FInput label="Descrição" value={form.desc} onChange={value => setForm(current => ({ ...current, desc:value }))} placeholder="Indicação, pacote ou observações" />

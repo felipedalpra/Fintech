@@ -13,7 +13,7 @@ import {
 // de volta sem perda — então um campo esquecido de um lado quebra aqui, não só em produção.
 test('cirurgia: todo campo escrito no Supabase volta intacto na leitura', () => {
   const original = {
-    id:'s1', procedureId:'p1', patient:'Ana', patientId:'pat-1', totalValue:35000,
+    id:'s1', recordType:'surgery', procedureId:'p1', patient:'Ana', patientId:'pat-1', totalValue:35000,
     signalAmount:0, signalDate:'', signalPaymentMethod:'pix',
     date:'2026-11-13', competenceDate:'2026-11-13', dueDate:'2026-11-20',
     startTime:'09:00', durationMinutes:180, paymentMethod:'pix', paymentStatus:'pendente',

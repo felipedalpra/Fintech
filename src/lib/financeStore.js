@@ -154,6 +154,7 @@ async function fetchRelationalData(userId) {
     procedures:(proceduresResult.data || []).map(item => ({
       id:item.id,
       name:item.name,
+      procedureType:item.procedure_type || 'surgery',
       price:Number(item.price || 0),
       durationHours:Number(item.duration_hours || 0),
       color:item.color || '',
@@ -304,6 +305,7 @@ function mapProceduresRows(userId, data) {
     color:item.color || null,
     description:item.desc || null,
     checklist:item.checklist || [],
+    procedure_type:item.procedureType || 'surgery',
     ...(data.chartAccounts?.length ? { chart_account_id:item.chartAccountId || null } : {}),
   }))
 }

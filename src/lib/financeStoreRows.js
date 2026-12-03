@@ -35,6 +35,7 @@ export function mapExtraRevenuesRows(userId, data) {
 export function surgeryFromRow(item) {
   return {
     id:item.id,
+    recordType:item.record_type || 'surgery',
     procedureId:item.procedure_id || '',
     patient:item.patient || '',
     patientId:item.patient_id || null,
@@ -103,6 +104,7 @@ export function mapSurgeriesRows(userId, data) {
   return data.surgeries.map(item => ({
     id:item.id,
     user_id:userId,
+    record_type:item.recordType || 'surgery',
     procedure_id:item.procedureId || null,
     patient:item.patient || '',
     patient_id:item.patientId || null,

@@ -121,6 +121,7 @@ export function Sales({ data, setData, saveDataNow }) {
     cancelado: C.red,
   }
   const empty = {
+    recordType:'surgery',
     patient:'',
     patientId:'',
     procedureId:data.procedures[0]?.id || '',
@@ -178,6 +179,7 @@ export function Sales({ data, setData, saveDataNow }) {
   const [confirmId, setConfirmId] = useState(null)
   const [search, setSearch] = useState('')
   const [filterStatus, setFilterStatus] = useState('todos')
+  const [recordTypeFilter, setRecordTypeFilter] = useState('surgery')
   const [sortBy, setSortBy] = useState('recentes') // 'recentes' | 'antigas' | 'valor'
   const [period, setPeriod] = useState('todos')
   const [periodFrom, setPeriodFrom] = useState('')
@@ -188,6 +190,7 @@ export function Sales({ data, setData, saveDataNow }) {
   const [page, setPage] = useState(1)
   const [installmentModal, setInstallmentModal] = useState(null)
   const { detail, openDrilldown, closeDrilldown } = useFinancialDrilldown()
+  const isProcedureRecord = form.recordType === 'procedure'
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -208,8 +211,9 @@ export function Sales({ data, setData, saveDataNow }) {
     setForm(cur => cur.totalValue === 0 ? { ...cur, totalValue: proc.price } : cur)
   }, [form.procedureId, editing, data.procedures])
 
-  const openAdd = () => {
-    setForm({ ...empty, procedureId:data.procedures[0]?.id || '' })
+  const openAdd = (recordType = 'surgery') => {
+    const firstProcedure = data.procedures.find(item => (item.procedureType || 'surgery') === recordType)
+    setForm({ ...empty, recordType, procedureId:firstProcedure?.id || '' })
     setEditing(null)
     setShowModal(true)
   }
@@ -222,6 +226,7 @@ export function Sales({ data, setData, saveDataNow }) {
     const isScheduled = scheduledPayments.length > 2
     setForm({
       ...item,
+      recordType:item.recordType || 'surgery',
       patientId: item.patientId || '',
       procedureId: item.procedureId || (item.customProcedureName ? CUSTOM_PROCEDURE_VALUE : ''),
       customProcedureName: item.customProcedureName || '',
@@ -306,6 +311,7 @@ export function Sales({ data, setData, saveDataNow }) {
     } = form
     const nextRecord = withClinicalCostSettlementDefaults({
       ...baseForm,
+      recordType:form.recordType || 'surgery',
       patientId: form.patientId || null,
       ...resolveCustomProcedureFields(form.procedureId, form.customProcedureName),
       totalValue:resolvedTotal,
@@ -343,6 +349,7 @@ export function Sales({ data, setData, saveDataNow }) {
 
   const periodRange = getAttendancePeriodRange(period, today(), periodFrom, periodTo)
   const filtered = [...data.surgeries]
+    .filter(item => recordTypeFilter === 'all' || (item.recordType || 'surgery') === recordTypeFilter)
     .filter(item => String(item.patient || '').toLowerCase().includes(search.toLowerCase()) && (filterStatus === 'todos' || item.paymentStatus === filterStatus))
     .filter(item => procedureFilter === 'todos' || item.procedureId === procedureFilter || (procedureFilter === 'custom' && item.customProcedureName))
     .filter(item => surgeonFilter === 'todos' || item.surgeon === surgeonFilter)
@@ -358,7 +365,7 @@ export function Sales({ data, setData, saveDataNow }) {
   // valem sobre a lista INTEIRA; a página é só o recorte exibido.
   const pageView = paginate(filtered, page)
   const visible = pageView.rows
-  useEffect(() => { setPage(1) }, [search, filterStatus, sortBy, period, periodFrom, periodTo, procedureFilter, surgeonFilter, cityFilter, data.surgeries.length])
+  useEffect(() => { setPage(1) }, [search, filterStatus, recordTypeFilter, sortBy, period, periodFrom, periodTo, procedureFilter, surgeonFilter, cityFilter, data.surgeries.length])
 
   // Summary stats
   const surgeryFlow = item => paymentScheduleFlow(item.totalValue || 0, item)
@@ -401,6 +408,9 @@ export function Sales({ data, setData, saveDataNow }) {
         onSearch={setSearch}
         searchPlaceholder="Buscar paciente ou ID interno…"
         selects={[
+          { label:'Tipo de atendimento', value:recordTypeFilter, onChange:setRecordTypeFilter, options:[
+            { v:'surgery', l:'Cirurgias' }, { v:'procedure', l:'Procedimentos' }, { v:'all', l:'Todos' },
+          ] },
           { label:'Pagamento', value:filterStatus, onChange:setFilterStatus, options:[
             { v:'todos', l:'Todos' }, ...PAYMENT_STATUS.map(s => ({ v:s.v, l:s.l })),
           ] },
@@ -422,9 +432,9 @@ export function Sales({ data, setData, saveDataNow }) {
         ]}
         dateRange={period === 'personalizado' ? { from:periodFrom, to:periodTo, onFromChange:setPeriodFrom, onToChange:setPeriodTo } : null}
         count={filtered.length}
-        countLabel="cirurgia"
-        onClear={() => { setSearch(''); setFilterStatus('todos'); setProcedureFilter('todos'); setSurgeonFilter('todos'); setCityFilter('todos'); setPeriod('todos'); setPeriodFrom(''); setPeriodTo(''); setSortBy('recentes') }}
-        right={<Btn onClick={openAdd}>+ Nova Cirurgia</Btn>}
+        countLabel={recordTypeFilter === 'procedure' ? 'procedimento' : 'cirurgia'}
+        onClear={() => { setSearch(''); setFilterStatus('todos'); setRecordTypeFilter('surgery'); setProcedureFilter('todos'); setSurgeonFilter('todos'); setCityFilter('todos'); setPeriod('todos'); setPeriodFrom(''); setPeriodTo(''); setSortBy('recentes') }}
+        right={<div style={{ display:'flex', gap:8, flexWrap:'wrap' }}><Btn variant="ghost" onClick={() => openAdd('procedure')}>+ Novo procedimento</Btn><Btn onClick={() => openAdd('surgery')}>+ Nova cirurgia</Btn></div>}
       />
 
       {/* Summary stats bar */}
@@ -557,7 +567,7 @@ export function Sales({ data, setData, saveDataNow }) {
         </div>
       )}
 
-      <Modal open={showModal} onClose={() => setShowModal(false)} title={editing ? 'Editar Cirurgia' : 'Nova Cirurgia'} width={720}>
+      <Modal open={showModal} onClose={() => setShowModal(false)} title={editing ? (isProcedureRecord ? 'Editar Procedimento' : 'Editar Cirurgia') : (isProcedureRecord ? 'Novo Procedimento' : 'Nova Cirurgia')} width={720}>
         <div style={{ display:'grid', gridTemplateColumns:isMobile ? '1fr' : '1fr 1fr', gap:16 }}>
           <div style={{ gridColumn: '1 / -1' }}>
             <PatientSelector
@@ -567,13 +577,15 @@ export function Sales({ data, setData, saveDataNow }) {
             />
           </div>
           <FInput label="Identificador interno (opcional)" value={form.patient} onChange={value => setForm(current => ({ ...current, patient:value }))} placeholder="Apelido, código ou observação" />
-          <FInput label="Cirurgião" value={form.surgeon} onChange={value => setForm(current => ({ ...current, surgeon:value }))} placeholder="Nome do cirurgião responsável" />
+          {!isProcedureRecord && <FInput label="Cirurgião" value={form.surgeon} onChange={value => setForm(current => ({ ...current, surgeon:value }))} placeholder="Nome do cirurgião responsável" />}
           <FInput
             label="Procedimento"
             value={form.procedureId}
             onChange={value => setForm(current => ({ ...current, procedureId:value, totalValue:0 }))}
             options={[
-              ...(data.procedures.length > 0 ? data.procedures.map(item => ({ v:item.id, l:item.name })) : [{ v:'', l:'Nenhum procedimento cadastrado' }]),
+              ...(data.procedures.filter(item => (item.procedureType || 'surgery') === (form.recordType || 'surgery')).length > 0
+                ? data.procedures.filter(item => (item.procedureType || 'surgery') === (form.recordType || 'surgery')).map(item => ({ v:item.id, l:item.name }))
+                : [{ v:'', l:'Nenhum procedimento deste tipo cadastrado' }]),
               { v:CUSTOM_PROCEDURE_VALUE, l:'Outro / combinado (digitar)' },
             ]}
           />
@@ -586,25 +598,27 @@ export function Sales({ data, setData, saveDataNow }) {
               required
             />
           )}
-          <FInput label="Data da cirurgia (competência)" value={form.date} onChange={value => setForm(current => ({ ...current, date:value, competenceDate:value, dueDate:current.dueDate || value }))} type="date" />
+          <FInput label={`Data do ${isProcedureRecord ? 'procedimento' : 'cirurgia'} (competência)`} value={form.date} onChange={value => setForm(current => ({ ...current, date:value, competenceDate:value, dueDate:current.dueDate || value }))} type="date" />
           <FInput label="Vencimento (previsão de recebimento)" value={form.dueDate || form.date} onChange={value => setForm(current => ({ ...current, dueDate:value }))} type="date" />
           <FInput label="Horário (opcional)" value={form.startTime} onChange={value => setForm(current => ({ ...current, startTime:value }))} type="time" />
           <FInput label="Duração (min)" value={form.durationMinutes} onChange={value => setForm(current => ({ ...current, durationMinutes:value }))} type="number" placeholder="180" />
           <FInput label="Cidade" value={form.city} onChange={value => setForm(current => ({ ...current, city:value }))} options={[{ v:'', l:'Cidade a definir' }, ...CITY_OPTIONS.map(item => ({ v:item.value, l:item.label }))]} />
           <FInput label="Local/hospital (opcional)" value={form.locationDetail} onChange={value => setForm(current => ({ ...current, locationDetail:value }))} placeholder="Ex.: Hospital X, sala 2" />
           <FInput label="Valor recebido pela clínica" value={form.totalValue} onChange={value => setForm(current => ({ ...current, totalValue:value }))} type="number" placeholder="0" help="Inclui honorários médicos, malhas/materiais, prótese e demais valores cobrados pela clínica." />
-          <FInput label="Sinal já pago" value={form.signalAmount} onChange={value => setForm(current => ({ ...current, signalAmount:value }))} type="number" placeholder="0" help="Normalmente 5% dos honorários médicos. Informe o valor efetivamente recebido; ele será abatido do saldo e lançado no financeiro na data informada." />
-          <FInput label="Data do sinal" value={form.signalDate} onChange={value => setForm(current => ({ ...current, signalDate:value }))} type="date" disabled={!(Number(form.signalAmount) > 0)} />
-          <FInput label="Forma de pagamento do sinal" value={form.signalPaymentMethod} onChange={value => setForm(current => ({ ...current, signalPaymentMethod:value }))} options={PAYMENT_METHODS} disabled={!(Number(form.signalAmount) > 0)} />
-          {Number(form.signalAmount) > 0 && <div style={{ gridColumn:'1 / -1', marginTop:-8, fontSize:12, color:C.accentLight }}>Saldo da cirurgia após o sinal: <strong>{fmt(surgeryRemainingBalance(form))}</strong>. As parcelas devem somar exatamente esse saldo.</div>}
-          <FInput
+          {!isProcedureRecord && <>
+            <FInput label="Sinal já pago" value={form.signalAmount} onChange={value => setForm(current => ({ ...current, signalAmount:value }))} type="number" placeholder="0" help="Normalmente 5% dos honorários médicos. Informe o valor efetivamente recebido; ele será abatido do saldo e lançado no financeiro na data informada." />
+            <FInput label="Data do sinal" value={form.signalDate} onChange={value => setForm(current => ({ ...current, signalDate:value }))} type="date" disabled={!(Number(form.signalAmount) > 0)} />
+            <FInput label="Forma de pagamento do sinal" value={form.signalPaymentMethod} onChange={value => setForm(current => ({ ...current, signalPaymentMethod:value }))} options={PAYMENT_METHODS} disabled={!(Number(form.signalAmount) > 0)} />
+            {Number(form.signalAmount) > 0 && <div style={{ gridColumn:'1 / -1', marginTop:-8, fontSize:12, color:C.accentLight }}>Saldo da cirurgia após o sinal: <strong>{fmt(surgeryRemainingBalance(form))}</strong>. As parcelas devem somar exatamente esse saldo.</div>}
+          </>}
+          {!isProcedureRecord && <FInput
             label="Repasse direto a terceiros (hospital/anestesia)"
             value={form.thirdPartyPassthroughValue}
             onChange={value => setForm(current => ({ ...current, thirdPartyPassthroughValue:value }))}
             type="number"
             placeholder="0"
             help="Use apenas para valores pagos diretamente pelo paciente ao hospital ou anestesista. Não é receita nem despesa da clínica; apenas soma ao total informado ao paciente."
-          />
+          />}
           <FInput label="Configuração de pagamento" value={form.paymentScheduleMode} onChange={value => setForm(current => ({ ...current, paymentScheduleMode:value }))} options={PAYMENT_SCHEDULE_MODES} />
           {form.paymentScheduleMode === 'duas_datas' && (
             <>
@@ -677,11 +691,15 @@ export function Sales({ data, setData, saveDataNow }) {
               </div>
             </>
           )}
-          <FInput label="Hospital (informativo — pago direto)" value={form.hospitalCost} onChange={value => setForm(current => ({ ...current, hospitalCost:value }))} type="number" placeholder="0" help="Registro informativo do valor pago diretamente pelo paciente ao hospital. Não entra no contas a pagar da clínica." />
-          <FInput label="Anestesia (informativo — paga direto)" value={form.anesthesiaCost} onChange={value => setForm(current => ({ ...current, anesthesiaCost:value }))} type="number" placeholder="0" help="Registro informativo do valor pago diretamente pelo paciente ao anestesista. Não entra no contas a pagar da clínica." />
+          {!isProcedureRecord && <>
+            <FInput label="Hospital (informativo — pago direto)" value={form.hospitalCost} onChange={value => setForm(current => ({ ...current, hospitalCost:value }))} type="number" placeholder="0" help="Registro informativo do valor pago diretamente pelo paciente ao hospital. Não entra no contas a pagar da clínica." />
+            <FInput label="Anestesia (informativo — paga direto)" value={form.anesthesiaCost} onChange={value => setForm(current => ({ ...current, anesthesiaCost:value }))} type="number" placeholder="0" help="Registro informativo do valor pago diretamente pelo paciente ao anestesista. Não entra no contas a pagar da clínica." />
+          </>}
           <FInput label="Custo malhas/materiais" value={form.materialCost} onChange={value => setForm(current => ({ ...current, materialCost:value }))} type="number" placeholder="0" />
-          <FInput label="Custo instrumentadora" value={form.instrumentationCost} onChange={value => setForm(current => ({ ...current, instrumentationCost:value }))} type="number" placeholder="0" />
-          <FInput label="Custo prótese" value={form.prosthesisCost} onChange={value => setForm(current => ({ ...current, prosthesisCost:value }))} type="number" placeholder="0" />
+          {!isProcedureRecord && <>
+            <FInput label="Custo instrumentadora" value={form.instrumentationCost} onChange={value => setForm(current => ({ ...current, instrumentationCost:value }))} type="number" placeholder="0" />
+            <FInput label="Custo prótese" value={form.prosthesisCost} onChange={value => setForm(current => ({ ...current, prosthesisCost:value }))} type="number" placeholder="0" />
+          </>}
           {(Number(form.instrumentationCost) > 0 || Number(form.prosthesisCost) > 0) && (
             <div style={{ gridColumn:'1 / -1', marginTop:-8, fontSize:12, color:C.yellow }}>
               Esses valores entram como custo da cirurgia e vão aparecer em Contas a pagar / Saídas do Financeiro.
@@ -698,7 +716,7 @@ export function Sales({ data, setData, saveDataNow }) {
           </div>
           <div style={{ gridColumn:'1 / -1', display:'flex', gap:10, justifyContent:'flex-end', marginTop:8 }}>
             <Btn variant="ghost" onClick={() => setShowModal(false)}>Cancelar</Btn>
-            <Btn onClick={save} disabled={!form.patient && !form.patientId}>Salvar cirurgia</Btn>
+            <Btn onClick={save} disabled={!form.patient && !form.patientId}>Salvar {isProcedureRecord ? 'procedimento' : 'cirurgia'}</Btn>
           </div>
         </div>
       </Modal>

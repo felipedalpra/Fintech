@@ -90,7 +90,7 @@ const AREAS = [
       { title:'Agenda e produção', items:[
         { id:'calendar', label:'Agenda', icon:'calendar', hint:'Calendário de cirurgias e consultas' },
         { id:'consultations', label:'Consultas', icon:'consultations', hint:'Atendimentos e convênios' },
-        { id:'sales',         label:'Cirurgias', icon:'surgery',       hint:'Agenda e resultados' },
+        { id:'sales',         label:'Cirurgias e procedimentos', icon:'surgery', hint:'Agenda, produção e resultados' },
       ] },
     ],
   },
@@ -165,7 +165,7 @@ const TITLES = {
   dashboard:'Dashboard Executivo',
   'meu-dia':'Meu dia',
   plans:'Procedimentos',
-  sales:'Cirurgias',
+  sales:'Cirurgias e procedimentos',
   consultations:'Consultas',
   calendar:'Agenda',
   products:'Modeladores e Produtos Pós-Operatórios',

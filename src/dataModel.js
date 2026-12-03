@@ -27,10 +27,12 @@ export function normalizeData(data) {
     ? data.procedures.map(plan => ({
         ...plan,
         id:normalizeUuid(plan.id, 'procedure', procedureIdMap),
+        procedureType:plan.procedureType === 'procedure' ? 'procedure' : 'surgery',
       }))
     : Array.isArray(data?.plans)
       ? data.plans.map(plan => ({
           id:normalizeUuid(plan.id, 'procedure', procedureIdMap),
+          procedureType:'surgery',
           name:plan.name,
           price:plan.price || 0,
           durationHours:plan.durationHours || 3,
@@ -43,6 +45,7 @@ export function normalizeData(data) {
   const surgeries = Array.isArray(data?.surgeries)
     ? data.surgeries.map(item => ({
       ...item,
+      recordType:item.recordType === 'procedure' ? 'procedure' : 'surgery',
       invoiceIssuancePercent:item.invoiceIssuancePercent || 0,
       signalAmount:Number(item.signalAmount) || 0,
       signalDate:item.signalDate || '',

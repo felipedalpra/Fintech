@@ -15,6 +15,7 @@ create table if not exists public.procedures (
   color text,
   description text,
   checklist jsonb not null default '[]'::jsonb,
+  procedure_type text not null default 'surgery' check (procedure_type in ('surgery', 'procedure')),
   created_at timestamptz not null default timezone('utc', now())
 );
 
@@ -35,6 +36,7 @@ create table if not exists public.surgeries (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   procedure_id uuid references public.procedures(id) on delete set null,
+  record_type text not null default 'surgery' check (record_type in ('surgery', 'procedure')),
   patient text not null,
   total_value numeric(12,2) not null default 0,
   date date not null,
