@@ -887,7 +887,7 @@ export function Finance({ data, setData, saveDataNow, applyServerConfirmedData, 
       toast(Number(item.openInstallments || item.openInstallmentRows?.length || 1) === 1 ? 'Venda de produto marcada como recebida.' : 'Parcela da venda marcada como recebida.')
       return
     }
-    if (item.source === 'cirurgia' || item.source === 'consulta') {
+    if (item.source === 'cirurgia' || item.source === 'procedimento' || item.source === 'consulta') {
       setData(current => applyReceivableSettlement(current, item, selectedPaymentMethod, receivedDate))
       toast('Parcela marcada como recebida.')
       return
@@ -917,8 +917,8 @@ export function Finance({ data, setData, saveDataNow, applyServerConfirmedData, 
     setReceivablePaymentState(null)
   }
 
-  const receivableEditSourceMap = { cirurgia:data.surgeries, consulta:data.consultations, outra_receita:data.extraRevenues, venda_produto:data.productSales }
-  const receivableEditTypeMap = { cirurgia:'surgery', consulta:'consultation', outra_receita:'extra', venda_produto:'product-sale' }
+  const receivableEditSourceMap = { cirurgia:data.surgeries, procedimento:data.surgeries, consulta:data.consultations, outra_receita:data.extraRevenues, venda_produto:data.productSales }
+  const receivableEditTypeMap = { cirurgia:'surgery', procedimento:'surgery', consulta:'consultation', outra_receita:'extra', venda_produto:'product-sale' }
   const receivableActions = item => {
     const sourceRecord = (receivableEditSourceMap[item.source] || []).find(r => r.id === item.sourceId)
     const editType = receivableEditTypeMap[item.source]
@@ -929,7 +929,7 @@ export function Finance({ data, setData, saveDataNow, applyServerConfirmedData, 
         {editBtn}
         <Btn onClick={() => markReceivableAsPaid(item)} style={{ padding:'5px 12px', fontSize:12 }}>{item.source === 'outra_receita' ? 'Recebido' : 'Marcar recebido'}</Btn>
         {item.source === 'outra_receita' && <Btn variant="ghost" onClick={() => markReceivableAsPending(item)} style={{ padding:'5px 10px', fontSize:12 }}>Pendente</Btn>}
-        {['cirurgia', 'consulta', 'outra_receita', 'venda_produto'].includes(item.source) && <Btn variant="danger" onClick={() => requestReceivableRemoval(item)} style={{ padding:'5px 10px', fontSize:12 }}>{item.source === 'outra_receita' ? 'Excluir' : 'Cancelar'}</Btn>}
+        {['cirurgia', 'procedimento', 'consulta', 'outra_receita', 'venda_produto'].includes(item.source) && <Btn variant="danger" onClick={() => requestReceivableRemoval(item)} style={{ padding:'5px 10px', fontSize:12 }}>{item.source === 'outra_receita' ? 'Excluir' : 'Cancelar'}</Btn>}
         <BillingChargeButton item={item} />
       </div>
   }
@@ -1014,6 +1014,7 @@ export function Finance({ data, setData, saveDataNow, applyServerConfirmedData, 
   const requestReceivableRemoval = item => {
     const messages = {
       cirurgia:'Cancelar esta conta a receber? A cirurgia será preservada, mas o título financeiro deixará de aparecer como pendente.',
+      procedimento:'Cancelar esta conta a receber? O procedimento será preservado, mas o título financeiro deixará de aparecer como pendente.',
       consulta:'Cancelar esta conta a receber? A consulta será preservada, mas o título financeiro deixará de aparecer como pendente.',
       outra_receita:'Excluir esta receita adicional? Ela será removida do financeiro.',
       venda_produto:'Cancelar esta conta a receber? A venda será preservada, mas o título financeiro deixará de aparecer como pendente.',
@@ -1066,8 +1067,8 @@ export function Finance({ data, setData, saveDataNow, applyServerConfirmedData, 
         }
         setData(current => ({ ...current, extraRevenues:current.extraRevenues.filter(record => record.id !== sourceId) }))
         toast('Receita removida.', 'warning')
-      } else if (source === 'cirurgia' || source === 'consulta') {
-        const collection = source === 'cirurgia' ? 'surgeries' : 'consultations'
+      } else if (source === 'cirurgia' || source === 'procedimento' || source === 'consulta') {
+        const collection = source === 'consulta' ? 'consultations' : 'surgeries'
         setData(current => ({ ...current, [collection]:(current[collection] || []).map(record => record.id === sourceId ? { ...record, paymentStatus:'cancelado' } : record) }))
         toast('Conta a receber cancelada; o registro de origem foi preservado.', 'warning')
       } else if (source === 'venda_produto') {
@@ -1101,9 +1102,10 @@ export function Finance({ data, setData, saveDataNow, applyServerConfirmedData, 
     }
     if (confirmState.action === 'delete-entry') {
       const { origin, referenceId, sourceInstallmentNumber, ledgerInstallmentNumber } = confirmState
-      if (['cirurgia', 'consulta', 'venda_produto'].includes(origin)) {
+      if (['cirurgia', 'procedimento', 'consulta', 'venda_produto'].includes(origin)) {
         const config = {
           cirurgia:{ collection:'surgeries', totalField:'totalValue', paidStatus:'pago', receivedDateField:false, label:'cirurgia' },
+          procedimento:{ collection:'surgeries', totalField:'totalValue', paidStatus:'pago', receivedDateField:false, label:'procedimento' },
           consulta:{ collection:'consultations', totalField:'value', paidStatus:'pago', receivedDateField:false, label:'consulta' },
           venda_produto:{ collection:'productSales', totalField:'totalValue', paidStatus:'recebido', receivedDateField:true, label:'venda de produto' },
         }[origin]
@@ -1134,7 +1136,7 @@ export function Finance({ data, setData, saveDataNow, applyServerConfirmedData, 
         }
         const receiptDateField = config.receivedDateField ? 'receivedDate' : 'paymentDate'
         const { data:confirmed, error } = await supabase.rpc('reverse_receivable_installment', {
-          p_source_type:origin === 'cirurgia' ? 'surgery' : origin === 'consulta' ? 'consultation' : 'product_sale',
+            p_source_type:origin === 'cirurgia' || origin === 'procedimento' ? 'surgery' : origin === 'consulta' ? 'consultation' : 'product_sale',
           p_source_id:referenceId,
           p_source_installment_number:Number(sourceInstallmentNumber || 1),
           p_ledger_installment_number:Number(ledgerInstallmentNumber || 1),
@@ -1683,17 +1685,18 @@ export function Finance({ data, setData, saveDataNow, applyServerConfirmedData, 
         </Card>
 
         <RecordTable columns={['Data', 'Categoria', 'Descrição', 'Origem do contato', 'Valor', 'Documento fiscal', 'Ações']} sortableColumns={[0, 1, 3, 4]} pagerTestId="entries-pager" rows={filteredEntriesFinancial.map(item => {
-          const removable = ['cirurgia', 'consulta', 'outra_receita', 'venda_produto'].includes(item.origin)
+          const removable = ['cirurgia', 'procedimento', 'consulta', 'outra_receita', 'venda_produto'].includes(item.origin)
           const installmentLabel = item.installmentsTotal > 1 ? ` da parcela ${item.installmentDisplayNumber || item.installmentNumber}/${item.installmentsTotal}` : ''
-          const removeLabels = { cirurgia:'Estornar pgto', consulta:'Estornar pgto', outra_receita:'Remover', venda_produto:'Estornar pgto' }
+          const removeLabels = { cirurgia:'Estornar pgto', procedimento:'Estornar pgto', consulta:'Estornar pgto', outra_receita:'Remover', venda_produto:'Estornar pgto' }
           const messages = {
             cirurgia:`Estornar o recebimento${installmentLabel}? A cirurgia continuará cadastrada e somente esta parcela voltará para Contas a Receber.`,
+            procedimento:`Estornar o recebimento${installmentLabel}? O procedimento continuará cadastrado e somente esta parcela voltará para Contas a Receber.`,
             consulta:`Estornar o recebimento${installmentLabel}? A consulta continuará cadastrada e somente esta parcela voltará para Contas a Receber.`,
             outra_receita:'Remover esta receita adicional? Ela será excluída permanentemente.',
             venda_produto:`Estornar o recebimento${installmentLabel}? A venda continuará cadastrada e somente esta parcela voltará para Contas a Receber.`,
           }
-          const editTypeMap = { cirurgia:'surgery', consulta:'consultation', outra_receita:'extra', venda_produto:'product-sale' }
-          const sourceMap = { cirurgia:data.surgeries, consulta:data.consultations, outra_receita:data.extraRevenues, venda_produto:data.productSales }
+          const editTypeMap = { cirurgia:'surgery', procedimento:'surgery', consulta:'consultation', outra_receita:'extra', venda_produto:'product-sale' }
+          const sourceMap = { cirurgia:data.surgeries, procedimento:data.surgeries, consulta:data.consultations, outra_receita:data.extraRevenues, venda_produto:data.productSales }
           const editType = editTypeMap[item.origin]
           const sourceRecord = editType ? (sourceMap[item.origin] || []).find(r => r.id === item.referenceId) : null
           const protectedImport = isProtectedFinancialImportRow(sourceRecord)

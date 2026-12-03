@@ -28,6 +28,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Financeiro: receitas e parcelas originadas de procedimentos não cirúrgicos agora aparecem como “procedimento” (e não “cirurgia”) em descrição, origem e ações de recebimento/estorno (`src/financialMetrics.js`, `src/components/Finance.jsx`, `src/lib/receivablePaymentSettlement.js`).
+
 - Agenda e atendimentos: cidade agora inclui Porto Alegre, São Paulo, Rio de Janeiro e Belo Horizonte; os novos valores são normalizados e aparecem também nos filtros da Agenda (`src/lib/clinicalCalendar.js`, `src/dataModel.js`, `src/components/Calendar.jsx`).
 
 - Workspace Clínico: a leitura dos documentos agora tolera schema/cache parcial das colunas opcionais do Memed, preservando o índice clínico com as colunas base (`src/lib/clinicalWorkspaceIndexClient.js`).

@@ -77,12 +77,13 @@ function ledgerPresentation(entry, source, data) {
   const type = entry.source_type
   const patient = entry.party_name_snapshot || source?.patient || source?.patientName || 'Paciente não informado'
   const product = mapProduct(products, source?.productId)
+  const isProcedure = type === 'surgery' && source?.recordType === 'procedure'
 
   if (cost && type === 'surgery') {
     const procedure = mapProcedureName(procedures, source?.procedureId)
     const surgeryPatient = source?.patient || source?.patientName || patient
     const surgeryDate = formatReferenceDate(source?.date)
-    const referenceLabel = `Cirurgia: ${procedure} — ${surgeryPatient}${surgeryDate ? ` · ${surgeryDate}` : ''}`
+    const referenceLabel = `${isProcedure ? 'Procedimento' : 'Cirurgia'}: ${procedure} — ${surgeryPatient}${surgeryDate ? ` · ${surgeryDate}` : ''}`
     return {
       origin:'custo_cirurgico', source:'custo_cirurgico', category:entry.category || LEDGER_COMPONENT_CATEGORY[entry.source_component] || 'outros',
       description:`Custo cirúrgico - ${patient}`, accountDescription:`Custo cirúrgico - ${patient}`, referenceLabel,
@@ -93,7 +94,7 @@ function ledgerPresentation(entry, source, data) {
     description:`Custo NF consulta - ${patient}`, accountDescription:`Custo NF consulta - ${patient}`,
   }
   if (type === 'surgery') return {
-    origin:'cirurgia', source:'cirurgia', category:entry.category || 'cirurgia', description:`Cirurgia - ${patient}`,
+    origin:isProcedure ? 'procedimento' : 'cirurgia', source:isProcedure ? 'procedimento' : 'cirurgia', category:entry.category || (isProcedure ? 'procedimento' : 'cirurgia'), description:`${isProcedure ? 'Procedimento' : 'Cirurgia'} - ${patient}`,
     accountDescription:mapProcedureName(procedures, source?.procedureId),
   }
   if (type === 'consultation') return {

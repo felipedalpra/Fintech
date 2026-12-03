@@ -37,7 +37,7 @@ export function settleReceivableInstallment(record, account, selectedPaymentMeth
   }
 }
 
-const SOURCE_COLLECTION = { cirurgia:'surgeries', consulta:'consultations' }
+const SOURCE_COLLECTION = { cirurgia:'surgeries', procedimento:'surgeries', consulta:'consultations' }
 
 // Escopo intencionalmente restrito a cirurgia/consulta: são as únicas origens
 // que aparecem na ficha do paciente. Recorrência/outra_receita/venda_produto
