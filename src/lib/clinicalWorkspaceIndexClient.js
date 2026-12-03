@@ -17,6 +17,24 @@ const SOURCE_QUERIES = [
   ['encounters', (ownerId, from, to) => supabase.from('clinical_encounters').select('id,patient_id,source_type,source_id,status,started_at,last_saved_at,finalized_at,created_at,updated_at').eq('user_id', ownerId).order('last_saved_at', { ascending:false }).range(from, to)],
 ]
 
+const LEGACY_DOCUMENTS_SELECT = 'id,patient_id,patient_name,patient_cpf,patient_address,document_type,issue_date,document_data,author_name,author_registration,author_council,issuer_contact,issuer_address,clinic_name,clinic_logo_data_url,created_at,source_asset_id,created_by'
+
+async function loadDocumentsPage(ownerId, from, to) {
+  const documentsQuery = SOURCE_QUERIES.find(([key]) => key === 'documents')[1]
+  const current = await documentsQuery(ownerId, from, to)
+  if (!current.error) return current
+
+  // The Memed columns are additive. During a partial migration or while the
+  // PostgREST schema cache is catching up, keep the existing clinical index
+  // readable instead of marking every clinical tab as unavailable.
+  return supabase.from('clinical_documents')
+    .is('archived_at', null)
+    .select(LEGACY_DOCUMENTS_SELECT)
+    .eq('user_id', ownerId)
+    .order('id')
+    .range(from, to)
+}
+
 export const emptyClinicalWorkspaceSources = () => ({
   ...Object.fromEntries(SOURCE_QUERIES.map(([key]) => [key, []])),
   unavailableSources:[],
@@ -25,7 +43,9 @@ export const emptyClinicalWorkspaceSources = () => ({
 export async function loadClinicalWorkspaceSources(ownerId) {
   const entries = await Promise.all(SOURCE_QUERIES.map(async ([key, query]) => {
     try {
-      const result = await collectClinicalWorkspacePages((from, to) => query(ownerId, from, to))
+      const result = await collectClinicalWorkspacePages((from, to) => key === 'documents'
+        ? loadDocumentsPage(ownerId, from, to)
+        : query(ownerId, from, to))
       if (result.error) {
         console.error(`[SurgiMetrics] fonte clínica indisponível: ${key}`, result.error)
         return [key, [], true]
