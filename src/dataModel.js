@@ -1,5 +1,7 @@
 import { normalizeChartAccount } from './lib/chartOfAccounts.js'
 
+const SUPPORTED_CITIES = ['goiania', 'brasilia', 'porto_alegre', 'sao_paulo', 'rio_de_janeiro', 'belo_horizonte']
+
 export function createEmptyData() {
   return {
     procedures: [],
@@ -52,7 +54,7 @@ export function normalizeData(data) {
       signalPaymentMethod:item.signalPaymentMethod || 'pix',
       thirdPartyPassthroughValue:Number(item.thirdPartyPassthroughValue) || 0,
       customProcedureName:item.customProcedureName ? String(item.customProcedureName).trim() || null : null,
-      city:['goiania', 'brasilia'].includes(item.city) ? item.city : null,
+      city:SUPPORTED_CITIES.includes(item.city) ? item.city : null,
       locationDetail:item.locationDetail ? String(item.locationDetail).trim() : '',
       instrumentationCost:Number(item.instrumentationCost) || 0,
       prosthesisCost:Number(item.prosthesisCost) || 0,
@@ -96,7 +98,7 @@ export function normalizeData(data) {
     consultations: Array.isArray(data?.consultations) ? data.consultations.map(item => ({
       ...item,
       invoiceIssuancePercent:item.invoiceIssuancePercent || 0,
-      city:['goiania', 'brasilia'].includes(item.city) ? item.city : null,
+      city:SUPPORTED_CITIES.includes(item.city) ? item.city : null,
       locationDetail:item.locationDetail ? String(item.locationDetail).trim() : '',
       id:normalizeUuid(item.id, 'consultation'),
       competenceDate:item.competenceDate || item.date || '',

@@ -411,7 +411,7 @@ export function Calendar({ data, setData, saveDataNow, google }) {
   const [searchOpen, setSearchOpen] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 820)
   const [visibleTypes, setVisibleTypes] = useState(['consultation', 'surgery', 'google'])
-  const [visibleCities, setVisibleCities] = useState(['goiania', 'brasilia', 'sem_cidade'])
+  const [visibleCities, setVisibleCities] = useState([...CITY_OPTIONS.map(item => item.value), 'sem_cidade'])
   const [googleEvents, setGoogleEvents] = useState([])
   const [selectedEvent, setSelectedEvent] = useState(null)
   const [editorOpen, setEditorOpen] = useState(false)
@@ -476,11 +476,10 @@ export function Calendar({ data, setData, saveDataNow, google }) {
   // não existir (ver spec cidade-local-agenda), não tem city próprio pra classificar.
   const cityCounts = useMemo(() => {
     const local = allEvents.filter(event => event.type !== 'google')
-    return {
-      goiania:local.filter(event => event.city === 'goiania').length,
-      brasilia:local.filter(event => event.city === 'brasilia').length,
-      sem_cidade:local.filter(event => !event.city).length,
-    }
+    return Object.fromEntries([
+      ...CITY_OPTIONS.map(city => [city.value, local.filter(event => event.city === city.value).length]),
+      ['sem_cidade', local.filter(event => !event.city).length],
+    ])
   }, [allEvents])
 
   useEffect(() => {
@@ -699,8 +698,7 @@ export function Calendar({ data, setData, saveDataNow, google }) {
           <div className="cal-filters">
             <strong>Cidade</strong>
             {[
-              ['goiania', 'Goiânia', cityCounts.goiania],
-              ['brasilia', 'Brasília', cityCounts.brasilia],
+              ...CITY_OPTIONS.map(city => [city.value, city.label, cityCounts[city.value]]),
               ['sem_cidade', 'Cidade a definir', cityCounts.sem_cidade],
             ].map(([city, label, count]) => (
               <label key={city} className="cal-filter">

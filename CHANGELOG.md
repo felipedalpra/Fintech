@@ -28,6 +28,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Agenda e atendimentos: cidade agora inclui Porto Alegre, São Paulo, Rio de Janeiro e Belo Horizonte; os novos valores são normalizados e aparecem também nos filtros da Agenda (`src/lib/clinicalCalendar.js`, `src/dataModel.js`, `src/components/Calendar.jsx`).
+
 - Workspace Clínico: a leitura dos documentos agora tolera schema/cache parcial das colunas opcionais do Memed, preservando o índice clínico com as colunas base (`src/lib/clinicalWorkspaceIndexClient.js`).
 - Workspace Clínico: o fallback dos documentos não depende mais da coluna opcional de anexos `source_asset_id`, evitando que uma migration de assinatura ausente mantenha todas as abas clínicas em estado incompleto (`src/lib/clinicalWorkspaceIndexClient.js`).
 - Workspace Clínico: corrigida a ordem da consulta de documentos para aplicar `select()` antes do filtro `is()`, evitando falha em runtime no cliente Supabase (`src/lib/clinicalWorkspaceIndexClient.js`).

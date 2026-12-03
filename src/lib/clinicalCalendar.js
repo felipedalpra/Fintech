@@ -132,6 +132,10 @@ export function calendarEventLabel(type) {
 export const CITY_OPTIONS = [
   { value:'goiania', label:'Goiânia', color:'#22C55E' },
   { value:'brasilia', label:'Brasília', color:'#A855F7' },
+  { value:'porto_alegre', label:'Porto Alegre', color:'#0EA5E9' },
+  { value:'sao_paulo', label:'São Paulo', color:'#F97316' },
+  { value:'rio_de_janeiro', label:'Rio de Janeiro', color:'#EC4899' },
+  { value:'belo_horizonte', label:'Belo Horizonte', color:'#EAB308' },
 ]
 
 export function calendarCityColor(city) {
