@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { chunkWhatsAppMessageIds, mergeWhatsAppMessageRows, reconcileWhatsAppMessageRows, reconcileWhatsAppMessageWindow, removeWhatsAppMessageRow, whatsappLoadIsCurrent, whatsappNumberScopeChanged, WHATSAPP_REALTIME_FALLBACK_POLL_MS } from '../../src/lib/whatsappInboxSync.js'
+import { chunkWhatsAppMessageIds, historicalPageTargetsConversation, mergeWhatsAppMessageRows, reconcileWhatsAppMessageRows, reconcileWhatsAppMessageWindow, removeWhatsAppMessageRow, whatsappLoadIsCurrent, whatsappNumberScopeChanged, WHATSAPP_REALTIME_FALLBACK_POLL_MS } from '../../src/lib/whatsappInboxSync.js'
 
 test('mescla atualizações pontuais sem descartar histórico nem joins já carregados', () => {
   const current = [
@@ -64,6 +64,16 @@ test('saúde do número não recarrega histórico, mas reatribuição recarrega'
     new:{ ...previous, assigned_user_id:'member-b' },
   })).toBe(true)
   expect(whatsappNumberScopeChanged(previous, { eventType:'DELETE', old:previous })).toBe(true)
+})
+
+test('carga histórica de outra conversa não arma restauração de scroll da conversa aberta', () => {
+  const keyOf = row => row.key
+  const pageDeOutraConversa = [{ key:'numero-1:contato:5511999990000' }]
+  const pageDaConversaAberta = [{ key:'numero-1:contato:5511988880000' }]
+
+  expect(historicalPageTargetsConversation(pageDeOutraConversa, 'numero-1:contato:5511988880000', keyOf)).toBe(false)
+  expect(historicalPageTargetsConversation(pageDaConversaAberta, 'numero-1:contato:5511988880000', keyOf)).toBe(true)
+  expect(historicalPageTargetsConversation(pageDeOutraConversa, null, keyOf)).toBe(false)
 })
 
 test('resposta iniciada antes da revogação ou de carga mais nova é descartada', () => {

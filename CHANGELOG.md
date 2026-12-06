@@ -28,6 +28,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- WhatsApp (Inbox): corrigido o scroll que pulava sozinho ao abrir uma conversa com bastante histórico. O carregamento em segundo plano de mensagens antigas de outras conversas/números armava uma restauração de posição de scroll (`pendingScrollRestoreRef`) sem checar se a página carregada pertencia à conversa aberta; quando essa referência era consumida por uma mudança não relacionada (ex.: mensagem nova em tempo real), o scroll saltava para uma posição errada. Agora a restauração só é armada quando a página de histórico realmente pertence à conversa aberta, e só é aplicada se a conversa ainda for a mesma no momento do consumo (`src/lib/whatsappInboxSync.js`, `src/components/WhatsAppInbox.jsx`; cobertura em `tests/unit/whatsappInboxSync.spec.js`).
+
 - Financeiro: receitas e parcelas originadas de procedimentos não cirúrgicos agora aparecem como “procedimento” (e não “cirurgia”) em descrição, origem e ações de recebimento/estorno (`src/financialMetrics.js`, `src/components/Finance.jsx`, `src/lib/receivablePaymentSettlement.js`).
 
 - Agenda e atendimentos: cidade agora inclui Porto Alegre, São Paulo, Rio de Janeiro e Belo Horizonte; os novos valores são normalizados e aparecem também nos filtros da Agenda (`src/lib/clinicalCalendar.js`, `src/dataModel.js`, `src/components/Calendar.jsx`).

@@ -56,3 +56,8 @@ export function whatsappLoadIsCurrent(started, current) {
     && started.scopeGeneration === current.scopeGeneration
     && (started.requestId == null || started.requestId === current.requestId)
 }
+
+export function historicalPageTargetsConversation(rows, currentConversationKey, keyOf) {
+  if (!currentConversationKey) return false
+  return (rows || []).some(row => keyOf(row) === currentConversationKey)
+}
