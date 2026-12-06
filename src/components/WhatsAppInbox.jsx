@@ -14,7 +14,7 @@ import { applyConversationFilters, createSavedReply, loadConversationStates, loa
 import { isWhatsAppNumberAvailable } from '../lib/whatsappNumberAvailability.js'
 import { buildWhatsAppNumberHealth, healthAgeLabel } from '../lib/whatsappHealth.js'
 import { normalizeWhatsAppPresence, whatsappPresenceLabel } from '../lib/whatsappPresence.js'
-import { chunkWhatsAppMessageIds, historicalPageTargetsConversation, mergeWhatsAppMessageRows, reconcileWhatsAppMessageRows, reconcileWhatsAppMessageWindow, removeWhatsAppMessageRow, whatsappLoadIsCurrent, whatsappNumberScopeChanged, WHATSAPP_REALTIME_BATCH_MS, WHATSAPP_REALTIME_FALLBACK_POLL_MS } from '../lib/whatsappInboxSync.js'
+import { chunkWhatsAppMessageIds, historicalPageTargetsConversation, mergeWhatsAppMessageRows, reconcileWhatsAppMessageRows, reconcileWhatsAppMessageWindow, removeWhatsAppMessageRow, shouldStartHistoricalLoad, whatsappLoadIsCurrent, whatsappNumberScopeChanged, WHATSAPP_REALTIME_BATCH_MS, WHATSAPP_REALTIME_FALLBACK_POLL_MS } from '../lib/whatsappInboxSync.js'
 import './WhatsAppInbox.css'
 
 const EMOJI_GROUPS = [
@@ -48,15 +48,21 @@ async function selectWhatsAppMessages(configureQuery) {
 }
 
 async function selectMessageWindow(availableNumbers) {
-  const results = availableNumbers.length
-    ? await Promise.all([
-        ...availableNumbers.map(number => selectWhatsAppMessages(query => query.eq('whatsapp_number_id', number.id).order('created_at', { ascending:false }).limit(500))),
-        selectWhatsAppMessages(query => query.is('whatsapp_number_id', null).order('created_at', { ascending:false }).limit(100)),
-      ])
-    : [await selectWhatsAppMessages(query => query.order('created_at', { ascending:false }).limit(500))]
+  const scopes = availableNumbers.length
+    ? [...availableNumbers.map(number => ({ id:number.id, limit:500 })), { id:null, limit:100 }]
+    : [{ id:null, limit:500 }]
+  const results = await Promise.all(scopes.map(scope => selectWhatsAppMessages(query => {
+    const scoped = scope.id ? query.eq('whatsapp_number_id', scope.id) : query.is('whatsapp_number_id', null)
+    return scoped.order('created_at', { ascending:false }).limit(scope.limit)
+  })))
   const error = results.find(result => result.error)?.error || null
   const rows = error ? [] : Array.from(new Map(results.flatMap(result => result.data || []).map(message => [message.id, message])).values())
-  return { rows:rows.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)), error }
+  // Um scope "capped" devolveu exatamente o limite pedido: pode haver histórico mais
+  // antigo fora desta janela, que não deve ser tratado como removido ao reconciliar.
+  const cappedScopeIds = error ? new Set() : new Set(
+    scopes.filter((scope, index) => (results[index].data?.length || 0) === scope.limit).map(scope => scope.id),
+  )
+  return { rows:rows.sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at)), error, cappedScopeIds }
 }
 
 function messageScopeRows(rows, numberId) {
@@ -226,9 +232,15 @@ export function WhatsAppInbox() {
   const fullLoadRequestRef = useRef(0)
   const messageWindowRequestRef = useRef(0)
   const historicalLoadRequestRef = useRef(0)
+  const historicalLoadScopeRef = useRef(-1)
   activeOwnerIdRef.current = ownerId
 
   const startHistoricalLoad = useCallback((availableNumbers, initialRows, scopeGeneration) => {
+    // O backfill completo já roda uma vez por scope (ownerId/números); repeti-lo a cada
+    // refresh de 30s é trabalho redundante (e multiplica o risco de erro de rede) sem
+    // trazer histórico novo, já que o realtime cobre inserções/edições depois disso.
+    if (!shouldStartHistoricalLoad(historicalLoadScopeRef.current, scopeGeneration)) return Promise.resolve()
+    historicalLoadScopeRef.current = scopeGeneration
     const historicalRequest = ++historicalLoadRequestRef.current
     setHistoricalLoading(true)
     return loadOlderConversationPages(availableNumbers, initialRows, rows => {
@@ -240,6 +252,7 @@ export function WhatsAppInbox() {
       }
       setMessages(currentRows => mergeWhatsAppMessageRows(currentRows, rows))
     }).catch(nextError => {
+      if (historicalLoadScopeRef.current === scopeGeneration) historicalLoadScopeRef.current = -1
       if (historicalRequest === historicalLoadRequestRef.current && scopeGeneration === scopeGenerationRef.current) {
         setError(`Não foi possível carregar todo o histórico de conversas: ${nextError.message}`)
       }
@@ -277,6 +290,7 @@ export function WhatsAppInbox() {
             messageWindow.rows,
             messageChangedVersionRef.current,
             versionAtLoadStart,
+            messageWindow.cappedScopeIds,
           ))
         }
         setNumbers(availableNumbers)
@@ -322,6 +336,7 @@ export function WhatsAppInbox() {
         result.rows,
         messageChangedVersionRef.current,
         versionAtLoadStart,
+        result.cappedScopeIds,
       ))
       startHistoricalLoad(numbersRef.current, result.rows, scopeGeneration)
     }
