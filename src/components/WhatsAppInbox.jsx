@@ -14,7 +14,7 @@ import { applyConversationFilters, createSavedReply, loadConversationStates, loa
 import { isWhatsAppNumberAvailable } from '../lib/whatsappNumberAvailability.js'
 import { buildWhatsAppNumberHealth, healthAgeLabel } from '../lib/whatsappHealth.js'
 import { normalizeWhatsAppPresence, whatsappPresenceLabel } from '../lib/whatsappPresence.js'
-import { chunkWhatsAppMessageIds, mergeWhatsAppMessageRows, reconcileWhatsAppMessageRows, reconcileWhatsAppMessageWindow, removeWhatsAppMessageRow, whatsappLoadIsCurrent, whatsappNumberScopeChanged, WHATSAPP_REALTIME_BATCH_MS, WHATSAPP_REALTIME_FALLBACK_POLL_MS } from '../lib/whatsappInboxSync.js'
+import { chunkWhatsAppMessageIds, historicalPageTargetsConversation, mergeWhatsAppMessageRows, reconcileWhatsAppMessageRows, reconcileWhatsAppMessageWindow, removeWhatsAppMessageRow, whatsappLoadIsCurrent, whatsappNumberScopeChanged, WHATSAPP_REALTIME_BATCH_MS, WHATSAPP_REALTIME_FALLBACK_POLL_MS } from '../lib/whatsappInboxSync.js'
 import './WhatsAppInbox.css'
 
 const EMOJI_GROUPS = [
@@ -234,8 +234,9 @@ export function WhatsAppInbox() {
     return loadOlderConversationPages(availableNumbers, initialRows, rows => {
       if (historicalRequest !== historicalLoadRequestRef.current || scopeGeneration !== scopeGenerationRef.current) return
       const container = messagesRef.current
-      if (container && currentConversationRef.current && container.scrollHeight > container.clientHeight) {
-        pendingScrollRestoreRef.current = { scrollHeight:container.scrollHeight, scrollTop:container.scrollTop }
+      if (container && currentConversationRef.current && container.scrollHeight > container.clientHeight
+        && historicalPageTargetsConversation(rows, currentConversationRef.current, conversationKey)) {
+        pendingScrollRestoreRef.current = { key:currentConversationRef.current, scrollHeight:container.scrollHeight, scrollTop:container.scrollTop }
       }
       setMessages(currentRows => mergeWhatsAppMessageRows(currentRows, rows))
     }).catch(nextError => {
@@ -659,9 +660,11 @@ export function WhatsAppInbox() {
     if (!container) return
     const restore = pendingScrollRestoreRef.current
     if (restore) {
-      container.scrollTop = container.scrollHeight - restore.scrollHeight + restore.scrollTop
       pendingScrollRestoreRef.current = null
-      return
+      if (restore.key === selectedPhone) {
+        container.scrollTop = container.scrollHeight - restore.scrollHeight + restore.scrollTop
+        return
+      }
     }
     const openedConversation = autoScrollConversationRef.current === selectedPhone
     const distanceFromBottom = container.scrollHeight - container.clientHeight - container.scrollTop
@@ -708,7 +711,7 @@ export function WhatsAppInbox() {
   async function loadOlderMessages() {
     if (!current || loadingOlder || !hasOlder || !thread.length) return
     const container = messagesRef.current
-    pendingScrollRestoreRef.current = container ? { scrollHeight:container.scrollHeight, scrollTop:container.scrollTop } : null
+    pendingScrollRestoreRef.current = container ? { key:current.key, scrollHeight:container.scrollHeight, scrollTop:container.scrollTop } : null
     setOlderConversationKey(current.key)
     setLoadingOlder(true); setError(null)
     const oldestTimestamp = thread[0].created_at
