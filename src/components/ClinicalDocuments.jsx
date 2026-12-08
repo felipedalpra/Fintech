@@ -177,10 +177,13 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
         setSignatureEvidenceAvailable(signatures.available)
         setStatus('ready')
       })
-      .catch(() => {
+      .catch((loadError) => {
         if (!active) return
         setStatus('error')
-        setError('Não foi possível carregar os documentos clínicos.')
+        console.error('[SurgiMetrics] erro ao carregar documentos clínicos', loadError)
+        setError(loadError?.message
+          ? `Não foi possível carregar os documentos clínicos. ${loadError.message}`
+          : 'Não foi possível carregar os documentos clínicos.')
       })
     return () => { active = false }
   }, [patient.id, ownerId, reloadToken])
@@ -391,19 +394,7 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
   }
 
   async function retryLoad() {
-    setStatus('loading')
-    setError('')
-    try {
-      const fresh = await fetchDocumentBundle(patient.id, ownerId)
-      setRecords(fresh.documents)
-      setSignatureByDocument(latestAttemptByDocument(fresh.signatures.attempts))
-      setSignatureIntegration(fresh.signatures.integration)
-      setSignatureEvidenceAvailable(fresh.signatures.available)
-      setStatus('ready')
-    } catch {
-      setStatus('error')
-      setError('Não foi possível carregar os documentos clínicos.')
-    }
+    setReloadToken(value => value + 1)
   }
 
   function print(record) {
@@ -415,7 +406,10 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
 
   if (status === 'loading') return <div className="clinical-loading">Carregando exames e receitas…</div>
   if (status === 'error') {
-    return <div className="clinical-empty-panel" role="alert"><strong>{error}</strong><Btn variant="ghost" onClick={retryLoad}>Tentar carregar novamente</Btn></div>
+    return <div className="clinical-empty-panel" role="alert">
+      <strong>{error}</strong>
+      <Btn variant="ghost" onClick={retryLoad}>Tentar carregar novamente</Btn>
+    </div>
   }
 
   if (editingType && form) {
