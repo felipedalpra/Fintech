@@ -28,6 +28,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Clínico → Prescrição: corrigida a consulta de documentos para aplicar `select()` antes do filtro `is('archived_at', null)`, evitando o erro de runtime `K.from(...).is is not a function` (`src/components/ClinicalDocuments.jsx`).
+
 - Clínico → Atendimentos: corrigido o botão “Retomar” quando o usuário já estava na rota do atendimento; o estado anterior agora é limpo e o atendimento é carregado novamente mesmo sem mudança visual de URL (`src/components/ClinicalRecords.jsx`).
 
 - Clínico → Prescrição: o botão “Tentar carregar novamente” agora reinicia o carregamento completo dos documentos e registra/exibe a mensagem técnica retornada pelo Supabase quando a consulta falha, evitando um estado visual sem resposta (`src/components/ClinicalDocuments.jsx`).

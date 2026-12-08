@@ -34,11 +34,11 @@ const { EXAM_REQUEST, SIMPLE_PRESCRIPTION } = CLINICAL_DOCUMENT_TYPES
 async function fetchDocuments(patientId, ownerId) {
   const { data, error } = await supabase
     .from('clinical_documents')
-    .is('archived_at', null)
     .select('*')
     .eq('patient_id', patientId)
     .eq('user_id', ownerId)
     .in('document_type', [EXAM_REQUEST, SIMPLE_PRESCRIPTION, 'memed_prescription'])
+    .is('archived_at', null)
     // Arquivado some das telas, mas permanece integro no banco: documento de
     // prontuario nao e apagado (CFM/LGPD).
     .order('created_at', { ascending:false })
