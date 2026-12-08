@@ -28,6 +28,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Memed: a renovação do token agora tenta primeiro o `provider_user_id` canônico retornado pela Memed e usa o `external_id` como fallback, evitando que um vínculo salvo seja considerado inválido quando os dois identificadores têm formatos diferentes (`api/_lib/memed.js`).
+
 - Configurações → Memed: quando o vínculo local do prescritor está salvo, mas o identificador não é mais reconhecido pela homologação, a tela agora permite trocar/atualizar o prescritor sem intervenção manual no banco (`src/components/MemedIntegrationSettings.jsx`).
 
 - Clínico → Prescrição: corrigida a consulta de documentos para aplicar `select()` antes do filtro `is('archived_at', null)`, evitando o erro de runtime `K.from(...).is is not a function` (`src/components/ClinicalDocuments.jsx`).
