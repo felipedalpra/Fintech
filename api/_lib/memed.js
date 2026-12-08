@@ -39,6 +39,12 @@ function integrationError(message, statusCode = 502, publicCode = 'MEMED_PROVIDE
   return Object.assign(new Error(message), { statusCode, publicCode })
 }
 
+function maskIdentifier(value) {
+  const text = String(value || '')
+  if (text.length <= 8) return '***'
+  return `${text.slice(0, 4)}…${text.slice(-4)}`
+}
+
 async function memedRequest(path, { method = 'GET', token = '', body, bearer = false } = {}) {
   const value = config()
   if (!value.apiKey || !value.secretKey) throw integrationError('Integração Memed não configurada.', 503, 'MEMED_NOT_CONFIGURED')
@@ -85,15 +91,27 @@ async function findLinkedMemedPrescriber(linked) {
     .map(value => String(value || '').trim())
     .filter(Boolean))]
   let lastError = null
+  const attempts = []
   for (const identifier of identifiers) {
     try {
       const prescriber = await findMemedPrescriber(identifier)
       if (prescriber?.token) return prescriber
+      attempts.push({ identifier:maskIdentifier(identifier), result:'token_missing' })
     } catch (error) {
       lastError = error
+      attempts.push({ identifier:maskIdentifier(identifier), result:error?.publicCode || 'provider_error' })
     }
   }
-  if (lastError) throw lastError
+  console.warn('[Memed] prescritor não localizado', {
+    environment:config().environment,
+    apiHost:new URL(config().apiUrl).host,
+    attempts,
+  })
+  if (lastError) throw integrationError(
+    `A Memed não localizou o prescritor pelos identificadores vinculados (${attempts.map(attempt => attempt.identifier).join(', ')}).`,
+    422,
+    'MEMED_PRESCRIBER_LOOKUP_FAILED',
+  )
   return null
 }
 
