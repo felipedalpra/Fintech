@@ -13,5 +13,6 @@ async function call(mode, body = {}) {
 
 export const getMemedStatus = () => call('status')
 export const linkMemedPrescriber = identifier => call('link', { identifier })
+export const createMemedPrescriber = prescriber => call('create', { prescriber })
 export const getMemedToken = () => call('token')
 export const recordMemedEvent = (payload) => call('event', payload)

@@ -617,7 +617,7 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
           })}
         </div>
       )}
-      {memedOpen && <MemedPrescriptionPanel patient={patient} encounterId={encounterId} scriptUrl={memedStatus.integration?.scriptUrl} onClose={() => setMemedOpen(false)} onRecorded={async () => { setMemedOpen(false); const fresh = await fetchDocumentBundle(patient.id, ownerId); setRecords(fresh.documents); Promise.resolve(onDocumentCreated?.()).catch(() => {}) }} />}
+      {memedOpen && <MemedPrescriptionPanel patient={patient} encounterId={encounterId} scriptUrl={memedStatus.integration?.scriptUrl} environment={memedStatus.integration?.environment} profile={profile} clinicName={clinicName} onClose={() => setMemedOpen(false)} onRecorded={async () => { setMemedOpen(false); const fresh = await fetchDocumentBundle(patient.id, ownerId); setRecords(fresh.documents); Promise.resolve(onDocumentCreated?.()).catch(() => {}) }} />}
     </div>
   )
 }

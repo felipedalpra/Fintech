@@ -28,6 +28,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Homologação: o endpoint de perfil seguro agora registra somente diagnósticos técnicos sanitizados e devolve um código interno seguro para diferenciar configuração de criptografia, autenticação administrativa do Supabase, schema e permissões, sem expor chaves ou dados do perfil (`api/secure-profile.js`).
+
 - WhatsApp (Inbox): corrigido o "some e recarrega" do histórico de mensagens. O refresh periódico (polling de 30s e outros gatilhos) reconciliava as mensagens em memória contra uma janela recente limitada (até 500 por número) e descartava, a cada ciclo, todo o histórico mais antigo já carregado em segundo plano — por isso a conversa parecia carregar e depois perder mensagens antigas, exigindo recarregar de novo. Além disso, o backfill completo do histórico era reiniciado do zero a cada refresh (mesmo sem mudança real de escopo), multiplicando consultas simultâneas e o risco de erro. Agora a reconciliação preserva mensagens mais antigas que a janela buscada quando o número está no limite da consulta (só remove o que realmente sumiu dentro do intervalo coberto), e o backfill completo só roda uma vez por escopo (dono/números), recomeçando apenas quando o escopo muda de verdade (`src/lib/whatsappInboxSync.js`, `src/components/WhatsAppInbox.jsx`; cobertura em `tests/unit/whatsappInboxSync.spec.js`).
 
 - WhatsApp (Inbox): corrigido o scroll que pulava sozinho ao abrir uma conversa com bastante histórico. O carregamento em segundo plano de mensagens antigas de outras conversas/números armava uma restauração de posição de scroll (`pendingScrollRestoreRef`) sem checar se a página carregada pertencia à conversa aberta; quando essa referência era consumida por uma mudança não relacionada (ex.: mensagem nova em tempo real), o scroll saltava para uma posição errada. Agora a restauração só é armada quando a página de histórico realmente pertence à conversa aberta, e só é aplicada se a conversa ainda for a mesma no momento do consumo (`src/lib/whatsappInboxSync.js`, `src/components/WhatsAppInbox.jsx`; cobertura em `tests/unit/whatsappInboxSync.spec.js`).
@@ -1628,3 +1630,4 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 - ...
+- **Memed — homologação alinhada à documentação oficial**: o ambiente de homologação passa a usar o script oficial, permite cadastrar e vincular um prescritor de teste pelo backend, preserva as chaves fora do frontend, inicializa o módulo com script único e configura o local de trabalho antes da prescrição. (`api/_lib/memed.js`, `src/components/MemedIntegrationSettings.jsx`, `src/components/MemedPrescriptionPanel.jsx`.)

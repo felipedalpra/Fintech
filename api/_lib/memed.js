@@ -2,11 +2,12 @@ import crypto from 'crypto'
 import { getAdminSupabase, getAuthenticatedUser } from './secureProfile.js'
 
 const DEFAULT_API_URL = 'https://integrations.api.memed.com.br/v1'
-const DEFAULT_SCRIPT_URL = 'https://cdn.memed.com.br/scripts/mdhub.js'
+const DEFAULT_SCRIPT_URL = 'https://integrations.memed.com.br/modulos/plataforma.sinapse-prescricao/build/sinapse-prescricao.min.js'
 
 function config() {
   return {
     enabled: process.env.MEMED_ENABLED === 'true',
+    environment: String(process.env.MEMED_ENVIRONMENT || 'producao').trim().toLowerCase(),
     apiUrl: String(process.env.MEMED_API_URL || DEFAULT_API_URL).replace(/\/$/, ''),
     scriptUrl: process.env.MEMED_SCRIPT_URL || DEFAULT_SCRIPT_URL,
     apiKey: process.env.MEMED_API_KEY || '',
@@ -23,7 +24,7 @@ function csv(value) {
 
 export function memedPublicConfig() {
   const value = config()
-  return { available: value.enabled && Boolean(value.apiKey && value.secretKey), scriptUrl:value.scriptUrl }
+  return { available: value.enabled && Boolean(value.apiKey && value.secretKey), environment:value.environment, scriptUrl:value.scriptUrl }
 }
 
 export function isMemedEnabledFor({ clinicId, professionalId } = {}) {
@@ -153,6 +154,21 @@ export async function memedPrescriberAction(req) {
     if (error) throw error
     return { integration:memedPublicConfig(), prescriber:data, token:prescriber.token, providerProfile:{ name:prescriber.nome, surname:prescriber.sobrenome, cpf:prescriber.cpf, crm:prescriber.crm, uf:prescriber.uf } }
   }
+  if (action === 'create') {
+    const value = config()
+    if (value.environment !== 'homologacao') throw integrationError('O cadastro automático de prescritor está disponível somente na homologação.', 403, 'MEMED_HOMOLOGATION_ONLY')
+    const attributes = normalizePrescriberAttributes(req.body?.prescriber || {})
+    const prescriber = await createMemedPrescriber(attributes)
+    if (!prescriber?.token) throw integrationError('A Memed não retornou um token válido para o prescritor cadastrado.', 502, 'MEMED_TOKEN_MISSING')
+    const externalId = String(prescriber.external_id || attributes.external_id)
+    const { data, error } = await admin.from('memed_prescribers').upsert({
+      user_id:scope.ownerId, clinic_id:scope.clinicId, professional_user_id:user.id,
+      external_id:externalId, provider_user_id:prescriber.id ? String(prescriber.id) : null,
+      status:'linked', last_synced_at:new Date().toISOString(), updated_at:new Date().toISOString(),
+    }, { onConflict:'user_id,professional_user_id' }).select('professional_user_id, external_id, provider_user_id, status, last_synced_at').single()
+    if (error) throw error
+    return { integration:memedPublicConfig(), prescriber:data, providerProfile:{ name:prescriber.nome, surname:prescriber.sobrenome, cpf:prescriber.cpf, crm:prescriber.crm, uf:prescriber.uf } }
+  }
   if (action === 'token') {
     const { data:linked } = await admin.from('memed_prescribers').select('external_id').eq('user_id', scope.ownerId).eq('professional_user_id', user.id).maybeSingle()
     if (!linked?.external_id) throw integrationError('Vincule a conta Memed antes de abrir a prescrição.', 409, 'MEMED_PRESCRIBER_NOT_LINKED')
@@ -162,6 +178,31 @@ export async function memedPrescriberAction(req) {
   }
   if (action === 'event') return recordMemedPrescriptionEvent({ req, user, scope, admin })
   throw integrationError('Ação Memed inválida.', 400, 'MEMED_ACTION_INVALID')
+}
+
+function normalizePrescriberAttributes(raw = {}) {
+  const attributes = {
+    nome:String(raw.nome || '').trim(),
+    sobrenome:String(raw.sobrenome || '').trim(),
+    cpf:String(raw.cpf || '').replace(/\D/g, ''),
+    data_nascimento:String(raw.data_nascimento || '').trim(),
+    sexo:String(raw.sexo || '').trim().toUpperCase(),
+    crm:String(raw.crm || '').replace(/\D/g, ''),
+    uf:String(raw.uf || '').trim().toUpperCase(),
+    email:String(raw.email || '').trim().toLowerCase(),
+    telefone:String(raw.telefone || '').replace(/\D/g, ''),
+    especialidade:String(raw.especialidade || '').trim(),
+    external_id:String(raw.external_id || '').trim(),
+  }
+  const required = [['nome','nome'], ['sobrenome','sobrenome'], ['cpf','CPF'], ['data_nascimento','data de nascimento'], ['sexo','sexo'], ['crm','CRM'], ['uf','UF'], ['email','e-mail'], ['telefone','telefone'], ['especialidade','especialidade'], ['external_id','external_id']]
+  const missing = required.find(([key]) => !attributes[key])
+  if (missing) throw integrationError(`Informe o campo ${missing[1]} do prescritor.`, 422, 'MEMED_PRESCRIBER_FIELD_REQUIRED')
+  if (!/^\d{11}$/.test(attributes.cpf)) throw integrationError('O CPF do prescritor deve conter 11 números.', 422, 'MEMED_PRESCRIBER_CPF_INVALID')
+  if (!/^\d{4,10}$/.test(attributes.crm)) throw integrationError('O CRM do prescritor deve conter somente números.', 422, 'MEMED_PRESCRIBER_CRM_INVALID')
+  if (!/^[A-Z]{2}$/.test(attributes.uf)) throw integrationError('A UF do prescritor deve ter duas letras.', 422, 'MEMED_PRESCRIBER_UF_INVALID')
+  if (!/^[MF]$/.test(attributes.sexo)) throw integrationError('O sexo do prescritor deve ser M ou F.', 422, 'MEMED_PRESCRIBER_SEX_INVALID')
+  if (!/^\d{2}\/\d{2}\/\d{4}$/.test(attributes.data_nascimento)) throw integrationError('A data de nascimento deve estar no formato DD/MM/AAAA.', 422, 'MEMED_PRESCRIBER_BIRTH_DATE_INVALID')
+  return attributes
 }
 
 async function recordMemedPrescriptionEvent({ req, user, scope, admin }) {
