@@ -9,18 +9,19 @@ export function MemedIntegrationSettings() {
   const [createForm, setCreateForm] = useState({ nome:'', sobrenome:'', cpf:'', data_nascimento:'', sexo:'', crm:'', uf:'', email:'', telefone:'', especialidade:'', external_id:'' })
   const [creating, setCreating] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [editingLink, setEditingLink] = useState(false)
   const [message, setMessage] = useState('')
   useEffect(() => { getMemedStatus().then(setState).catch(() => setState({ integration:{ available:false }, linked:false })) }, [])
   async function link() {
     setBusy(true); setMessage('')
-    try { const next = await linkMemedPrescriber(identifier); setState(next); setMessage('Conta Memed vinculada. O token é atualizado automaticamente ao abrir uma prescrição.') }
+    try { const next = await linkMemedPrescriber(identifier); setState(next); setEditingLink(false); setMessage('Conta Memed vinculada. O token é atualizado automaticamente ao abrir uma prescrição.') }
     catch (error) { setMessage(error.message || 'Não foi possível vincular a conta Memed.') }
     finally { setBusy(false) }
   }
   function updateCreateField(field, value) { setCreateForm(previous => ({ ...previous, [field]:value })) }
   async function create() {
     setCreating(true); setMessage('')
-    try { const next = await createMemedPrescriber(createForm); setState(next); setMessage('Prescritor de homologação cadastrado e vinculado.') }
+    try { const next = await createMemedPrescriber(createForm); setState(next); setEditingLink(false); setMessage('Prescritor de homologação cadastrado e vinculado.') }
     catch (error) { setMessage(error.message || 'Não foi possível cadastrar o prescritor de homologação.') }
     finally { setCreating(false) }
   }
@@ -31,9 +32,10 @@ export function MemedIntegrationSettings() {
         <MiniStatus label="Prescritor" value={state.linked ? 'Vinculado' : 'Não vinculado'} />
         <MiniStatus label="BRy" value="Preservada" />
       </div>
-      {state.integration?.available && !state.linked && <div style={{ display:'grid', gap:8, maxWidth:560 }}>
+      {state.integration?.available && state.linked && !editingLink && <div><Btn variant="ghost" onClick={() => { setEditingLink(true); setMessage('Informe o CRM, CPF ou external ID do prescritor que deve substituir o vínculo atual.') }}>Trocar ou atualizar prescritor</Btn></div>}
+      {state.integration?.available && (!state.linked || editingLink) && <div style={{ display:'grid', gap:8, maxWidth:560 }}>
         <label style={{ display:'grid', gap:6, color:C.textSub, fontSize:12, fontWeight:700 }}>Identificador da conta existente (CPF, external ID ou CRM + UF)<input value={identifier} onChange={event => setIdentifier(event.target.value)} placeholder="Ex.: 12345678901 ou 12345SP" style={{ padding:'11px 12px', border:`1px solid ${C.border}`, borderRadius:10, background:C.surface, color:C.text }} /></label>
-        <div><Btn disabled={busy || !identifier.trim()} onClick={link}>{busy ? 'Validando…' : 'Vincular conta existente'}</Btn></div>
+        <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}><Btn disabled={busy || !identifier.trim()} onClick={link}>{busy ? 'Validando…' : state.linked ? 'Atualizar vínculo' : 'Vincular conta existente'}</Btn>{state.linked && <Btn variant="ghost" disabled={busy || creating} onClick={() => { setEditingLink(false); setMessage('') }}>Cancelar</Btn>}</div>
         {state.integration?.environment === 'homologacao' && <>
           <div style={{ borderTop:`1px solid ${C.border}`, marginTop:8, paddingTop:14, color:C.textSub, fontSize:13, lineHeight:1.5 }}>Ou cadastre um prescritor fictício diretamente na homologação da Memed.</div>
           <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>

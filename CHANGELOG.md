@@ -28,6 +28,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Configurações → Memed: quando o vínculo local do prescritor está salvo, mas o identificador não é mais reconhecido pela homologação, a tela agora permite trocar/atualizar o prescritor sem intervenção manual no banco (`src/components/MemedIntegrationSettings.jsx`).
+
 - Clínico → Prescrição: corrigida a consulta de documentos para aplicar `select()` antes do filtro `is('archived_at', null)`, evitando o erro de runtime `K.from(...).is is not a function` (`src/components/ClinicalDocuments.jsx`).
 
 - Clínico → Atendimentos: corrigido o botão “Retomar” quando o usuário já estava na rota do atendimento; o estado anterior agora é limpo e o atendimento é carregado novamente mesmo sem mudança visual de URL (`src/components/ClinicalRecords.jsx`).
