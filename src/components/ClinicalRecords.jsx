@@ -478,6 +478,11 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
 
   function resumeEncounter(item) {
     if (!item?.id) return
+    setSelected(null)
+    setEncounter(null)
+    setEncounterStatus('idle')
+    setConsultationWorkspace(false)
+    setError('')
     navigate(`/app/clinical-encounters?encounter=${encodeURIComponent(item.id)}`)
   }
 

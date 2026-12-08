@@ -28,6 +28,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Clínico → Atendimentos: corrigido o botão “Retomar” quando o usuário já estava na rota do atendimento; o estado anterior agora é limpo e o atendimento é carregado novamente mesmo sem mudança visual de URL (`src/components/ClinicalRecords.jsx`).
+
 - Clínico → Prescrição: o botão “Tentar carregar novamente” agora reinicia o carregamento completo dos documentos e registra/exibe a mensagem técnica retornada pelo Supabase quando a consulta falha, evitando um estado visual sem resposta (`src/components/ClinicalDocuments.jsx`).
 
 - Homologação: o endpoint de perfil seguro agora registra somente diagnósticos técnicos sanitizados e devolve um código interno seguro para diferenciar configuração de criptografia, autenticação administrativa do Supabase, schema e permissões, sem expor chaves ou dados do perfil (`api/secure-profile.js`).
