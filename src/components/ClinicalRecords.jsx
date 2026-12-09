@@ -476,14 +476,30 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
     enterConsultationWorkspace(patient, { sourceType:'standalone', sourceId:null })
   }
 
-  function resumeEncounter(item) {
+  async function resumeEncounter(item) {
     if (!item?.id) return
     setSelected(null)
     setEncounter(null)
-    setEncounterStatus('idle')
+    setEncounterStatus('loading')
     setConsultationWorkspace(false)
     setError('')
-    navigate(`/app/clinical-encounters?encounter=${encodeURIComponent(item.id)}`)
+    try {
+      const loadedEncounter = await getClinicalEncounter(item.id)
+      const patient = patients.find(patientRow => patientRow.id === loadedEncounter.patient_id)
+      if (!patient) throw new Error('O paciente deste atendimento não está disponível para esta clínica.')
+      selectPatient(patient, 'overview', {
+        appointment:loadedEncounter.source_id
+          ? daySchedule.find(appointment => appointment.sourceId === loadedEncounter.source_id) || null
+          : null,
+      })
+      setEncounter(loadedEncounter)
+      setEncounterStatus('ready')
+      setConsultationWorkspace(loadedEncounter.status !== 'finalized')
+      navigate(`/app/clinical-encounters?encounter=${encodeURIComponent(loadedEncounter.id)}`, { replace:true })
+    } catch (nextError) {
+      setEncounterStatus('error')
+      setError(nextError.message || 'Não foi possível recuperar o atendimento clínico.')
+    }
   }
 
   const filteredPatients = useMemo(() => {
