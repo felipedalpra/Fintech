@@ -585,11 +585,12 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
                   <div className="clinical-signature-actions">
                     <Btn variant="ghost" onClick={async () => {
                       if (record.provider !== 'memed') return onOpenSignatureCenter?.(record)
-                      const popup = window.open('about:blank', '_blank', 'noopener,noreferrer')
+                      const popup = window.open('about:blank', '_blank')
                       if (!popup) return setError('O navegador bloqueou a abertura da receita Memed. Libere pop-ups e tente novamente.')
                       try {
                         const fresh = await getMemedDocumentLink(record.id)
                         popup.location.href = fresh.url
+                        popup.opener = null
                       } catch (error) {
                         popup.close()
                         setError(error.message || 'Não foi possível abrir a receita Memed.')

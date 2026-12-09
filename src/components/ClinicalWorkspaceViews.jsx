@@ -112,7 +112,7 @@ function openEmailForDocument({ patient, clinicName, document }) {
 }
 
 async function openMemedDocument(document, setNotice) {
-  const popup = window.open('about:blank', '_blank', 'noopener,noreferrer')
+  const popup = window.open('about:blank', '_blank')
   if (!popup) {
     setNotice('O navegador bloqueou a abertura da receita Memed. Libere pop-ups e tente novamente.')
     return false
@@ -120,6 +120,7 @@ async function openMemedDocument(document, setNotice) {
   try {
     const fresh = await getMemedDocumentLink(document.id)
     popup.location.href = fresh.url
+    popup.opener = null
     return true
   } catch (error) {
     popup.close()
