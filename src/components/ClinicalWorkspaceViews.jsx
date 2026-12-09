@@ -119,8 +119,8 @@ async function openMemedDocument(document, setNotice) {
   }
   try {
     const fresh = await getMemedDocumentLink(document.id)
-    popup.location.href = fresh.url
     popup.opener = null
+    popup.location.href = fresh.url
     return true
   } catch (error) {
     popup.close()

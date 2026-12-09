@@ -589,8 +589,8 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
                       if (!popup) return setError('O navegador bloqueou a abertura da receita Memed. Libere pop-ups e tente novamente.')
                       try {
                         const fresh = await getMemedDocumentLink(record.id)
-                        popup.location.href = fresh.url
                         popup.opener = null
+                        popup.location.href = fresh.url
                       } catch (error) {
                         popup.close()
                         setError(error.message || 'Não foi possível abrir a receita Memed.')
