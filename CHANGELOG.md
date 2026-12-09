@@ -9,6 +9,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Memed: a Central de Documentos também passou a renovar a URL da receita pelo backend antes de abrir, corrigindo o redirecionamento para o dashboard nessa tela (`src/components/ClinicalWorkspaceViews.jsx`).
+
 - Memed: o botão "Ver receita" agora abre uma URL renovada pelo backend antes de exibir a receita, evitando redirecionamento para o dashboard quando o link salvo expira ou exige autenticação (`api/_lib/memed.js`, `src/lib/memedClient.js`, `src/components/ClinicalDocuments.jsx`).
 
 - Memed: corrigido o carregamento do módulo oficial na homologação. O token agora é informado no elemento `script` antes da execução e o contêiner usa o ID oficial `memed-prescricao`, evitando o modal vazio (`src/components/MemedPrescriptionPanel.jsx`, `tests/unit/memedIntegration.spec.js`).

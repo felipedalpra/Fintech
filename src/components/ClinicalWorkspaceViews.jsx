@@ -12,6 +12,7 @@ import {
 import { clinicalPendingLabel, clinicalTimelineLabel } from '../lib/clinicalWorkspaceIndex.js'
 import { clinicalSignatureEvidenceGapNote } from '../lib/clinicalSignature.js'
 import { openClinicalDocumentPrint, patientResidentialAddress } from '../lib/clinicalDocuments.js'
+import { getMemedDocumentLink } from '../lib/memedClient.js'
 
 // Traduz a resposta de uma acao de assinatura (request/reconcile) numa frase
 // so, sem termo tecnico: por que falhou, ou o que falta pra confirmar.
@@ -108,6 +109,23 @@ function openEmailForDocument({ patient, clinicName, document }) {
   const body = `Olá, ${firstName}. Tudo bem? Aqui é da ${clinicName || 'clínica'}. Estamos entrando em contato sobre seu documento ${purpose}. Qualquer dúvida, estamos à disposição.`
   window.location.href = `mailto:${email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
   return true
+}
+
+async function openMemedDocument(document, setNotice) {
+  const popup = window.open('about:blank', '_blank', 'noopener,noreferrer')
+  if (!popup) {
+    setNotice('O navegador bloqueou a abertura da receita Memed. Libere pop-ups e tente novamente.')
+    return false
+  }
+  try {
+    const fresh = await getMemedDocumentLink(document.id)
+    popup.location.href = fresh.url
+    return true
+  } catch (error) {
+    popup.close()
+    setNotice(error.message || 'Não foi possível abrir a receita Memed.')
+    return false
+  }
 }
 
 function printClinicalDocument({ patient, document }) {
@@ -740,8 +758,8 @@ export function ClinicalDocumentsCenter({ index, patients = [], clinicName = '',
                 setNotice('Este PDF é um arquivo privado anexado. Abra os detalhes para visualizá-lo; a Central não duplica nem reprocessa o arquivo original.')
                 return
               }
-              const opened = document.provider === 'memed' && (document.provider_pdf_url || document.provider_link)
-                ? Boolean(window.open(document.provider_pdf_url || document.provider_link, '_blank', 'noopener,noreferrer'))
+              const opened = document.provider === 'memed'
+                ? openMemedDocument(document, setNotice)
                 : printClinicalDocument({ patient, document })
               if (!opened) setNotice('O navegador bloqueou a janela de impressão. Libere pop-ups para imprimir ou salvar em PDF.')
             }
@@ -750,10 +768,9 @@ export function ClinicalDocumentsCenter({ index, patients = [], clinicName = '',
             const canStartSignature = Boolean(viewerId && document.created_by === viewerId)
             const queueCategory = signatureQueueCategory(document, viewerId)
             const signingLabel = document.provider === 'memed' ? 'Ver receita' : document.signature.status === 'pending' ? 'Acompanhar assinatura' : document.signature.status === 'signed' ? 'Ver assinado' : !canStartSignature ? 'Ver assinatura' : document.signature.status === 'failed' ? 'Entrar no lote de 10' : 'Entrar no lote de 10'
-            const handleSignature = () => {
+            const handleSignature = async () => {
               if (document.provider === 'memed') {
-                const popup = window.open(document.provider_pdf_url || document.provider_link, '_blank', 'noopener,noreferrer')
-                if (!popup) setNotice('O navegador bloqueou a abertura da receita Memed.')
+                await openMemedDocument(document, setNotice)
                 return
               }
               if (document.signature.status === 'signed' && document.signature.attemptId) {
