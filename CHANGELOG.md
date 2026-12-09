@@ -9,6 +9,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Corrigido o registro dos eventos oficiais da Memed quando o módulo de prescrição já está inicializado, garantindo que receitas emitidas sejam encaminhadas ao prontuário.
+
 - Registro de prescrições Memed: o evento oficial agora salva a receita no prontuário mesmo quando a consulta complementar de enriquecimento da API falha ou demora.
 
 ### Added

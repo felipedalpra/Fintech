@@ -38,33 +38,46 @@ function registerMemedLifecycle(hub, workplace) {
     moduleInitPromise = new Promise((resolve, reject) => {
       const sdk = window.MdSinapsePrescricao
       if (!sdk?.event?.add) { reject(new Error('O ciclo de inicialização da Memed não está disponível.')); return }
+
+      const addListeners = () => {
+        if (listenersRegistered) return true
+        if (typeof hub.event?.add !== 'function') return false
+        hub.event.add('prescricaoImpressa', payload => {
+          const context = activeContext
+          if (!context) return
+          context.onEventStatus?.('recording')
+          Promise.resolve(recordMemedEvent({ patientId:context.patientId, encounterId:context.encounterId, eventType:'prescricaoImpressa', payload }))
+            .then(result => context.onRecorded?.(result))
+            .then(() => context.onEventStatus?.('success'))
+            .catch(error => context.onEventStatus?.('error', error))
+        })
+        hub.event.add('prescricaoExcluida', prescriptionId => {
+          const context = activeContext
+          if (!context) return
+          context.onEventStatus?.('recording')
+          Promise.resolve(recordMemedEvent({ patientId:context.patientId, encounterId:context.encounterId, eventType:'prescricaoExcluida', payload:{ prescriptionUuid:prescriptionId } }))
+            .then(result => context.onRecorded?.(result))
+            .then(() => context.onEventStatus?.('success'))
+            .catch(error => context.onEventStatus?.('error', error))
+        })
+        listenersRegistered = true
+        return true
+      }
+
+      const finish = async () => {
+        if (!addListeners()) throw new Error('A API de eventos da Memed não ficou disponível.')
+        await hub.command.send(PRESCRIPTION_MODULE, 'setWorkplace', workplace)
+        resolve()
+      }
+
+      if (addListeners()) {
+        finish().catch(reject)
+        return
+      }
+
       sdk.event.add('core:moduleInit', async module => {
         if (module?.name !== PRESCRIPTION_MODULE) return
-        try {
-          if (!listenersRegistered) {
-            listenersRegistered = true
-            hub.event?.add?.('prescricaoImpressa', payload => {
-              const context = activeContext
-              if (!context) return
-              context.onEventStatus?.('recording')
-              Promise.resolve(recordMemedEvent({ patientId:context.patientId, encounterId:context.encounterId, eventType:'prescricaoImpressa', payload }))
-                .then(result => context.onRecorded?.(result))
-                .then(() => context.onEventStatus?.('success'))
-                .catch(error => context.onEventStatus?.('error', error))
-            })
-            hub.event?.add?.('prescricaoExcluida', prescriptionId => {
-              const context = activeContext
-              if (!context) return
-              context.onEventStatus?.('recording')
-              Promise.resolve(recordMemedEvent({ patientId:context.patientId, encounterId:context.encounterId, eventType:'prescricaoExcluida', payload:{ prescriptionUuid:prescriptionId } }))
-                .then(result => context.onRecorded?.(result))
-                .then(() => context.onEventStatus?.('success'))
-                .catch(error => context.onEventStatus?.('error', error))
-            })
-          }
-          await hub.command.send(PRESCRIPTION_MODULE, 'setWorkplace', workplace)
-          resolve()
-        } catch (error) { reject(error) }
+        try { await finish() } catch (error) { reject(error) }
       })
     })
   }
