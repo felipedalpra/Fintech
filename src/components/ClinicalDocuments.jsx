@@ -22,6 +22,7 @@ import {
 } from '../lib/clinicalSignature.js'
 import { fetchClinicalSignatureState } from '../lib/clinicalSignatureBryClient.js'
 import { Btn } from './UI.jsx'
+import { getMemedDocumentLink } from '../lib/memedClient.js'
 import { loadClinicalProtocols } from '../lib/clinicalProtocolClient.js'
 import { applyProtocolToDocumentDraft, buildClinicalProtocolRpcArgs } from '../lib/clinicalProtocols.js'
 import { buildClinicalDocumentTemplate, defaultClinicalDocumentTemplateName } from '../lib/clinicalDocumentTemplates.js'
@@ -582,7 +583,18 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
                     pra nao ter dois lugares com botoes diferentes pra mesma coisa. */}
                 {primaryActionLabel && (
                   <div className="clinical-signature-actions">
-                    <Btn variant="ghost" onClick={() => record.provider === 'memed' ? window.open(record.provider_pdf_url || record.provider_link, '_blank', 'noopener,noreferrer') : onOpenSignatureCenter?.(record)}>{record.provider === 'memed' ? 'Ver receita Memed' : primaryActionLabel}</Btn>
+                    <Btn variant="ghost" onClick={async () => {
+                      if (record.provider !== 'memed') return onOpenSignatureCenter?.(record)
+                      const popup = window.open('about:blank', '_blank', 'noopener,noreferrer')
+                      if (!popup) return setError('O navegador bloqueou a abertura da receita Memed. Libere pop-ups e tente novamente.')
+                      try {
+                        const fresh = await getMemedDocumentLink(record.id)
+                        popup.location.href = fresh.url
+                      } catch (error) {
+                        popup.close()
+                        setError(error.message || 'Não foi possível abrir a receita Memed.')
+                      }
+                    }}>{record.provider === 'memed' ? 'Ver receita Memed' : primaryActionLabel}</Btn>
                   </div>
                 )}
               </div>

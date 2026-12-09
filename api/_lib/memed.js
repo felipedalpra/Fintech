@@ -245,6 +245,23 @@ export async function memedPrescriberAction(req) {
     if (!prescriber?.token) throw integrationError('Não foi possível obter o token atualizado do prescritor.', 502, 'MEMED_TOKEN_MISSING')
     return { integration:memedPublicConfig(), token:prescriber.token, scriptUrl:config().scriptUrl }
   }
+  if (action === 'document-link') {
+    const documentId = String(req.body?.documentId || '').trim()
+    if (!documentId) throw integrationError('Documento Memed não informado.', 422, 'MEMED_DOCUMENT_REQUIRED')
+    const { data:document } = await admin.from('clinical_documents')
+      .select('id, provider, provider_external_id, provider_pdf_url, provider_link')
+      .eq('id', documentId).eq('user_id', scope.ownerId).eq('provider', 'memed').maybeSingle()
+    if (!document?.provider_external_id) throw integrationError('Receita Memed não encontrada.', 404, 'MEMED_DOCUMENT_NOT_FOUND')
+    const { data:linked } = await admin.from('memed_prescribers').select('external_id, provider_user_id')
+      .eq('user_id', scope.ownerId).eq('professional_user_id', user.id).maybeSingle()
+    const prescriber = await findLinkedMemedPrescriberWithProfile(linked, user.id)
+    if (!prescriber?.token) throw integrationError('Não foi possível obter o token atualizado do prescritor.', 502, 'MEMED_TOKEN_MISSING')
+    const pdfUrl = await getMemedPrescriptionPdfUrl(document.provider_external_id, prescriber.token).catch(() => null)
+    const digitalLink = await getMemedPrescriptionLink(document.provider_external_id, prescriber.token).catch(() => ({ url:null, unlockCode:null }))
+    const url = pdfUrl || digitalLink.url || document.provider_pdf_url || document.provider_link
+    if (!url) throw integrationError('A Memed não retornou uma URL para esta receita.', 502, 'MEMED_DOCUMENT_URL_MISSING')
+    return { url, unlockCode:digitalLink.unlockCode || null }
+  }
   if (action === 'event') return recordMemedPrescriptionEvent({ req, user, scope, admin })
   throw integrationError('Ação Memed inválida.', 400, 'MEMED_ACTION_INVALID')
 }
