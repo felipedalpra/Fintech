@@ -33,6 +33,8 @@ test('eventos oficiais de emissão e exclusão são tratados com deduplicação'
   expect(panel).toContain("'prescricaoExcluida'")
   expect(backend).toContain("onConflict:'user_id,provider,external_id,event_type'")
   expect(backend).toContain("eventType === 'prescricaoExcluida'")
+  expect(backend).toContain('|| eventPrescription || {}')
+  expect(backend).not.toContain("MEMED_PRESCRIPTION_NOT_CONFIRMED")
 })
 
 test('BRy continua roteada pela ação própria e não é substituída pela Memed', () => {

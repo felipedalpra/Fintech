@@ -7,6 +7,10 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ## [Unreleased] - 2026-12-02
 
+### Fixed
+
+- Registro de prescrições Memed: o evento oficial agora salva a receita no prontuário mesmo quando a consulta complementar de enriquecimento da API falha ou demora.
+
 ### Added
 
 - Prescrição Memed em homologação: o diálogo agora identifica claramente o paciente já selecionado, orienta o preenchimento de medicamento, posologia, quantidade e emissão no módulo oficial, e informa quando a receita está sendo registrada no prontuário. Falhas de persistência deixam de ser silenciosas e o diálogo permanece aberto para recuperação (`src/components/MemedPrescriptionPanel.jsx`, `src/components/ClinicalDocuments.jsx`).

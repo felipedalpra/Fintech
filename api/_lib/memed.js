@@ -288,11 +288,14 @@ async function recordMemedPrescriptionEvent({ req, user, scope, admin }) {
   if (!linked?.external_id && !linked?.provider_user_id) throw integrationError('Prescritor Memed não está vinculado.', 409, 'MEMED_PRESCRIBER_NOT_LINKED')
   const prescriber = await findLinkedMemedPrescriberWithProfile(linked, user.id)
   if (!prescriber?.token) throw integrationError('Não foi possível obter o token atualizado do prescritor.', 502, 'MEMED_TOKEN_MISSING')
+  // O evento prescricaoImpressa já é a confirmação oficial e contém a receita
+  // completa. A consulta complementar serve apenas para enriquecer os dados;
+  // ela não pode impedir o registro no prontuário quando a API estiver lenta
+  // ou indisponível no ambiente de homologação.
   const official = eventType === 'prescricaoImpressa'
     ? await getMemedPrescription(externalId, prescriber.token).catch(() => null)
     : null
-  if (eventType === 'prescricaoImpressa' && !official) throw integrationError('A Memed não confirmou a prescrição emitida.', 502, 'MEMED_PRESCRIPTION_NOT_CONFIRMED')
-  const verified = official?.data?.attributes || official?.data || official || {}
+  const verified = official?.data?.attributes || official?.data || official || eventPrescription || {}
   const items = Array.isArray(verified.medicamentos) ? verified.medicamentos : []
   const issueDate = normalizeIssueDate(verified.prescriptionDate || verified.prescription_date || new Date().toISOString().slice(0, 10))
   const data = { provider:'memed', external_id:externalId, event_type:eventType, prescription: { prescriptionUuid:externalId, prescriptionDate:issueDate, items:items.map(item => ({ id:item?.id || null, name:item?.nome || item?.titulo || '', directions:item?.sanitized_posology || item?.posologia || '', quantity:item?.quantidade ?? null, unit:item?.unit || null, type:item?.tipo || null, form:item?.receituario || null })) } }
