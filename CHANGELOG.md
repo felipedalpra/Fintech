@@ -9,6 +9,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Added
 
+- Prescrição Memed em homologação: o diálogo agora identifica claramente o paciente já selecionado, orienta o preenchimento de medicamento, posologia, quantidade e emissão no módulo oficial, e informa quando a receita está sendo registrada no prontuário. Falhas de persistência deixam de ser silenciosas e o diálogo permanece aberto para recuperação (`src/components/MemedPrescriptionPanel.jsx`, `src/components/ClinicalDocuments.jsx`).
+
 - Atendimentos financeiros: catálogo de procedimentos agora separa cirúrgicos de estéticos/ambulatoriais por abas; a tela de Cirurgias e procedimentos ganhou lançamento de Procedimentos com formulário adaptado e persistência no mesmo fluxo financeiro, sem duplicar tabelas ou alterar registros antigos (`supabase/non_surgical_procedures.sql`, `src/components/Plans.jsx`, `src/components/Sales.jsx`).
 
 - Financeiro: Contas a Receber agora permite cancelar títulos originados de consultas, cirurgias e vendas, além de excluir receitas extras; Contas a Pagar permite cancelar custos clínicos vinculados a consultas/cirurgias e excluir despesas ou compras de produtos, preservando os registros clínicos quando aplicável (`src/components/Finance.jsx`).

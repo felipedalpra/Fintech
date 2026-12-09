@@ -46,14 +46,20 @@ function registerMemedLifecycle(hub, workplace) {
             hub.event?.add?.('prescricaoImpressa', payload => {
               const context = activeContext
               if (!context) return
+              context.onEventStatus?.('recording')
               Promise.resolve(recordMemedEvent({ patientId:context.patientId, encounterId:context.encounterId, eventType:'prescricaoImpressa', payload }))
-                .then(result => context.onRecorded?.(result)).catch(() => {})
+                .then(result => context.onRecorded?.(result))
+                .then(() => context.onEventStatus?.('success'))
+                .catch(error => context.onEventStatus?.('error', error))
             })
             hub.event?.add?.('prescricaoExcluida', prescriptionId => {
               const context = activeContext
               if (!context) return
+              context.onEventStatus?.('recording')
               Promise.resolve(recordMemedEvent({ patientId:context.patientId, encounterId:context.encounterId, eventType:'prescricaoExcluida', payload:{ prescriptionUuid:prescriptionId } }))
-                .then(result => context.onRecorded?.(result)).catch(() => {})
+                .then(result => context.onRecorded?.(result))
+                .then(() => context.onEventStatus?.('success'))
+                .catch(error => context.onEventStatus?.('error', error))
             })
           }
           await hub.command.send(PRESCRIPTION_MODULE, 'setWorkplace', workplace)
@@ -68,6 +74,7 @@ function registerMemedLifecycle(hub, workplace) {
 export function MemedPrescriptionPanel({ patient, encounterId = '', scriptUrl, environment = 'homologacao', profile, clinicName, onClose, onRecorded }) {
   const [status, setStatus] = useState('loading')
   const [error, setError] = useState('')
+  const [eventStatus, setEventStatus] = useState('idle')
 
   useEffect(() => {
     let disposed = false
@@ -84,7 +91,10 @@ export function MemedPrescriptionPanel({ patient, encounterId = '', scriptUrl, e
         const hub = await ensureMemedScript(scriptUrl)
         const script = document.getElementById(MEMED_SCRIPT_ID)
         if (script) script.dataset.token = token
-        activeContext = { patientId:patient.id, encounterId, onRecorded }
+        activeContext = { patientId:patient.id, encounterId, onRecorded, onEventStatus:(nextStatus, eventError) => {
+          setEventStatus(nextStatus)
+          if (nextStatus === 'error') setError(`A Memed confirmou a ação, mas o registro não foi salvo no prontuário. ${eventError?.message || 'Tente novamente ou feche e reabra a prescrição.'}`)
+        } }
         const lifecycle = registerMemedLifecycle(hub, workplace)
         await hub.command.send(PRESCRIPTION_MODULE, 'setPaciente', {
           idExterno:`surgimetrics-${environment === 'homologacao' ? 'hom-' : ''}${patient.id}`,
@@ -109,10 +119,16 @@ export function MemedPrescriptionPanel({ patient, encounterId = '', scriptUrl, e
 
   return <div className="clinical-document-create-modal" role="dialog" aria-modal="true" aria-labelledby="memed-prescription-title">
     <div className="clinical-sign-document-dialog" style={{ maxWidth:'1180px', width:'min(96vw, 1180px)' }}>
-      <header><div><span>Prescrição médica · Memed</span><h3 id="memed-prescription-title">Nova prescrição</h3><p>Paciente: {patient.full_name}. O certificado e a assinatura são tratados pelo módulo oficial.</p></div><button type="button" onClick={onClose} aria-label="Fechar">×</button></header>
+      <header><div><span>Prescrição médica · Memed</span><h3 id="memed-prescription-title">Nova prescrição</h3><p>Paciente selecionado: <strong>{patient.full_name}</strong>. Para trocar de paciente, feche esta janela e abra a prescrição na ficha correta.</p></div><button type="button" onClick={onClose} aria-label="Fechar">×</button></header>
       <div className="clinical-sign-document-dialog__body">
+        <div role="status" aria-live="polite" style={{ marginBottom:'12px', padding:'12px 14px', border:'1px solid rgba(76, 143, 255, .35)', borderRadius:'10px', background:'rgba(31, 71, 135, .16)' }}>
+          <strong>Como concluir</strong>
+          <span style={{ display:'block', marginTop:'4px' }}>1. Pesquise e adicione o medicamento · 2. Preencha posologia e quantidade · 3. Clique em <strong>Gerar Prescrição</strong> dentro do módulo Memed e conclua a assinatura/entrega por lá.</span>
+        </div>
         {status === 'loading' && <div className="clinical-loading">Carregando o módulo oficial da Memed…</div>}
         {status === 'error' && <div className="clinical-form-error" role="alert">{error}</div>}
+        {eventStatus === 'recording' && <div className="clinical-loading" role="status">Receita emitida no Memed. Registrando o documento no prontuário…</div>}
+        {eventStatus === 'error' && <div className="clinical-form-error" role="alert">{error}</div>}
         <div id={`memed-prescricao-${patient.id}`} style={{ minWidth:'820px', minHeight:'700px', width:'100%' }} />
       </div>
     </div>
