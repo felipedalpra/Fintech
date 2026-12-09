@@ -205,6 +205,19 @@ export async function deleteMemedPrescription(id, token) {
   return memedRequest(`prescricoes/${encodeURIComponent(id)}`, { method:'DELETE', token })
 }
 
+async function resolveMemedPrescriptionId(identifier, token) {
+  const requested = String(identifier || '').trim()
+  if (!requested) return null
+  const history = await getMemedPrescriptionHistory(token).catch(() => null)
+  const rows = Array.isArray(history?.data) ? history.data : []
+  const match = rows.find(row => {
+    const attributes = row?.attributes || {}
+    return [row?.id, attributes.id, attributes.prescriptionUuid, attributes.prescription_uuid, attributes.uuid]
+      .some(value => String(value || '').trim() === requested)
+  })
+  return String(match?.id || match?.attributes?.id || requested)
+}
+
 async function resolveScope(userId) {
   const admin = getAdminSupabase()
   const { data:owned } = await admin.from('clinics').select('id, name').eq('owner_id', userId).order('created_at', { ascending:true }).limit(1)
@@ -277,10 +290,11 @@ export async function memedPrescriberAction(req) {
       .eq('user_id', scope.ownerId).eq('professional_user_id', user.id).maybeSingle()
     const prescriber = await findLinkedMemedPrescriberWithProfile(linked, user.id)
     if (!prescriber?.token) throw integrationError('Não foi possível obter o token atualizado do prescritor.', 502, 'MEMED_TOKEN_MISSING')
-    const pdfUrl = await getMemedPrescriptionPdfUrl(document.provider_external_id, prescriber.token).catch(() => null)
-    const digitalLink = await getMemedPrescriptionLink(document.provider_external_id, prescriber.token).catch(() => ({ url:null, unlockCode:null }))
+    const prescriptionId = await resolveMemedPrescriptionId(document.provider_external_id, prescriber.token)
+    const pdfUrl = await getMemedPrescriptionPdfUrl(prescriptionId, prescriber.token).catch(() => null)
+    const digitalLink = await getMemedPrescriptionLink(prescriptionId, prescriber.token).catch(() => ({ url:null, unlockCode:null }))
     const structured = !pdfUrl && !digitalLink.url
-      ? await getMemedPrescription(document.provider_external_id, prescriber.token).catch(() => null)
+      ? await getMemedPrescription(prescriptionId, prescriber.token).catch(() => null)
       : null
     const url = pdfUrl || digitalLink.url || extractMemedUrl(structured) || document.provider_pdf_url || document.provider_link
     if (!url) throw integrationError('A Memed não retornou uma URL para esta receita.', 502, 'MEMED_DOCUMENT_URL_MISSING')
