@@ -15,6 +15,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 - Memed: a proteção contra `opener` agora é aplicada antes da navegação para o domínio externo; isso evita que uma exceção de origem feche a janela da receita logo após ela ser aberta (`src/components/ClinicalDocuments.jsx`, `src/components/ClinicalWorkspaceViews.jsx`).
 
+- Memed: a abertura de receitas agora reconhece as variações de URL devolvidas pela API e consulta a prescrição estruturada como fallback quando o PDF ou link digital não vierem no formato principal (`api/_lib/memed.js`).
+
 - Memed: o botão "Ver receita" agora abre uma URL renovada pelo backend antes de exibir a receita, evitando redirecionamento para o dashboard quando o link salvo expira ou exige autenticação (`api/_lib/memed.js`, `src/lib/memedClient.js`, `src/components/ClinicalDocuments.jsx`).
 
 - Memed: corrigido o carregamento do módulo oficial na homologação. O token agora é informado no elemento `script` antes da execução e o contêiner usa o ID oficial `memed-prescricao`, evitando o modal vazio (`src/components/MemedPrescriptionPanel.jsx`, `tests/unit/memedIntegration.spec.js`).

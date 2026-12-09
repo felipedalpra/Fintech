@@ -167,7 +167,7 @@ export async function getMemedPrescriptionHistory(token, query = {}) {
 
 export async function getMemedPrescriptionPdfUrl(id, token) {
   const result = await memedRequest(`prescricoes/${encodeURIComponent(id)}/url-document/full`, { token })
-  return result?.data?.attributes?.url || result?.data?.url || result?.url || null
+  return extractMemedUrl(result)
 }
 
 export async function getMemedPrescription(id, token) {
@@ -177,7 +177,28 @@ export async function getMemedPrescription(id, token) {
 export async function getMemedPrescriptionLink(id, token) {
   const result = await memedRequest(`prescricoes/${encodeURIComponent(id)}/get-digital-prescription-link`, { token })
   const attributes = result?.data?.attributes || result?.data || result || {}
-  return { url:attributes.url || attributes.link || null, unlockCode:attributes.code || attributes.unlock_code || null }
+  return {
+    url:extractMemedUrl(result),
+    unlockCode:attributes.code || attributes.unlock_code || attributes.unlockCode || null,
+  }
+}
+
+function extractMemedUrl(value) {
+  const preferredKeys = /(^|_)(url|link|pdf|download|receita|prescription)(_|$)/i
+  const candidates = []
+  const visit = (node, key = '') => {
+    if (!node || typeof node !== 'object') return
+    if (Array.isArray(node)) return node.forEach(item => visit(item, key))
+    for (const [childKey, childValue] of Object.entries(node)) {
+      if (typeof childValue === 'string' && /^https?:\/\//i.test(childValue)) {
+        candidates.push({ value:childValue, preferred:preferredKeys.test(childKey) })
+      } else if (childValue && typeof childValue === 'object') {
+        visit(childValue, childKey)
+      }
+    }
+  }
+  visit(value)
+  return candidates.sort((a, b) => Number(b.preferred) - Number(a.preferred))[0]?.value || null
 }
 
 export async function deleteMemedPrescription(id, token) {
@@ -258,7 +279,10 @@ export async function memedPrescriberAction(req) {
     if (!prescriber?.token) throw integrationError('Não foi possível obter o token atualizado do prescritor.', 502, 'MEMED_TOKEN_MISSING')
     const pdfUrl = await getMemedPrescriptionPdfUrl(document.provider_external_id, prescriber.token).catch(() => null)
     const digitalLink = await getMemedPrescriptionLink(document.provider_external_id, prescriber.token).catch(() => ({ url:null, unlockCode:null }))
-    const url = pdfUrl || digitalLink.url || document.provider_pdf_url || document.provider_link
+    const structured = !pdfUrl && !digitalLink.url
+      ? await getMemedPrescription(document.provider_external_id, prescriber.token).catch(() => null)
+      : null
+    const url = pdfUrl || digitalLink.url || extractMemedUrl(structured) || document.provider_pdf_url || document.provider_link
     if (!url) throw integrationError('A Memed não retornou uma URL para esta receita.', 502, 'MEMED_DOCUMENT_URL_MISSING')
     return { url, unlockCode:digitalLink.unlockCode || null }
   }
