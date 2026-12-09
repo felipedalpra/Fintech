@@ -11,6 +11,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 - Memed: corrigido o carregamento do módulo oficial na homologação. O token agora é informado no elemento `script` antes da execução e o contêiner usa o ID oficial `memed-prescricao`, evitando o modal vazio (`src/components/MemedPrescriptionPanel.jsx`, `tests/unit/memedIntegration.spec.js`).
 
+- Memed: corrigida a reabertura da prescrição após fechar o módulo. Scripts antigos sem `MdHub` disponível agora são recriados com o token atual, permitindo iniciar atendimentos consecutivos sem erro de carregamento.
+
 - Corrigido o registro dos eventos oficiais da Memed quando o módulo de prescrição já está inicializado, garantindo que receitas emitidas sejam encaminhadas ao prontuário.
 
 - Registro de prescrições Memed: o evento oficial agora salva a receita no prontuário mesmo quando a consulta complementar de enriquecimento da API falha ou demora.

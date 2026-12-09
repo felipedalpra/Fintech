@@ -41,6 +41,7 @@ test('módulo Memed recebe o token antes do carregamento e usa o contêiner ofic
   const panel = read('src/components/MemedPrescriptionPanel.jsx')
   expect(panel).toContain('function ensureMemedScript(scriptUrl, token)')
   expect(panel).toContain('script.dataset.token = token')
+  expect(panel).toContain('existing.remove()')
   expect(panel).toContain('id="memed-prescricao"')
   expect(panel).not.toContain('id={`memed-prescricao-${patient.id}`}')
 })
