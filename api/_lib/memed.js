@@ -1,5 +1,5 @@
 import crypto from 'crypto'
-import { getAdminSupabase, getAuthenticatedUser } from './secureProfile.js'
+import { decryptPayload, fetchEncryptedProfile, getAdminSupabase, getAuthenticatedUser } from './secureProfile.js'
 
 const DEFAULT_API_URL = 'https://integrations.api.memed.com.br/v1'
 const DEFAULT_SCRIPT_URL = 'https://integrations.memed.com.br/modulos/plataforma.sinapse-prescricao/build/sinapse-prescricao.min.js'
@@ -87,10 +87,9 @@ export async function findMemedPrescriber(identifier) {
 }
 
 async function findLinkedMemedPrescriber(linked) {
-  const identifiers = [...new Set([linked?.provider_user_id, linked?.external_id]
+  const identifiers = [...new Set([linked?.external_id]
     .map(value => String(value || '').trim())
     .filter(Boolean))]
-  let lastError = null
   const attempts = []
   for (const identifier of identifiers) {
     try {
@@ -98,7 +97,42 @@ async function findLinkedMemedPrescriber(linked) {
       if (prescriber?.token) return prescriber
       attempts.push({ identifier:maskIdentifier(identifier), result:'token_missing' })
     } catch (error) {
-      lastError = error
+      attempts.push({ identifier:maskIdentifier(identifier), result:error?.publicCode || 'provider_error' })
+    }
+  }
+  return { prescriber:null, attempts }
+}
+
+function profileIdentifiers(profile) {
+  const doctor = profile?.doctor || {}
+  const registration = String(doctor.registrationId || '').trim().match(/^(?:CRM\s*)?(\d+)\s*[-/]?\s*([A-Z]{2})$/i)
+  const identifiers = []
+  if (registration) identifiers.push(`${registration[1]}${registration[2].toUpperCase()}`)
+  const cpf = String(doctor.cpf || '').replace(/\D/g, '')
+  if (cpf) identifiers.push(cpf)
+  return identifiers
+}
+
+async function findLinkedMemedPrescriberWithProfile(linked, userId) {
+  const linkedResult = await findLinkedMemedPrescriber(linked)
+  if (linkedResult?.prescriber?.token) return linkedResult.prescriber
+
+  let profile = null
+  try {
+    const encrypted = await fetchEncryptedProfile(userId)
+    profile = decryptPayload(encrypted?.encrypted_payload)
+  } catch (error) {
+    console.warn('[Memed] não foi possível consultar identificadores do perfil', { code:error?.code || error?.message || 'profile_error' })
+  }
+
+  const attempts = linkedResult?.attempts || []
+  for (const identifier of profileIdentifiers(profile)) {
+    if (attempts.some(attempt => attempt.identifier === maskIdentifier(identifier))) continue
+    try {
+      const prescriber = await findMemedPrescriber(identifier)
+      if (prescriber?.token) return prescriber
+      attempts.push({ identifier:maskIdentifier(identifier), result:'token_missing' })
+    } catch (error) {
       attempts.push({ identifier:maskIdentifier(identifier), result:error?.publicCode || 'provider_error' })
     }
   }
@@ -107,7 +141,7 @@ async function findLinkedMemedPrescriber(linked) {
     apiHost:new URL(config().apiUrl).host,
     attempts,
   })
-  if (lastError) throw integrationError(
+  if (attempts.length) throw integrationError(
     `A Memed não localizou o prescritor pelos identificadores vinculados (${attempts.map(attempt => attempt.identifier).join(', ')}).`,
     422,
     'MEMED_PRESCRIBER_LOOKUP_FAILED',
@@ -207,7 +241,7 @@ export async function memedPrescriberAction(req) {
   if (action === 'token') {
     const { data:linked } = await admin.from('memed_prescribers').select('external_id, provider_user_id').eq('user_id', scope.ownerId).eq('professional_user_id', user.id).maybeSingle()
     if (!linked?.external_id && !linked?.provider_user_id) throw integrationError('Vincule a conta Memed antes de abrir a prescrição.', 409, 'MEMED_PRESCRIBER_NOT_LINKED')
-    const prescriber = await findLinkedMemedPrescriber(linked)
+    const prescriber = await findLinkedMemedPrescriberWithProfile(linked, user.id)
     if (!prescriber?.token) throw integrationError('Não foi possível obter o token atualizado do prescritor.', 502, 'MEMED_TOKEN_MISSING')
     return { integration:memedPublicConfig(), token:prescriber.token, scriptUrl:config().scriptUrl }
   }
@@ -252,7 +286,7 @@ async function recordMemedPrescriptionEvent({ req, user, scope, admin }) {
   if (!externalId) throw integrationError('Evento Memed sem identificador de prescrição.', 422, 'MEMED_EXTERNAL_ID_REQUIRED')
   const { data:linked } = await admin.from('memed_prescribers').select('external_id, provider_user_id').eq('user_id', scope.ownerId).eq('professional_user_id', user.id).maybeSingle()
   if (!linked?.external_id && !linked?.provider_user_id) throw integrationError('Prescritor Memed não está vinculado.', 409, 'MEMED_PRESCRIBER_NOT_LINKED')
-  const prescriber = await findLinkedMemedPrescriber(linked)
+  const prescriber = await findLinkedMemedPrescriberWithProfile(linked, user.id)
   if (!prescriber?.token) throw integrationError('Não foi possível obter o token atualizado do prescritor.', 502, 'MEMED_TOKEN_MISSING')
   const official = eventType === 'prescricaoImpressa'
     ? await getMemedPrescription(externalId, prescriber.token).catch(() => null)

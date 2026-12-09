@@ -30,7 +30,9 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 - Memed: falhas de resolução do prescritor agora têm código próprio (`MEMED_PRESCRIBER_LOOKUP_FAILED`) e diagnóstico sanitizado com ambiente, host e identificadores mascarados, sem registrar chaves ou tokens (`api/_lib/memed.js`).
 
-- Memed: a renovação do token agora tenta primeiro o `provider_user_id` canônico retornado pela Memed e usa o `external_id` como fallback, evitando que um vínculo salvo seja considerado inválido quando os dois identificadores têm formatos diferentes (`api/_lib/memed.js`).
+- Memed: a renovação do token não usa mais o ID numérico interno do provedor como identificador principal; quando o external ID salvo não é reconhecido, também consulta os identificadores documentados do perfil profissional (registro + UF e CPF), permitindo recuperar vínculos antigos sem expor credenciais (`api/_lib/memed.js`).
+
+- Memed: a renovação do token preserva o `external_id` como referência do vínculo e não trata o `provider_user_id` numérico interno como identificador público da API (`api/_lib/memed.js`).
 
 - Configurações → Memed: quando o vínculo local do prescritor está salvo, mas o identificador não é mais reconhecido pela homologação, a tela agora permite trocar/atualizar o prescritor sem intervenção manual no banco (`src/components/MemedIntegrationSettings.jsx`).
 
