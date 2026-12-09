@@ -15,12 +15,13 @@ function dateBR(value) {
   return year && month && day ? `${day}/${month}/${year}` : undefined
 }
 
-function ensureMemedScript(scriptUrl) {
+function ensureMemedScript(scriptUrl, token) {
   if (window.MdHub?.command?.send) return Promise.resolve(window.MdHub)
   if (scriptPromise) return scriptPromise
   scriptPromise = new Promise((resolve, reject) => {
     const existing = document.getElementById(MEMED_SCRIPT_ID)
     const script = existing || document.createElement('script')
+    if (token) script.dataset.token = token
     const ready = () => window.MdHub?.command?.send ? resolve(window.MdHub) : reject(new Error('Módulo oficial da Memed não carregou corretamente.'))
     if (existing) { ready(); return }
     script.id = MEMED_SCRIPT_ID
@@ -101,9 +102,7 @@ export function MemedPrescriptionPanel({ patient, encounterId = '', scriptUrl, e
           nome:clinicName || clinic.tradeName || clinic.legalName || 'SurgiMetrics',
           endereco:clinic.addressLine || '', cidade:clinic.city || '', uf:clinic.state || '', telefone:clinic.phone || '',
         }
-        const hub = await ensureMemedScript(scriptUrl)
-        const script = document.getElementById(MEMED_SCRIPT_ID)
-        if (script) script.dataset.token = token
+        const hub = await ensureMemedScript(scriptUrl, token)
         activeContext = { patientId:patient.id, encounterId, onRecorded, onEventStatus:(nextStatus, eventError) => {
           setEventStatus(nextStatus)
           if (nextStatus === 'error') setError(`A Memed confirmou a ação, mas o registro não foi salvo no prontuário. ${eventError?.message || 'Tente novamente ou feche e reabra a prescrição.'}`)
@@ -142,7 +141,7 @@ export function MemedPrescriptionPanel({ patient, encounterId = '', scriptUrl, e
         {status === 'error' && <div className="clinical-form-error" role="alert">{error}</div>}
         {eventStatus === 'recording' && <div className="clinical-loading" role="status">Receita emitida no Memed. Registrando o documento no prontuário…</div>}
         {eventStatus === 'error' && <div className="clinical-form-error" role="alert">{error}</div>}
-        <div id={`memed-prescricao-${patient.id}`} style={{ minWidth:'820px', minHeight:'700px', width:'100%' }} />
+        <div id="memed-prescricao" style={{ minWidth:'820px', minHeight:'700px', width:'100%' }} />
       </div>
     </div>
   </div>

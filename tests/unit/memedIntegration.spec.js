@@ -37,6 +37,14 @@ test('eventos oficiais de emissão e exclusão são tratados com deduplicação'
   expect(backend).not.toContain("MEMED_PRESCRIPTION_NOT_CONFIRMED")
 })
 
+test('módulo Memed recebe o token antes do carregamento e usa o contêiner oficial', () => {
+  const panel = read('src/components/MemedPrescriptionPanel.jsx')
+  expect(panel).toContain('function ensureMemedScript(scriptUrl, token)')
+  expect(panel).toContain('script.dataset.token = token')
+  expect(panel).toContain('id="memed-prescricao"')
+  expect(panel).not.toContain('id={`memed-prescricao-${patient.id}`}')
+})
+
 test('BRy continua roteada pela ação própria e não é substituída pela Memed', () => {
   const endpoint = read('api/secure-profile.js')
   expect(endpoint).toContain("action === 'bry-webhook'")
