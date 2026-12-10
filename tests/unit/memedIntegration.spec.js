@@ -46,9 +46,12 @@ test('módulo Memed recebe o token antes do carregamento e usa o contêiner ofic
   expect(panel).not.toContain('id={`memed-prescricao-${patient.id}`}')
 })
 
-test('BRy continua roteada pela ação própria e não é substituída pela Memed', () => {
+test('BRy não é mais exposta e Memed permanece como integração de prescrições', () => {
   const endpoint = read('api/secure-profile.js')
-  expect(endpoint).toContain("action === 'bry-webhook'")
   expect(endpoint).toContain("action === 'memed'")
-  expect(read('src/components/ClinicalDocuments.jsx')).toContain('signatureIntegration')
+  expect(endpoint).not.toContain("action === 'bry-webhook'")
+  expect(endpoint).not.toContain('clinical-signature-request')
+  expect(read('src/components/Settings.jsx')).not.toContain('BRy Easy Sign')
+  expect(read('src/components/MemedIntegrationSettings.jsx')).not.toContain('BRy')
+  expect(read('.env.example')).not.toContain('BRY_EASY_SIGN_')
 })

@@ -12,15 +12,6 @@ import {
   professionalRegistration,
   PRESCRIPTION_ITEM_CATEGORIES,
 } from '../lib/clinicalDocuments.js'
-import {
-  clinicalSignatureActionState,
-  clinicalSignaturePrimaryActionLabel,
-  clinicalSignerReadiness,
-  hasCompleteClinicalSignatureEvidence,
-  isClinicalSignatureEligible,
-  latestAttemptByDocument,
-} from '../lib/clinicalSignature.js'
-import { fetchClinicalSignatureState } from '../lib/clinicalSignatureBryClient.js'
 import { Btn } from './UI.jsx'
 import { getMemedDocumentLink } from '../lib/memedClient.js'
 import { loadClinicalProtocols } from '../lib/clinicalProtocolClient.js'
@@ -47,63 +38,9 @@ async function fetchDocuments(patientId, ownerId) {
   return data || []
 }
 
-async function fetchSignatureEvidence(documents, ownerId) {
-  if (documents.length === 0) return { rows:[], available:true }
-  const { data, error } = await supabase
-    .from('clinical_document_signatures')
-    .select('id, document_id, status, created_at, signed_file_path, signed_file_sha256, signature_standard, certificate_subject, certificate_serial, certificate_issuer, certificate_valid_from, certificate_valid_until, signed_at')
-    .eq('user_id', ownerId)
-    .in('document_id', documents.map(document => document.id))
-    .order('created_at', { ascending:false })
-  if (error) return { rows:[], available:false }
-  return { rows:data || [], available:true }
-}
-
-// Tentativa lida direto do Supabase (snake_case) normalizada para o mesmo
-// formato que o backend devolve, para a tela ter um unico caminho de render.
-function legacyAttempt(row) {
-  return {
-    id:row.id,
-    documentId:row.document_id,
-    status:row.status,
-    createdAt:row.created_at,
-    envelopeStatus:null,
-    dispatchState:null,
-    evidenceGapCode:null,
-    hasStoredArtifact:Boolean(row.signed_file_path && row.signed_file_sha256),
-    evidenceComplete:hasCompleteClinicalSignatureEvidence(row),
-    failureMessage:null,
-  }
-}
-
-// A fonte de verdade da flag e das tentativas e o backend. Se ele estiver
-// indisponivel, caimos na leitura direta do historico: a integracao aparece
-// como indisponivel e a via manual continua intacta.
-async function fetchSignatureBundle(documents, ownerId) {
-  if (documents.length === 0) {
-    return { integration:{ available:false, reason:'desabilitada' }, attempts:[], available:true }
-  }
-  try {
-    const state = await fetchClinicalSignatureState(documents.map(document => document.id))
-    return {
-      integration:state.integration || { available:false, reason:'desabilitada' },
-      attempts:state.attempts || [],
-      available:state.evidenceAvailable !== false,
-    }
-  } catch {
-    const fallback = await fetchSignatureEvidence(documents, ownerId)
-    return {
-      integration:{ available:false, reason:'indisponivel' },
-      attempts:fallback.rows.map(legacyAttempt),
-      available:fallback.available,
-    }
-  }
-}
-
 async function fetchDocumentBundle(patientId, ownerId) {
   const documents = await fetchDocuments(patientId, ownerId)
-  const signatures = await fetchSignatureBundle(documents, ownerId)
-  return { documents, signatures }
+  return { documents }
 }
 
 function dateLabel(value) {
@@ -125,9 +62,6 @@ function DocumentSummary({ record }) {
 
 export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, profile, profileLoading = false, clinicName, canPrescribe = false, initialDocumentType = '', onInitialDocumentTypeConsumed, initialProtocolApplication, onProtocolApplicationConsumed, onDocumentCreated, onOpenSignatureCenter, encounterId = '', onEncounterSource }) {
   const [records, setRecords] = useState([])
-  const [signatureByDocument, setSignatureByDocument] = useState({})
-  const [signatureIntegration, setSignatureIntegration] = useState({ available:false, reason:'desabilitada' })
-  const [signatureEvidenceAvailable, setSignatureEvidenceAvailable] = useState(true)
   const [status, setStatus] = useState('loading')
   const [editingType, setEditingType] = useState('')
   const [requestId, setRequestId] = useState('')
@@ -170,12 +104,9 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
     setRecords([])
     setError('')
     fetchDocumentBundle(patient.id, ownerId)
-      .then(({ documents, signatures }) => {
+      .then(({ documents }) => {
         if (!active) return
         setRecords(documents)
-        setSignatureByDocument(latestAttemptByDocument(signatures.attempts))
-        setSignatureIntegration(signatures.integration)
-        setSignatureEvidenceAvailable(signatures.available)
         setStatus('ready')
       })
       .catch((loadError) => {
@@ -376,9 +307,6 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
       }
       const fresh = await fetchDocumentBundle(patient.id, ownerId)
       setRecords(fresh.documents)
-      setSignatureByDocument(latestAttemptByDocument(fresh.signatures.attempts))
-      setSignatureIntegration(fresh.signatures.integration)
-      setSignatureEvidenceAvailable(fresh.signatures.available)
       setStatus('ready')
       if (templateWarning || linkWarning) setError(`${templateWarning}${linkWarning}`.trim())
       Promise.resolve(onDocumentCreated?.()).catch(() => {})
@@ -532,22 +460,7 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
 
       {error && <div className="clinical-form-error" role="alert">{error}</div>}
       {profileLoading && <div className="clinical-document-access-note">Carregando dados profissionais e o timbre da clínica…</div>}
-      <div className="clinical-signature-readiness" data-testid="clinical-signature-readiness">
-        <div>
-          <strong>Assinatura digital</strong>
-          <span>
-            {signatureIntegration.available
-              ? 'Você assina com o seu próprio certificado digital ICP-Brasil, numa página externa segura. Esta tela nunca pede nem guarda certificado ou senha.'
-              : 'A assinatura digital ainda não está disponível aqui. Por enquanto, imprima e assine à mão.'}
-          </span>
-        </div>
-        <span className={signerReadiness.ready ? 'is-ready' : 'is-pending'}>
-          {signerReadiness.ready ? 'Identidade profissional completa' : `Pendente: ${signerReadiness.missing.join(', ')}`}
-        </span>
-      </div>
-      {/* Nunca prometer assinatura qualificada enquanto a integração não estiver
-          habilitada e homologada. */}
-      {!signatureEvidenceAvailable && <div className="clinical-document-access-note">Não conseguimos checar o status da assinatura agora. Você ainda pode imprimir e assinar à mão.</div>}
+      <div className="clinical-document-access-note">Documentos comuns podem ser impressos ou salvos em PDF. Prescrições Memed são emitidas e assinadas no módulo oficial da Memed.</div>
       {!canPrescribe && <div className="clinical-document-access-note">Receitas podem ser emitidas somente por usuários com perfil administrador. Você ainda pode consultar o histórico e emitir pedidos de exames.</div>}
       {canPrescribe && memedStatus.integration?.available && !memedStatus.linked && <div className="clinical-document-access-note">A Memed está disponível para esta clínica, mas o prescritor ainda precisa vincular a conta em Configurações Médicas.</div>}
 
@@ -556,35 +469,17 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
       ) : (
         <div className="clinical-document-history">
           {records.map(record => {
-            const attempt = signatureByDocument[record.id]
-            const signatureState = record.provider === 'memed'
-              ? { label:'Assinado pela Memed', tone:'signed', note:'Prescrição emitida e assinada no módulo oficial da Memed.' }
-              : clinicalSignatureActionState({
-                record,
-                attempt,
-                integration:signatureIntegration,
-                viewerId,
-                evidenceAvailable:signatureEvidenceAvailable,
-              })
-            const eligible = record.provider !== 'memed' && isClinicalSignatureEligible(record)
             const canArchive = record.created_by === viewerId || canPrescribe
-            const primaryActionLabel = record.provider === 'memed' ? 'Ver receita Memed' : clinicalSignaturePrimaryActionLabel(signatureState)
             return <article key={record.id} data-testid={`clinical-document-${record.id}`}>
               <div className={`clinical-document-icon is-${record.document_type}`}>{record.document_type === SIMPLE_PRESCRIPTION || record.document_type === 'memed_prescription' ? 'Rx' : 'Ex'}</div>
               <div className="clinical-document-history__body">
                 <span>{clinicalDocumentTypeLabel(record.document_type)} · {dateLabel(record.issue_date)}</span>
                 <strong><DocumentSummary record={record} /></strong>
                 <small>{record.author_name} · {professionalRegistration(record)}</small>
-                <small className={`clinical-signature-status is-${signatureState.tone}`} data-testid="clinical-signature-status">{signatureState.label}</small>
-                {signatureState.note && <small className="clinical-signature-note">{signatureState.note}</small>}
-
-                {/* Esta ficha so mostra status: a assinatura em si (pedir, acompanhar,
-                    atualizar ou encerrar) acontece so na central (Clinico -> Documentos),
-                    pra nao ter dois lugares com botoes diferentes pra mesma coisa. */}
-                {primaryActionLabel && (
+                <small className="clinical-signature-status is-signed" data-testid="clinical-signature-status">{record.provider === 'memed' ? 'Assinado pela Memed' : 'Disponível para impressão'}</small>
+                {record.provider === 'memed' && (
                   <div className="clinical-signature-actions">
                     <Btn variant="ghost" onClick={async () => {
-                      if (record.provider !== 'memed') return onOpenSignatureCenter?.(record)
                       const popup = window.open('about:blank', '_blank')
                       if (!popup) return setError('O navegador bloqueou a abertura da receita Memed. Libere pop-ups e tente novamente.')
                       try {
@@ -595,12 +490,12 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
                         popup.close()
                         setError(error.message || 'Não foi possível abrir a receita Memed.')
                       }
-                    }}>{record.provider === 'memed' ? 'Ver receita Memed' : primaryActionLabel}</Btn>
+                    }}>Ver receita Memed</Btn>
                   </div>
                 )}
               </div>
               {/* A via manual permanece sempre disponível, separada da digital. */}
-              <Btn variant="ghost" onClick={() => print(record)}>{eligible && attempt?.evidenceComplete ? 'Imprimir via manual' : 'Imprimir / salvar PDF'}</Btn>
+              <Btn variant="ghost" onClick={() => print(record)}>Imprimir / salvar PDF</Btn>
               {canArchive && (confirmArchiveFor === record.id ? (
                 <div className="clinical-signature-confirm" role="group" aria-label="Arquivar documento">
                   <span>O documento sai da lista, mas <strong>permanece no banco</strong> — documento de prontuário não é apagado. Fica registrado quem arquivou e quando.</span>

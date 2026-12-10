@@ -14,15 +14,6 @@ import {
 import { Btn } from './UI.jsx'
 import { ClinicalIcon } from './ClinicalIcons.jsx'
 
-// Mesmo texto de botao que a central de assinatura usa por linha, pra nao
-// inventar um terceiro vocabulario so pra esse card.
-function signatureButtonLabel(status) {
-  if (status === 'pending') return 'Acompanhar assinatura'
-  if (status === 'signed') return 'Ver assinado'
-  if (status === 'failed') return 'Revisar falha'
-  return 'Assinar'
-}
-
 const ASSET_COLUMNS = 'id,user_id,patient_id,created_by,asset_kind,stage,captured_on,region,procedure_name,notes,bucket_id,object_path,file_name,expected_mime_type,expected_file_size,observed_mime_type,file_size,client_sha256,consent_acceptance_id,status,created_at,completed_at,failed_at,archived_at'
 const PHOTO_ACCEPT = 'image/jpeg,image/png,image/webp'
 const DOCUMENT_ACCEPT = 'application/pdf'
@@ -491,15 +482,14 @@ function ComparisonImage({ label, asset, url, failed, onOpen, onRetry, onAdd }) 
   return <article className={`clinical-compare-card is-${label === 'Antes' ? 'before' : 'after'}`}><header><span>{label}</span>{asset && <small>{clinicalAssetDateLabel(asset.captured_on)}</small>}</header>{asset && url ? <button type="button" className="clinical-compare-card__image" onClick={() => onOpen(asset)} aria-label={`Abrir foto de ${label.toLowerCase()} em tela cheia`}><img src={url} alt={`${label}: ${asset.file_name}`} /><span><ClinicalIcon name="expand" size={13} /> Ver em tela cheia</span></button> : <div className="clinical-compare-card__empty"><span>{failed ? <ClinicalIcon name="alert" size={18} /> : <ClinicalIcon name="plus" size={18} />}</span><strong>{failed ? 'Não foi possível carregar a foto' : `Nenhuma foto de ${label.toLowerCase()} selecionada`}</strong><button type="button" onClick={() => asset && failed ? onRetry(asset) : onAdd()}>{asset && failed ? 'Tentar novamente' : `Adicionar foto de ${label.toLowerCase()}`}</button></div>}{asset && <div className="clinical-compare-card__meta"><strong>{asset.procedure_name || asset.region || asset.file_name}</strong><small>{asset.region || 'Região não informada'}</small></div>}</article>
 }
 
-function GalleryWorkspace({ section, assets, filters, urls, failures, onFilters, onOpen, onRetry, onArchive, onComplete, onAdd, assetSignatures, onOpenSignatureCenter }) {
+function GalleryWorkspace({ section, assets, filters, urls, failures, onFilters, onOpen, onRetry, onArchive, onComplete, onAdd }) {
   const isDocuments = section === 'documents'
   return <section className="clinical-assets-gallery"><header className="clinical-assets-section-header"><div><span>{isDocuments ? 'Prontuário digital' : 'Histórico visual'}</span><h4>{isDocuments ? 'Documentos anexados' : 'Galeria de fotos'}</h4><p>{isDocuments ? 'PDFs anexados ao paciente. A assinatura é feita em Clínico → Documentos.' : 'Clique em qualquer imagem para ampliar e navegar em tela cheia.'}</p></div><Btn onClick={onAdd}>+ {isDocuments ? 'Adicionar documento' : 'Adicionar fotos'}</Btn></header><div className="clinical-assets__filters"><label className="clinical-assets-search"><span>⌕</span><input aria-label="Buscar fotos e documentos" value={filters.query} onChange={event => onFilters(current => ({ ...current, query:event.target.value }))} placeholder={isDocuments ? 'Buscar documento ou procedimento' : 'Buscar por região ou procedimento'} /></label>{!isDocuments && <select aria-label="Filtrar etapa" value={filters.stage} onChange={event => onFilters(current => ({ ...current, stage:event.target.value }))}><option value="all">Todas as etapas</option><option value="before">Antes</option><option value="after">Depois</option><option value="neutral">Sem etapa</option></select>}<label className="clinical-assets-archived"><input type="checkbox" checked={filters.showArchived} onChange={event => onFilters(current => ({ ...current, showArchived:event.target.checked }))} /> Mostrar arquivados</label></div>{assets.length === 0 ? <div className="clinical-assets-empty"><span>{isDocuments ? '▤' : '▦'}</span><strong>{filters.query || filters.showArchived || filters.stage !== 'all' ? 'Nenhum item encontrado neste filtro' : isDocuments ? 'Nenhum documento adicionado' : 'Nenhuma foto adicionada'}</strong><small>{isDocuments ? 'Anexe PDFs para mantê-los junto ao prontuário. A assinatura fica em Clínico → Documentos.' : 'Adicione fotos de antes, depois ou registros clínicos gerais.'}</small><Btn onClick={onAdd}>+ {isDocuments ? 'Adicionar documento' : 'Adicionar fotos'}</Btn></div> : <div className={`clinical-assets-grid${isDocuments ? ' is-documents' : ''}`}>{assets.map(asset => {
-    const indexDocument = assetSignatures[asset.id]
-    return <AssetCard key={asset.id} asset={asset} url={urls[asset.id]} failed={failures[asset.id]} onOpen={onOpen} onRetry={onRetry} onArchive={onArchive} onComplete={onComplete} signature={indexDocument?.signature} onOpenSignatureCenter={() => onOpenSignatureCenter?.(indexDocument?.id || `asset:${asset.id}`)} />
+    return <AssetCard key={asset.id} asset={asset} url={urls[asset.id]} failed={failures[asset.id]} onOpen={onOpen} onRetry={onRetry} onArchive={onArchive} onComplete={onComplete} />
   })}</div>}</section>
 }
 
-function AssetCard({ asset, url, failed, onOpen, onRetry, onArchive, onComplete, signature, onOpenSignatureCenter }) {
+function AssetCard({ asset, url, failed, onOpen, onRetry, onArchive, onComplete }) {
   const isPhoto = asset.asset_kind === 'clinical_photo'
   return <article className={`clinical-asset-card is-${asset.status}`}>
     <div className="clinical-asset-card__media">{isPhoto && url ? <button type="button" onClick={() => onOpen(asset)} aria-label={`Abrir ${asset.file_name} em tela cheia`}><img src={url} alt={`${clinicalAssetStageLabel(asset.stage)} · ${asset.region || asset.file_name}`} /><span><ClinicalIcon name="expand" size={14} /></span></button> : isPhoto ? <div><span>{failed ? <ClinicalIcon name="alert" size={20} /> : <ClinicalIcon name="spinner" size={20} />}</span><strong>{failed ? 'Foto indisponível' : 'Carregando foto…'}</strong>{failed && <button type="button" onClick={() => onRetry(asset)}>Tentar novamente</button>}</div> : <button type="button" className="is-document" onClick={() => onOpen(asset)}><span><ClinicalIcon name="document" size={20} /></span><small>Abrir documento original</small></button>}<span className={`clinical-asset-stage is-${asset.stage}`}>{clinicalAssetStageLabel(asset.stage)}</span></div>
@@ -508,14 +498,11 @@ function AssetCard({ asset, url, failed, onOpen, onRetry, onArchive, onComplete,
       <p>{clinicalAssetDateLabel(asset.captured_on)}{asset.region ? ` · ${asset.region}` : ''}</p>
       {asset.notes && <em title={asset.notes}>{asset.notes}</em>}
       {asset.consent_acceptance_id && <span><ClinicalIcon name="check" size={11} /> Aceite de imagem vinculado</span>}
-      {/* Assinatura so acontece em Clinico -> Documentos: aqui e so o selo + 1 link pra la. */}
-      {!isPhoto && signature && <span className={`clinical-asset-signature is-${signature.status}`}>{signature.label}</span>}
     </div>
     <footer>
       {asset.status === 'uploading' && <Btn variant="ghost" onClick={() => onComplete(asset)}>Finalizar envio</Btn>}
       {asset.status === 'available' && <>
         <Btn variant="ghost" onClick={() => onOpen(asset)}>{isPhoto ? 'Visualizar' : 'Abrir original'}</Btn>
-        {!isPhoto && <Btn variant="ghost" onClick={onOpenSignatureCenter}>{signatureButtonLabel(signature?.status)}</Btn>}
         <button type="button" onClick={() => onArchive(asset, true)}>Arquivar</button>
       </>}
       {asset.status === 'archived' && <Btn variant="ghost" onClick={() => onArchive(asset, false)}>Restaurar</Btn>}

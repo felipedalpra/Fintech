@@ -7,6 +7,10 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ## [Unreleased] - 2026-12-02
 
+### Changed
+
+- BRy removida dos fluxos ativos da plataforma: configurações, webhook, rotas de assinatura e fila de assinatura deixaram de ser expostos; documentos históricos permanecem preservados no banco, documentos comuns seguem disponíveis para impressão/manual e prescrições Memed continuam sendo emitidas pelo provedor oficial (`api/secure-profile.js`, `src/components/Settings.jsx`, `src/components/ClinicalDocuments.jsx`, `src/components/ClinicalWorkspaceViews.jsx`, `src/components/MemedIntegrationSettings.jsx`, `.env.example`).
+
 ### Fixed
 
 - Memed: a Central de Documentos também passou a renovar a URL da receita pelo backend antes de abrir, corrigindo o redirecionamento para o dashboard nessa tela (`src/components/ClinicalWorkspaceViews.jsx`).
