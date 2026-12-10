@@ -25,12 +25,11 @@ export function MemedIntegrationSettings() {
     catch (error) { setMessage(error.message || 'Não foi possível cadastrar o prescritor de homologação.') }
     finally { setCreating(false) }
   }
-  return <SectionCard title="Prescrição médica Memed" subtitle="A Memed é o provedor principal de prescrições médicas. As chaves ficam somente no backend e a BRy continua separada para assinaturas genéricas.">
+  return <SectionCard title="Prescrição médica Memed" subtitle="A Memed é o provedor de prescrições médicas. As chaves ficam somente no backend.">
     <div style={{ display:'grid', gap:12 }}>
       <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
         <MiniStatus label="Ambiente" value={state.integration?.available ? 'Homologação disponível' : 'Desativada'} />
         <MiniStatus label="Prescritor" value={state.linked ? 'Vinculado' : 'Não vinculado'} />
-        <MiniStatus label="BRy" value="Preservada" />
       </div>
       {state.integration?.available && state.linked && !editingLink && <div><Btn variant="ghost" onClick={() => { setEditingLink(true); setMessage('Informe o CRM, CPF ou external ID do prescritor que deve substituir o vínculo atual.') }}>Trocar ou atualizar prescritor</Btn></div>}
       {state.integration?.available && (!state.linked || editingLink) && <div style={{ display:'grid', gap:8, maxWidth:560 }}>
@@ -45,7 +44,7 @@ export function MemedIntegrationSettings() {
           <div><Btn disabled={creating || Object.values(createForm).some(value => !String(value).trim())} onClick={create}>{creating ? 'Cadastrando…' : 'Cadastrar e vincular prescritor'}</Btn></div>
         </>}
       </div>}
-      {!state.integration?.available && <div style={{ color:C.textSub, fontSize:13, lineHeight:1.6 }}>A Memed permanece desligada até as credenciais oficiais de homologação serem configuradas no backend. O fluxo atual de receita simples e a integração BRy continuam disponíveis.</div>}
+      {!state.integration?.available && <div style={{ color:C.textSub, fontSize:13, lineHeight:1.6 }}>A Memed permanece desligada até as credenciais oficiais serem configuradas no backend.</div>}
       {message && <div role="status" style={{ color:/^(Conta|Prescritor)/.test(message) ? C.green : C.red, fontSize:13 }}>{message}</div>}
     </div>
   </SectionCard>

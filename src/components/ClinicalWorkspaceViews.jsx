@@ -1,43 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Btn } from './UI.jsx'
-import { uid } from '../utils.js'
-import {
-  abandonClinicalSignature,
-  fetchClinicalSignatureLink,
-  fetchClinicalSignatureQueue,
-  openClinicalSignatureArtifact,
-  reconcileClinicalSignature,
-  requestClinicalSignature,
-} from '../lib/clinicalSignatureBryClient.js'
 import { clinicalPendingLabel, clinicalTimelineLabel } from '../lib/clinicalWorkspaceIndex.js'
-import { clinicalSignatureEvidenceGapNote } from '../lib/clinicalSignature.js'
 import { openClinicalDocumentPrint, patientResidentialAddress } from '../lib/clinicalDocuments.js'
 import { getMemedDocumentLink } from '../lib/memedClient.js'
 
-// Traduz a resposta de uma acao de assinatura (request/reconcile) numa frase
-// so, sem termo tecnico: por que falhou, ou o que falta pra confirmar.
-function signatureOutcomeNotice(attempt) {
-  if (!attempt) return ''
-  if (attempt.evidenceGapCode) return clinicalSignatureEvidenceGapNote(attempt.evidenceGapCode)
-  if (['failed', 'cancelled'].includes(attempt.status)) return attempt.failureMessage || ''
-  return ''
-}
-
-const SIGNATURE_STATUS_LABEL = {
-  manual:'Ainda não assinado', pending:'Assinatura em andamento', signed:'Assinado',
-  failed:'A assinatura não deu certo', cancelled:'Assinatura cancelada',
-}
-
-// Atualiza so a bolha de assinatura dentro do dialogo aberto, sem esperar o
-// proximo carregamento completo do index (que pode nao refletir ainda a
-// resposta que acabamos de receber do servidor).
-function withUpdatedSignature(document, attempt) {
-  if (!document || !attempt) return document
-  return {
-    ...document,
-    signature:{ status:attempt.status, label:SIGNATURE_STATUS_LABEL[attempt.status] || document.signature.label, attemptId:attempt.id || document.signature.attemptId },
-  }
-}
 import { WhatsAppGlyph } from './WhatsAppGlyph.jsx'
 import { ClinicalIcon } from './ClinicalIcons.jsx'
 
@@ -52,7 +18,7 @@ const includesText = (values, query) => values.some(value => String(value || '')
 
 const clinicalSourceLabels = {
   records:'evoluções', anamneses:'anamneses', intakeRequests:'pré-anamneses',
-  intakeSubmissions:'respostas de pré-anamnese', documents:'documentos', signatures:'assinaturas',
+  intakeSubmissions:'respostas de pré-anamnese', documents:'documentos',
   assets:'fotos e anexos', plans:'planos de tratamento', planVersions:'versões de planos',
   planStatuses:'status de planos', sessions:'sessões de tratamento', sessionEvents:'eventos de sessões',
   encounters:'atendimentos',
@@ -64,24 +30,6 @@ const documentTypeLabel = type => ({
   attached_pdf:'PDF anexado',
   exam_request:'Pedido de exames',
 })[type] || 'Documento clínico'
-
-const signatureQueueCategory = (document, viewerId = '') => {
-  if (document.provider === 'memed') return 'signed'
-  if (document.signature.status === 'signed') return 'signed'
-  if (['failed', 'cancelled'].includes(document.signature.status)) return 'attention'
-  if (document.signature.status === 'pending') return 'pending'
-  return viewerId && document.created_by === viewerId ? 'action' : 'pending'
-}
-
-const signatureNextAction = (document, canStartSignature) => {
-  if (document.provider === 'memed') return 'Prescrição emitida e assinada no módulo oficial da Memed.'
-  if (document.signature.status === 'signed') return 'Documento confirmado e pronto para uso.'
-  if (document.signature.status === 'pending') return 'Abra a página segura ou atualize o status da assinatura.'
-  if (['failed', 'cancelled'].includes(document.signature.status)) {
-    return canStartSignature ? 'Revise o motivo e inicie uma nova tentativa.' : 'Aguarde o profissional que emitiu o documento.'
-  }
-  return canStartSignature ? 'Inicie a assinatura na página segura da BRy.' : 'A assinatura depende do profissional que emitiu o documento.'
-}
 
 const normalizeWhatsappPhone = value => {
   const digits = String(value || '').replace(/\D/g, '')
@@ -137,23 +85,6 @@ function printClinicalDocument({ patient, document }) {
     patient_cpf:document.patient_cpf || patient?.cpf || '',
     patient_address:document.patient_address || patientResidentialAddress(patient),
   }, { logoDataUrl:document.clinic_logo_data_url || '' })
-}
-
-function ClinicalDocumentJourney({ signatureStatus = 'manual' }) {
-  const signed = signatureStatus === 'signed'
-  const signing = signatureStatus === 'pending'
-  const failed = ['failed', 'cancelled'].includes(signatureStatus)
-  return (
-    <div className="clinical-document-journey" aria-label="Etapas do documento">
-      <div className="is-complete"><b>1</b><span><strong>Anexar ou emitir</strong><small>Arquivo no prontuário</small></span></div>
-      <i aria-hidden="true" />
-      <div className={signed ? 'is-complete' : failed ? 'is-error' : signing ? 'is-current' : ''}><b>2</b><span><strong>Assinar</strong><small>{signed ? 'Assinado' : failed ? 'Exige atenção' : signing ? 'Em andamento' : 'Quando necessário'}</small></span></div>
-      <i aria-hidden="true" />
-      <div className={signed ? 'is-current' : ''}><b>3</b><span><strong>Compartilhar</strong><small>WhatsApp ou e-mail, manual e seguro</small></span></div>
-      <i aria-hidden="true" />
-      <div><b>4</b><span><strong>Acompanhar</strong><small>Sem confirmação automática de leitura</small></span></div>
-    </div>
-  )
 }
 
 function ClinicalDocumentAttachDialog({ patients, onCancel, onContinue }) {
@@ -637,6 +568,21 @@ function ClinicalSignatureQueue() {
 }
 
 export function ClinicalDocumentsCenter({ index, patients = [], clinicName = '', viewerId = '', loading, unavailableSources, canPrescribe = false, onCreateDocument, onAttachDocument, onOpenPatient, onRefresh, autoOpenDocumentId = '', onAutoOpenDocumentConsumed }) {
+  return <ClinicalDocumentsManualCenter
+    index={index}
+    patients={patients}
+    clinicName={clinicName}
+    loading={loading}
+    unavailableSources={unavailableSources}
+    canPrescribe={canPrescribe}
+    onCreateDocument={onCreateDocument}
+    onAttachDocument={onAttachDocument}
+    onOpenPatient={onOpenPatient}
+    onRefresh={onRefresh}
+  />
+}
+/* istanbul ignore next -- código legado mantido apenas para leitura de históricos antigos. */
+/*
   const incomplete = Boolean(unavailableSources?.length)
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState('all')
@@ -867,6 +813,55 @@ export function ClinicalDocumentsCenter({ index, patients = [], clinicName = '',
       })()}
     </section>
   )
+*/
+
+function ClinicalDocumentsManualCenter({ index, patients = [], clinicName = '', loading, unavailableSources, canPrescribe = false, onCreateDocument, onAttachDocument, onOpenPatient, onRefresh }) {
+  const [query, setQuery] = useState('')
+  const [creating, setCreating] = useState(false)
+  const [attaching, setAttaching] = useState(false)
+  const [notice, setNotice] = useState('')
+  const createButtonRef = useRef(null)
+  const normalizedQuery = query.trim().toLocaleLowerCase('pt-BR')
+  const rows = (index.documents || []).filter(document => !normalizedQuery || includesText([document.patientName, document.author_name, document.document_type, document.file_name, document.procedure_name], normalizedQuery))
+  const patientById = new Map((index.patientItems || []).map(patient => [patient.id, patient]))
+
+  function openDocument(document) {
+    const patient = patientById.get(document.patient_id)
+    if (document.provider === 'memed') return openMemedDocument(document, setNotice)
+    return printClinicalDocument({ patient, document })
+  }
+
+  return <section className="clinical-index-page" data-testid="clinical-documents-center">
+    <div className="clinical-documents-center-actions">
+      <label className="clinical-index-search"><span>Buscar documentos</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Paciente, profissional ou arquivo" /></label>
+      <Btn variant="ghost" onClick={() => setAttaching(true)}>Anexar arquivo</Btn>
+      <span ref={createButtonRef}><Btn onClick={() => setCreating(true)}>+ Novo documento</Btn></span>
+    </div>
+    <WorkspaceState loading={loading} unavailableSources={unavailableSources} onRefresh={onRefresh} />
+    {notice && <div className="clinical-document-access-note" role="status">{notice}</div>}
+    <div className="clinical-document-access-note">Assinaturas de documentos comuns não estão configuradas neste ambiente. Imprima ou salve o PDF para assinatura manual. Prescrições Memed são emitidas e assinadas pela própria Memed.</div>
+    {!loading && rows.length === 0 ? <div className="clinical-empty-panel">Nenhum documento encontrado.</div> : <div className="clinical-documents-center-list is-revamped">
+      {rows.map(document => {
+        const patient = patientById.get(document.patient_id)
+        const openPatient = () => patient && onOpenPatient?.(patient, document.destinationTab || 'prescriptions')
+        return <article key={document.id}>
+          <span className={`clinical-document-center-icon is-${document.document_type}`}>{document.document_type === 'simple_prescription' || document.document_type === 'memed_prescription' ? 'Rx' : document.document_type === 'attached_pdf' ? 'PDF' : 'Ex'}</span>
+          <span className="clinical-document-row__identity"><small>{documentTypeLabel(document.document_type)}</small><strong>{document.document_type === 'attached_pdf' ? document.file_name : document.patientName}</strong><em>{document.document_type === 'attached_pdf' ? document.patientName : document.author_name || 'Profissional registrado'}</em></span>
+          <span className="clinical-document-row__status"><strong>{dateLabel(document.issue_date)}</strong><small className="is-signed">{document.provider === 'memed' ? 'Assinado pela Memed' : 'Disponível para impressão'}</small></span>
+          <div className="clinical-document-row__actions">
+            <button type="button" className="is-primary" onClick={() => openDocument(document)}>{document.provider === 'memed' ? 'Ver receita' : 'Imprimir / salvar PDF'}</button>
+            <details><summary aria-label="Mais opções"><ClinicalIcon name="more" size={16} /></summary><div>
+              <button type="button" onClick={openPatient}>Visualizar</button>
+              <button type="button" onClick={() => openDocument(document)}>Imprimir / salvar PDF</button>
+              <button type="button" onClick={() => openPatient()}>Abrir ficha do paciente</button>
+            </div></details>
+          </div>
+        </article>
+      })}
+    </div>}
+    {creating && <ClinicalDocumentCreateDialog patients={patients} canPrescribe={canPrescribe} returnFocusRef={createButtonRef} onCancel={() => setCreating(false)} onContinue={(patient, documentType) => { setCreating(false); onCreateDocument?.(patient, documentType) }} />}
+    {attaching && <ClinicalDocumentAttachDialog patients={patients} onCancel={() => setAttaching(false)} onContinue={patient => { setAttaching(false); onAttachDocument?.(patient) }} />}
+  </section>
 }
 
 export function ClinicalPatientSummary({ profile, profileStatus, patientIndex, timeline, workspaceLoading, unavailableSources, onOpenTab, onRefresh }) {

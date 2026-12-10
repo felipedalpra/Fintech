@@ -16,7 +16,6 @@ import { FollowupRules } from './FollowupRules.jsx'
 import { IntegrationHealth } from './IntegrationHealth.jsx'
 import { BillingConnection } from './BillingConnection.jsx'
 import { MemedIntegrationSettings } from './MemedIntegrationSettings.jsx'
-import { clinicalSignerReadiness } from '../lib/clinicalSignature.js'
 import { ExportPeriodFields } from './ExportPeriodFields.jsx'
 import { emptyExportPeriod } from '../lib/exportPeriod.js'
 import {
@@ -250,20 +249,6 @@ export function Settings({ google, data }) {
                     <FInput label="E-mail profissional" type="email" value={profile.doctor.email} onChange={value => updateField('doctor', 'email', value)} placeholder="medico@clinica.com.br"
                       format={FIELD_STANDARDS.email.format} maxLength={FIELD_STANDARDS.email.maxLength} inputMode={FIELD_STANDARDS.email.inputMode} validator={FIELD_STANDARDS.email.validate} autoComplete="email" />
                   </Grid>
-                </SectionCard>
-
-                <SectionCard title="Assinatura clínica ICP-Brasil" subtitle="Base preparada para conectar um provedor de assinatura qualificada sem expor o certificado.">
-                  <div style={{ display:'grid', gap:10 }}>
-                    <div style={{ padding:'12px 14px', borderRadius:14, border:`1px solid ${C.border}`, background:C.surface, color:C.textSub, fontSize:13, lineHeight:1.6 }}>
-                      <strong style={{ display:'block', color:C.text, marginBottom:4 }}>Integração com a BRy pronta, aguardando ativação</strong>
-                      O certificado A1 e a senha não serão enviados pelo navegador nem gravados no Supabase. Quando o provedor for escolhido, o servidor guardará somente uma referência segura à credencial e os documentos receberão evidências verificáveis de assinatura.
-                    </div>
-                    <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
-                      <MiniStatus label="Identidade" value={clinicalSignerReadiness(profile).ready ? 'Completa' : `Falta ${clinicalSignerReadiness(profile).missing.join(', ')}`} />
-                      <MiniStatus label="Certificado" value="Na BRy, com o profissional" />
-                      <MiniStatus label="Provedor" value="BRy Easy Sign" />
-                    </div>
-                  </div>
                 </SectionCard>
 
                 <MemedIntegrationSettings />

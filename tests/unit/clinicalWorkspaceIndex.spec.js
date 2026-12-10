@@ -50,7 +50,7 @@ test('uma orientação de retorno futura mais recente substitui o retorno antigo
   expect(index.pendingItems.filter(item => item.kind === 'return')).toHaveLength(0)
 })
 
-test('considera apenas a tentativa de assinatura mais recente', () => {
+test('não cria pendências nem ações de assinatura para documentos comuns', () => {
   const index = buildClinicalWorkspaceIndex(bundle({
     documents:[{ id:'document-1', patient_id:'patient-1', patient_name:'Ana Clínica', document_type:'simple_prescription', issue_date:'2026-10-20', created_at:'2026-10-20T15:10:00Z' }],
     signatures:[
@@ -59,7 +59,7 @@ test('considera apenas a tentativa de assinatura mais recente', () => {
     ],
   }), reference)
 
-  expect(index.documents[0].signature).toEqual({ status:'signed', label:'Assinado', attemptId:'signature-new' })
+  expect(index.documents[0].signature).toEqual({ status:'manual', label:'Disponível para impressão' })
   expect(index.pendingItems.filter(item => item.kind === 'signature')).toHaveLength(0)
 })
 

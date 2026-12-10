@@ -40,17 +40,6 @@ const operationalAppointments = data => [
   })),
 ]
 
-function documentSignatureState(document, latestSignatureByDocument) {
-  if (document.provider === 'memed') return { status:'signed', label:'Assinado pela Memed' }
-  const signature = latestSignatureByDocument.get(document.id)
-  if (!signature) return { status:'manual', label:'Ainda não assinado' }
-  const attemptId = signature.id || ''
-  if (signature.status === 'signed') return { status:'signed', label:'Assinado', attemptId }
-  if (signature.status === 'failed') return { status:'failed', label:'A assinatura não deu certo', attemptId }
-  if (signature.status === 'cancelled') return { status:'cancelled', label:'Assinatura cancelada', attemptId }
-  return { status:'pending', label:'Assinatura em andamento', attemptId }
-}
-
 export function buildClinicalTimeline(bundle, patientId) {
   const events = []
   const push = event => {
@@ -106,12 +95,10 @@ export function buildClinicalWorkspaceIndex(bundle, referenceDate = new Date()) 
   const appointments = operationalAppointments(bundle.data)
   const referenceTime = referenceDate.getTime()
   const referenceDay = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate()).getTime()
-  const latestSignatureByDocument = latestByGroup(bundle.signatures || [], 'document_id', 'created_at')
   const latestPlanStatus = latestByGroup(bundle.planStatuses || [], 'plan_id', 'recorded_at')
   const latestSessionEvent = latestByGroup(bundle.sessionEvents || [], 'session_id', 'recorded_at')
   const latestAnamnesisByPatient = latestByGroup(bundle.anamneses || [], 'patient_id', 'recorded_at')
   const latestIntakeSubmissionByPatient = latestByGroup(bundle.intakeSubmissions || [], 'patient_id', 'submitted_at')
-  const documentsById = new Map((bundle.documents || []).map(document => [document.id, document]))
   const pendingItems = []
 
   const encounterItems = (bundle.encounters || [])
@@ -161,16 +148,6 @@ export function buildClinicalWorkspaceIndex(bundle, referenceDate = new Date()) 
     })
   }
 
-  for (const signature of latestSignatureByDocument.values()) {
-    if (!['pending', 'failed'].includes(signature.status)) continue
-    const document = documentsById.get(signature.document_id)
-    if (!document) continue
-    pendingItems.push({
-      id:`signature:${signature.id}`, patientId:document.patient_id, kind:'signature', tone:signature.status === 'failed' ? 'danger' : 'warn',
-      title:signature.status === 'failed' ? 'A assinatura não deu certo' : 'Assinatura em andamento',
-      detail:document.document_type === 'simple_prescription' ? 'Receita simples' : 'Pedido de exames', dueAt:signature.updated_at || signature.created_at,
-    })
-  }
 
   const recordsByPatient = new Map()
   for (const record of bundle.records || []) {
@@ -246,7 +223,7 @@ export function buildClinicalWorkspaceIndex(bundle, referenceDate = new Date()) 
   const issuedDocuments = (bundle.documents || []).filter(document => document.document_type !== 'uploaded_pdf').map(document => ({
     ...document,
     patientName:names.get(document.patient_id) || document.patient_name || 'Paciente não identificado',
-    signature:documentSignatureState(document, latestSignatureByDocument),
+    signature:{ status:document.provider === 'memed' ? 'signed' : 'manual', label:document.provider === 'memed' ? 'Assinado pela Memed' : 'Disponível para impressão' },
     destinationTab:'prescriptions',
   }))
   const uploadedDocumentsByAsset = new Map((bundle.documents || [])
@@ -269,9 +246,7 @@ export function buildClinicalWorkspaceIndex(bundle, referenceDate = new Date()) 
         created_by:signatureDocument?.created_by || asset.created_by || '',
         file_name:asset.file_name || 'Documento anexado',
         procedure_name:asset.procedure_name || '',
-        signature:signatureDocument
-          ? documentSignatureState(signatureDocument, latestSignatureByDocument)
-          : { status:'manual', label:'Ainda não assinado' },
+        signature:{ status:'manual', label:'Disponível para impressão' },
         destinationTab:'files',
       }
     })
