@@ -9,6 +9,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Changed
 
+- Prescrição Memed: o módulo agora abre em um modal clínico compacto e responsivo, mantendo o paciente e o atendimento visíveis ao fundo, sem ocupar a tela inteira (`src/components/MemedPrescriptionPanel.jsx`, `src/components/ClinicalRevamp.css`).
+
 - Revisada a linguagem visível do frontend para substituir referências técnicas por mensagens comerciais e orientadas à experiência da clínica, especialmente nos fluxos de login, configurações, prescrições, documentos, pré-anamnese e conexões.
 
 - BRy removida dos fluxos ativos da plataforma: configurações, webhook, rotas de assinatura e fila de assinatura deixaram de ser expostos; documentos históricos permanecem preservados no banco, documentos comuns seguem disponíveis para impressão/manual e prescrições Memed continuam sendo emitidas pelo provedor oficial (`api/secure-profile.js`, `src/components/Settings.jsx`, `src/components/ClinicalDocuments.jsx`, `src/components/ClinicalWorkspaceViews.jsx`, `src/components/MemedIntegrationSettings.jsx`, `.env.example`).
