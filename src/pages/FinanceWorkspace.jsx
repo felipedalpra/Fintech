@@ -98,8 +98,7 @@ const AREAS = [
     id:'clinico', label:'Clínico', icon:'clinico', roles:ALL_ROLES,
     sections:[
       { title:'Cuidado clínico', items:[
-        { id:'clinical-records', label:'Agenda', icon:'calendar', hint:'Agenda do dia e continuidade do cuidado' },
-        { id:'clinical-encounters', label:'Atendimentos', icon:'consultations', hint:'Em andamento, aguardando retomada e finalizados' },
+        { id:'clinical-records', label:'Atendimentos', icon:'consultations', hint:'Inicie, retome e acompanhe atendimentos clínicos' },
         { id:'clinical-patients', label:'Pacientes', icon:'patients', hint:'Visão clínica dos pacientes ativos' },
         { id:'clinical-pending', label:'Pendências', icon:'tasks', hint:'Revisões, retornos, planos e assinaturas' },
       ] },
@@ -232,7 +231,7 @@ const SUBTITLES = {
   ads:'Desempenho dos anúncios do Meta (Facebook/Instagram) por campanha, conjunto e anúncio.',
   tarefas:'Tarefas e follow-ups da equipe — de qualquer oportunidade ou avulsas, em Kanban ou tabela, com filtros combinados.',
   esteiras:'Trilhas de acompanhamento definidas pela clínica. Cada passo vira uma tarefa com data ancorada na cirurgia.',
-  'clinical-records':'Agenda do dia e ficha central do paciente em um workspace clínico compacto.',
+  'clinical-records':'Atendimentos clínicos com busca por paciente, retomada e acesso rápido à ficha.',
   'clinical-encounters':'Central operacional para iniciar, retomar e revisar atendimentos sem duplicar sessões abertas.',
   'clinical-patients':'Continuidade do cuidado, últimos atendimentos, próximos compromissos e situação de cada paciente.',
   'clinical-pending':'Fila clínica baseada em pré-anamneses, retornos, planos, sessões e assinaturas reais.',
@@ -272,7 +271,7 @@ const PAGES = {
   ads:MetaAdsDashboard,
   tarefas:TasksPanel,
   esteiras:CareTracks,
-  'clinical-records':props => <ClinicalRecords {...props} initialView="today" />,
+  'clinical-records':props => <ClinicalRecords {...props} initialView="encounters" />,
   'clinical-encounters':props => <ClinicalRecords {...props} initialView="encounters" />,
   'clinical-patients':props => <ClinicalRecords {...props} initialView="patients" />,
   'clinical-pending':props => <ClinicalRecords {...props} initialView="pending" />,

@@ -717,3 +717,34 @@
 }
 .clinical-document-row__actions summary > svg,
 .clinical-document-row__actions button > svg { pointer-events: none; }
+
+/* Entrada da prescrição: paciente e próxima ação ficam visíveis no mesmo bloco. */
+.clinical-documents__hero {
+  align-items: center;
+  padding: 4px 0 14px;
+}
+.clinical-documents__hero > div:first-child {
+  display: grid;
+  gap: 4px;
+}
+.clinical-documents__hero > div:first-child > strong {
+  font-size: 18px;
+  letter-spacing: -.02em;
+}
+.clinical-documents__quick-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.clinical-documents__quick-actions .btn:last-child {
+  min-width: 172px;
+}
+
+@media (max-width: 760px) {
+  .clinical-documents__hero { align-items: stretch; }
+  .clinical-documents__quick-actions { justify-content: stretch; }
+  .clinical-documents__quick-actions .btn { flex: 1; }
+  .clinical-documents__quick-actions .btn:last-child { min-width: 0; }
+}

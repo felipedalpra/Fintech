@@ -9,6 +9,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Changed
 
+- Clínico: a entrada principal agora abre diretamente em Atendimentos, com busca e status no mesmo fluxo operacional; a duplicidade de menu foi removida e a ficha do paciente passou a destacar Prescrever como ação rápida, abrindo a prescrição contextual. A área de documentos ganhou uma entrada mais clara para Pedido de exames e Prescrever com Memed (`src/pages/FinanceWorkspace.jsx`, `src/components/ClinicalRecords.jsx`, `src/components/ClinicalWorkspaceViews.jsx`, `src/components/ClinicalDocuments.jsx`, `src/components/ClinicalRevamp.css`).
+
 - Prescrição Memed: o módulo agora abre em um modal clínico compacto e responsivo, mantendo o paciente e o atendimento visíveis ao fundo, sem ocupar a tela inteira (`src/components/MemedPrescriptionPanel.jsx`, `src/components/ClinicalRevamp.css`).
 
 - Revisada a linguagem visível do frontend para substituir referências técnicas por mensagens comerciais e orientadas à experiência da clínica, especialmente nos fluxos de login, configurações, prescrições, documentos, pré-anamnese e conexões.

@@ -559,7 +559,7 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
             value={search}
             onChange={event => { setSearch(event.target.value); setSearchOpen(true) }}
             onFocus={() => setSearchOpen(true)}
-            placeholder="Buscar paciente por nome, telefone ou e-mail"
+            placeholder="Buscar paciente por nome, tipo ou status"
             aria-label="Buscar paciente"
           />
           {searchOpen && (
@@ -576,7 +576,7 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
           )}
         </div>
 
-        <div className="clinical-toolbar-context"><span>{selected ? 'Ficha aberta' : 'Área clínica'}</span><strong>{selected?.full_name || 'Visão geral da operação'}</strong></div>
+        <div className="clinical-toolbar-context"><span>{selected ? 'Ficha aberta' : 'Área clínica'}</span><strong>{selected?.full_name || 'Atendimentos'}</strong></div>
       </div>
 
       {error && <div className="clinical-alert" role="alert">{error}</div>}
@@ -593,7 +593,7 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
       {moduleView === 'documents' && <ClinicalDocumentsCenter index={workspaceIndex} patients={patients} clinicName={clinicName} viewerId={user?.id} loading={workspaceStatus === 'loading'} unavailableSources={workspaceSources.unavailableSources} canPrescribe={canIssueClinicalPrescription(role, { clinicalAccess })} onCreateDocument={(patient, documentType) => selectPatient(patient, 'prescriptions', { documentType })} onAttachDocument={patient => selectPatient(patient, 'files', { assetAction:'upload-document' })} onOpenPatient={selectPatient} onRefresh={loadWorkspaceIndex} autoOpenDocumentId={autoOpenSignatureId} onAutoOpenDocumentConsumed={() => { setAutoOpenSignatureId(''); if (location.search) navigate(location.pathname, { replace:true }) }} />}
       {moduleView === 'patient' && selected && (
         <div className="clinical-patient-workspace">
-          {!consultationWorkspace && <PatientHeader patient={selected} profile={clinicalProfile} profileStatus={profileStatus} appointments={selectedAppointments} clinicName={clinicName} onOpenTab={setTab} onStartConsultation={() => enterConsultationWorkspace()} />}
+          {!consultationWorkspace && <PatientHeader patient={selected} profile={clinicalProfile} profileStatus={profileStatus} appointments={selectedAppointments} clinicName={clinicName} onOpenTab={setTab} onStartConsultation={() => enterConsultationWorkspace()} onStartPrescription={() => { setTab('prescriptions'); setDocumentDraftType('simple_prescription') }} />}
           {clinicalAccessStatus === 'auditing' && <div className="clinical-loading">Abrindo ficha com auditoria…</div>}
           {clinicalAccessStatus === 'error' && <ClinicalOpenError onRetry={() => setOpenAttempt(value => value + 1)} />}
           {clinicalAccessStatus === 'ready' && consultationWorkspace && (
@@ -804,7 +804,7 @@ function normalizeWhatsappPhone(value) {
   return digits.startsWith('55') ? digits : `55${digits}`
 }
 
-function PatientHeader({ patient, profile, profileStatus, appointments, clinicName, onOpenTab, onStartConsultation }) {
+function PatientHeader({ patient, profile, profileStatus, appointments, clinicName, onOpenTab, onStartConsultation, onStartPrescription }) {
   const age = patientAge(patient.date_of_birth)
   const alertItems = [
     profile?.allergies ? { label:`Alergias: ${profile.allergies}`, tone:'danger' } : null,
@@ -826,7 +826,7 @@ function PatientHeader({ patient, profile, profileStatus, appointments, clinicNa
       <div className="clinical-patient-header__actions" aria-label="Ações rápidas do paciente">
         <button type="button" className="is-primary" onClick={onStartConsultation}>Iniciar atendimento</button>
         <button type="button" onClick={() => onOpenTab('record')}>+ Evolução</button>
-        <button type="button" onClick={() => onOpenTab('prescriptions')}>+ Documento</button>
+        <button type="button" className="is-primary" onClick={onStartPrescription}>Prescrever</button>
         <button
           type="button"
           className="is-whatsapp"
