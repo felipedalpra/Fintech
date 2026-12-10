@@ -22,6 +22,7 @@ import {
 } from '../lib/clinicalSignature.js'
 import { fetchClinicalSignatureState } from '../lib/clinicalSignatureBryClient.js'
 import { Btn } from './UI.jsx'
+import { getMemedDocumentLink } from '../lib/memedClient.js'
 import { loadClinicalProtocols } from '../lib/clinicalProtocolClient.js'
 import { applyProtocolToDocumentDraft, buildClinicalProtocolRpcArgs } from '../lib/clinicalProtocols.js'
 import { buildClinicalDocumentTemplate, defaultClinicalDocumentTemplateName } from '../lib/clinicalDocumentTemplates.js'
@@ -34,11 +35,11 @@ const { EXAM_REQUEST, SIMPLE_PRESCRIPTION } = CLINICAL_DOCUMENT_TYPES
 async function fetchDocuments(patientId, ownerId) {
   const { data, error } = await supabase
     .from('clinical_documents')
-    .is('archived_at', null)
     .select('*')
     .eq('patient_id', patientId)
     .eq('user_id', ownerId)
     .in('document_type', [EXAM_REQUEST, SIMPLE_PRESCRIPTION, 'memed_prescription'])
+    .is('archived_at', null)
     // Arquivado some das telas, mas permanece integro no banco: documento de
     // prontuario nao e apagado (CFM/LGPD).
     .order('created_at', { ascending:false })
@@ -177,10 +178,13 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
         setSignatureEvidenceAvailable(signatures.available)
         setStatus('ready')
       })
-      .catch(() => {
+      .catch((loadError) => {
         if (!active) return
         setStatus('error')
-        setError('Não foi possível carregar os documentos clínicos.')
+        console.error('[SurgiMetrics] erro ao carregar documentos clínicos', loadError)
+        setError(loadError?.message
+          ? `Não foi possível carregar os documentos clínicos. ${loadError.message}`
+          : 'Não foi possível carregar os documentos clínicos.')
       })
     return () => { active = false }
   }, [patient.id, ownerId, reloadToken])
@@ -391,19 +395,7 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
   }
 
   async function retryLoad() {
-    setStatus('loading')
-    setError('')
-    try {
-      const fresh = await fetchDocumentBundle(patient.id, ownerId)
-      setRecords(fresh.documents)
-      setSignatureByDocument(latestAttemptByDocument(fresh.signatures.attempts))
-      setSignatureIntegration(fresh.signatures.integration)
-      setSignatureEvidenceAvailable(fresh.signatures.available)
-      setStatus('ready')
-    } catch {
-      setStatus('error')
-      setError('Não foi possível carregar os documentos clínicos.')
-    }
+    setReloadToken(value => value + 1)
   }
 
   function print(record) {
@@ -415,7 +407,10 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
 
   if (status === 'loading') return <div className="clinical-loading">Carregando exames e receitas…</div>
   if (status === 'error') {
-    return <div className="clinical-empty-panel" role="alert"><strong>{error}</strong><Btn variant="ghost" onClick={retryLoad}>Tentar carregar novamente</Btn></div>
+    return <div className="clinical-empty-panel" role="alert">
+      <strong>{error}</strong>
+      <Btn variant="ghost" onClick={retryLoad}>Tentar carregar novamente</Btn>
+    </div>
   }
 
   if (editingType && form) {
@@ -588,7 +583,19 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
                     pra nao ter dois lugares com botoes diferentes pra mesma coisa. */}
                 {primaryActionLabel && (
                   <div className="clinical-signature-actions">
-                    <Btn variant="ghost" onClick={() => record.provider === 'memed' ? window.open(record.provider_pdf_url || record.provider_link, '_blank', 'noopener,noreferrer') : onOpenSignatureCenter?.(record)}>{record.provider === 'memed' ? 'Ver receita Memed' : primaryActionLabel}</Btn>
+                    <Btn variant="ghost" onClick={async () => {
+                      if (record.provider !== 'memed') return onOpenSignatureCenter?.(record)
+                      const popup = window.open('about:blank', '_blank')
+                      if (!popup) return setError('O navegador bloqueou a abertura da receita Memed. Libere pop-ups e tente novamente.')
+                      try {
+                        const fresh = await getMemedDocumentLink(record.id)
+                        popup.opener = null
+                        popup.location.href = fresh.url
+                      } catch (error) {
+                        popup.close()
+                        setError(error.message || 'Não foi possível abrir a receita Memed.')
+                      }
+                    }}>{record.provider === 'memed' ? 'Ver receita Memed' : primaryActionLabel}</Btn>
                   </div>
                 )}
               </div>
@@ -617,7 +624,7 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
           })}
         </div>
       )}
-      {memedOpen && <MemedPrescriptionPanel patient={patient} encounterId={encounterId} scriptUrl={memedStatus.integration?.scriptUrl} onClose={() => setMemedOpen(false)} onRecorded={async () => { setMemedOpen(false); const fresh = await fetchDocumentBundle(patient.id, ownerId); setRecords(fresh.documents); Promise.resolve(onDocumentCreated?.()).catch(() => {}) }} />}
+      {memedOpen && <MemedPrescriptionPanel patient={patient} encounterId={encounterId} scriptUrl={memedStatus.integration?.scriptUrl} environment={memedStatus.integration?.environment} profile={profile} clinicName={clinicName} onClose={() => setMemedOpen(false)} onRecorded={async () => { const fresh = await fetchDocumentBundle(patient.id, ownerId); setRecords(fresh.documents); await Promise.resolve(onDocumentCreated?.()); setMemedOpen(false) }} />}
     </div>
   )
 }

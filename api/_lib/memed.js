@@ -1,12 +1,13 @@
 import crypto from 'crypto'
-import { getAdminSupabase, getAuthenticatedUser } from './secureProfile.js'
+import { decryptPayload, fetchEncryptedProfile, getAdminSupabase, getAuthenticatedUser } from './secureProfile.js'
 
 const DEFAULT_API_URL = 'https://integrations.api.memed.com.br/v1'
-const DEFAULT_SCRIPT_URL = 'https://cdn.memed.com.br/scripts/mdhub.js'
+const DEFAULT_SCRIPT_URL = 'https://integrations.memed.com.br/modulos/plataforma.sinapse-prescricao/build/sinapse-prescricao.min.js'
 
 function config() {
   return {
     enabled: process.env.MEMED_ENABLED === 'true',
+    environment: String(process.env.MEMED_ENVIRONMENT || 'producao').trim().toLowerCase(),
     apiUrl: String(process.env.MEMED_API_URL || DEFAULT_API_URL).replace(/\/$/, ''),
     scriptUrl: process.env.MEMED_SCRIPT_URL || DEFAULT_SCRIPT_URL,
     apiKey: process.env.MEMED_API_KEY || '',
@@ -23,7 +24,7 @@ function csv(value) {
 
 export function memedPublicConfig() {
   const value = config()
-  return { available: value.enabled && Boolean(value.apiKey && value.secretKey), scriptUrl:value.scriptUrl }
+  return { available: value.enabled && Boolean(value.apiKey && value.secretKey), environment:value.environment, scriptUrl:value.scriptUrl }
 }
 
 export function isMemedEnabledFor({ clinicId, professionalId } = {}) {
@@ -36,6 +37,12 @@ export function isMemedEnabledFor({ clinicId, professionalId } = {}) {
 
 function integrationError(message, statusCode = 502, publicCode = 'MEMED_PROVIDER_ERROR') {
   return Object.assign(new Error(message), { statusCode, publicCode })
+}
+
+function maskIdentifier(value) {
+  const text = String(value || '')
+  if (text.length <= 8) return '***'
+  return `${text.slice(0, 4)}…${text.slice(-4)}`
 }
 
 async function memedRequest(path, { method = 'GET', token = '', body, bearer = false } = {}) {
@@ -79,6 +86,69 @@ export async function findMemedPrescriber(identifier) {
   return { id:data.id || null, ...attributes }
 }
 
+async function findLinkedMemedPrescriber(linked) {
+  const identifiers = [...new Set([linked?.external_id]
+    .map(value => String(value || '').trim())
+    .filter(Boolean))]
+  const attempts = []
+  for (const identifier of identifiers) {
+    try {
+      const prescriber = await findMemedPrescriber(identifier)
+      if (prescriber?.token) return prescriber
+      attempts.push({ identifier:maskIdentifier(identifier), result:'token_missing' })
+    } catch (error) {
+      attempts.push({ identifier:maskIdentifier(identifier), result:error?.publicCode || 'provider_error' })
+    }
+  }
+  return { prescriber:null, attempts }
+}
+
+function profileIdentifiers(profile) {
+  const doctor = profile?.doctor || {}
+  const registration = String(doctor.registrationId || '').trim().match(/^(?:CRM\s*)?(\d+)\s*[-/]?\s*([A-Z]{2})$/i)
+  const identifiers = []
+  if (registration) identifiers.push(`${registration[1]}${registration[2].toUpperCase()}`)
+  const cpf = String(doctor.cpf || '').replace(/\D/g, '')
+  if (cpf) identifiers.push(cpf)
+  return identifiers
+}
+
+async function findLinkedMemedPrescriberWithProfile(linked, userId) {
+  const linkedResult = await findLinkedMemedPrescriber(linked)
+  if (linkedResult?.prescriber?.token) return linkedResult.prescriber
+
+  let profile = null
+  try {
+    const encrypted = await fetchEncryptedProfile(userId)
+    profile = decryptPayload(encrypted?.encrypted_payload)
+  } catch (error) {
+    console.warn('[Memed] não foi possível consultar identificadores do perfil', { code:error?.code || error?.message || 'profile_error' })
+  }
+
+  const attempts = linkedResult?.attempts || []
+  for (const identifier of profileIdentifiers(profile)) {
+    if (attempts.some(attempt => attempt.identifier === maskIdentifier(identifier))) continue
+    try {
+      const prescriber = await findMemedPrescriber(identifier)
+      if (prescriber?.token) return prescriber
+      attempts.push({ identifier:maskIdentifier(identifier), result:'token_missing' })
+    } catch (error) {
+      attempts.push({ identifier:maskIdentifier(identifier), result:error?.publicCode || 'provider_error' })
+    }
+  }
+  console.warn('[Memed] prescritor não localizado', {
+    environment:config().environment,
+    apiHost:new URL(config().apiUrl).host,
+    attempts,
+  })
+  if (attempts.length) throw integrationError(
+    `A Memed não localizou o prescritor pelos identificadores vinculados (${attempts.map(attempt => attempt.identifier).join(', ')}).`,
+    422,
+    'MEMED_PRESCRIBER_LOOKUP_FAILED',
+  )
+  return null
+}
+
 export async function createMemedPrescriber(attributes, relationships = {}) {
   const result = await memedRequest('sinapse-prescricao/usuarios', {
     method:'POST',
@@ -97,7 +167,7 @@ export async function getMemedPrescriptionHistory(token, query = {}) {
 
 export async function getMemedPrescriptionPdfUrl(id, token) {
   const result = await memedRequest(`prescricoes/${encodeURIComponent(id)}/url-document/full`, { token })
-  return result?.data?.attributes?.url || result?.data?.url || result?.url || null
+  return extractMemedUrl(result)
 }
 
 export async function getMemedPrescription(id, token) {
@@ -107,11 +177,45 @@ export async function getMemedPrescription(id, token) {
 export async function getMemedPrescriptionLink(id, token) {
   const result = await memedRequest(`prescricoes/${encodeURIComponent(id)}/get-digital-prescription-link`, { token })
   const attributes = result?.data?.attributes || result?.data || result || {}
-  return { url:attributes.url || attributes.link || null, unlockCode:attributes.code || attributes.unlock_code || null }
+  return {
+    url:extractMemedUrl(result),
+    unlockCode:attributes.code || attributes.unlock_code || attributes.unlockCode || null,
+  }
+}
+
+function extractMemedUrl(value) {
+  const preferredKeys = /(^|_)(url|link|pdf|download|receita|prescription)(_|$)/i
+  const candidates = []
+  const visit = (node, key = '') => {
+    if (!node || typeof node !== 'object') return
+    if (Array.isArray(node)) return node.forEach(item => visit(item, key))
+    for (const [childKey, childValue] of Object.entries(node)) {
+      if (typeof childValue === 'string' && /^https?:\/\//i.test(childValue)) {
+        candidates.push({ value:childValue, preferred:preferredKeys.test(childKey) })
+      } else if (childValue && typeof childValue === 'object') {
+        visit(childValue, childKey)
+      }
+    }
+  }
+  visit(value)
+  return candidates.sort((a, b) => Number(b.preferred) - Number(a.preferred))[0]?.value || null
 }
 
 export async function deleteMemedPrescription(id, token) {
   return memedRequest(`prescricoes/${encodeURIComponent(id)}`, { method:'DELETE', token })
+}
+
+async function resolveMemedPrescriptionId(identifier, token) {
+  const requested = String(identifier || '').trim()
+  if (!requested) return null
+  const history = await getMemedPrescriptionHistory(token).catch(() => null)
+  const rows = Array.isArray(history?.data) ? history.data : []
+  const match = rows.find(row => {
+    const attributes = row?.attributes || {}
+    return [row?.id, attributes.id, attributes.prescriptionUuid, attributes.prescription_uuid, attributes.uuid]
+      .some(value => String(value || '').trim() === requested)
+  })
+  return String(match?.id || match?.attributes?.id || requested)
 }
 
 async function resolveScope(userId) {
@@ -153,15 +257,76 @@ export async function memedPrescriberAction(req) {
     if (error) throw error
     return { integration:memedPublicConfig(), prescriber:data, token:prescriber.token, providerProfile:{ name:prescriber.nome, surname:prescriber.sobrenome, cpf:prescriber.cpf, crm:prescriber.crm, uf:prescriber.uf } }
   }
+  if (action === 'create') {
+    const value = config()
+    if (value.environment !== 'homologacao') throw integrationError('O cadastro automático de prescritor está disponível somente na homologação.', 403, 'MEMED_HOMOLOGATION_ONLY')
+    const attributes = normalizePrescriberAttributes(req.body?.prescriber || {})
+    const prescriber = await createMemedPrescriber(attributes)
+    if (!prescriber?.token) throw integrationError('A Memed não retornou um token válido para o prescritor cadastrado.', 502, 'MEMED_TOKEN_MISSING')
+    const externalId = String(prescriber.external_id || attributes.external_id)
+    const { data, error } = await admin.from('memed_prescribers').upsert({
+      user_id:scope.ownerId, clinic_id:scope.clinicId, professional_user_id:user.id,
+      external_id:externalId, provider_user_id:prescriber.id ? String(prescriber.id) : null,
+      status:'linked', last_synced_at:new Date().toISOString(), updated_at:new Date().toISOString(),
+    }, { onConflict:'user_id,professional_user_id' }).select('professional_user_id, external_id, provider_user_id, status, last_synced_at').single()
+    if (error) throw error
+    return { integration:memedPublicConfig(), prescriber:data, providerProfile:{ name:prescriber.nome, surname:prescriber.sobrenome, cpf:prescriber.cpf, crm:prescriber.crm, uf:prescriber.uf } }
+  }
   if (action === 'token') {
-    const { data:linked } = await admin.from('memed_prescribers').select('external_id').eq('user_id', scope.ownerId).eq('professional_user_id', user.id).maybeSingle()
-    if (!linked?.external_id) throw integrationError('Vincule a conta Memed antes de abrir a prescrição.', 409, 'MEMED_PRESCRIBER_NOT_LINKED')
-    const prescriber = await findMemedPrescriber(linked.external_id)
+    const { data:linked } = await admin.from('memed_prescribers').select('external_id, provider_user_id').eq('user_id', scope.ownerId).eq('professional_user_id', user.id).maybeSingle()
+    if (!linked?.external_id && !linked?.provider_user_id) throw integrationError('Vincule a conta Memed antes de abrir a prescrição.', 409, 'MEMED_PRESCRIBER_NOT_LINKED')
+    const prescriber = await findLinkedMemedPrescriberWithProfile(linked, user.id)
     if (!prescriber?.token) throw integrationError('Não foi possível obter o token atualizado do prescritor.', 502, 'MEMED_TOKEN_MISSING')
     return { integration:memedPublicConfig(), token:prescriber.token, scriptUrl:config().scriptUrl }
   }
+  if (action === 'document-link') {
+    const documentId = String(req.body?.documentId || '').trim()
+    if (!documentId) throw integrationError('Documento Memed não informado.', 422, 'MEMED_DOCUMENT_REQUIRED')
+    const { data:document } = await admin.from('clinical_documents')
+      .select('id, provider, provider_external_id, provider_pdf_url, provider_link')
+      .eq('id', documentId).eq('user_id', scope.ownerId).eq('provider', 'memed').maybeSingle()
+    if (!document?.provider_external_id) throw integrationError('Receita Memed não encontrada.', 404, 'MEMED_DOCUMENT_NOT_FOUND')
+    const { data:linked } = await admin.from('memed_prescribers').select('external_id, provider_user_id')
+      .eq('user_id', scope.ownerId).eq('professional_user_id', user.id).maybeSingle()
+    const prescriber = await findLinkedMemedPrescriberWithProfile(linked, user.id)
+    if (!prescriber?.token) throw integrationError('Não foi possível obter o token atualizado do prescritor.', 502, 'MEMED_TOKEN_MISSING')
+    const prescriptionId = await resolveMemedPrescriptionId(document.provider_external_id, prescriber.token)
+    const pdfUrl = await getMemedPrescriptionPdfUrl(prescriptionId, prescriber.token).catch(() => null)
+    const digitalLink = await getMemedPrescriptionLink(prescriptionId, prescriber.token).catch(() => ({ url:null, unlockCode:null }))
+    const structured = !pdfUrl && !digitalLink.url
+      ? await getMemedPrescription(prescriptionId, prescriber.token).catch(() => null)
+      : null
+    const url = pdfUrl || digitalLink.url || extractMemedUrl(structured) || document.provider_pdf_url || document.provider_link
+    if (!url) throw integrationError('A Memed não retornou uma URL para esta receita.', 502, 'MEMED_DOCUMENT_URL_MISSING')
+    return { url, unlockCode:digitalLink.unlockCode || null }
+  }
   if (action === 'event') return recordMemedPrescriptionEvent({ req, user, scope, admin })
   throw integrationError('Ação Memed inválida.', 400, 'MEMED_ACTION_INVALID')
+}
+
+function normalizePrescriberAttributes(raw = {}) {
+  const attributes = {
+    nome:String(raw.nome || '').trim(),
+    sobrenome:String(raw.sobrenome || '').trim(),
+    cpf:String(raw.cpf || '').replace(/\D/g, ''),
+    data_nascimento:String(raw.data_nascimento || '').trim(),
+    sexo:String(raw.sexo || '').trim().toUpperCase(),
+    crm:String(raw.crm || '').replace(/\D/g, ''),
+    uf:String(raw.uf || '').trim().toUpperCase(),
+    email:String(raw.email || '').trim().toLowerCase(),
+    telefone:String(raw.telefone || '').replace(/\D/g, ''),
+    especialidade:String(raw.especialidade || '').trim(),
+    external_id:String(raw.external_id || '').trim(),
+  }
+  const required = [['nome','nome'], ['sobrenome','sobrenome'], ['cpf','CPF'], ['data_nascimento','data de nascimento'], ['sexo','sexo'], ['crm','CRM'], ['uf','UF'], ['email','e-mail'], ['telefone','telefone'], ['especialidade','especialidade'], ['external_id','external_id']]
+  const missing = required.find(([key]) => !attributes[key])
+  if (missing) throw integrationError(`Informe o campo ${missing[1]} do prescritor.`, 422, 'MEMED_PRESCRIBER_FIELD_REQUIRED')
+  if (!/^\d{11}$/.test(attributes.cpf)) throw integrationError('O CPF do prescritor deve conter 11 números.', 422, 'MEMED_PRESCRIBER_CPF_INVALID')
+  if (!/^\d{4,10}$/.test(attributes.crm)) throw integrationError('O CRM do prescritor deve conter somente números.', 422, 'MEMED_PRESCRIBER_CRM_INVALID')
+  if (!/^[A-Z]{2}$/.test(attributes.uf)) throw integrationError('A UF do prescritor deve ter duas letras.', 422, 'MEMED_PRESCRIBER_UF_INVALID')
+  if (!/^[MF]$/.test(attributes.sexo)) throw integrationError('O sexo do prescritor deve ser M ou F.', 422, 'MEMED_PRESCRIBER_SEX_INVALID')
+  if (!/^\d{2}\/\d{2}\/\d{4}$/.test(attributes.data_nascimento)) throw integrationError('A data de nascimento deve estar no formato DD/MM/AAAA.', 422, 'MEMED_PRESCRIBER_BIRTH_DATE_INVALID')
+  return attributes
 }
 
 async function recordMemedPrescriptionEvent({ req, user, scope, admin }) {
@@ -174,15 +339,18 @@ async function recordMemedPrescriptionEvent({ req, user, scope, admin }) {
   const eventPrescription = payload?.prescricao || payload
   const externalId = String(payload?.prescriptionUuid || eventPrescription?.prescriptionUuid || payload?.id || '')
   if (!externalId) throw integrationError('Evento Memed sem identificador de prescrição.', 422, 'MEMED_EXTERNAL_ID_REQUIRED')
-  const { data:linked } = await admin.from('memed_prescribers').select('external_id').eq('user_id', scope.ownerId).eq('professional_user_id', user.id).maybeSingle()
-  if (!linked?.external_id) throw integrationError('Prescritor Memed não está vinculado.', 409, 'MEMED_PRESCRIBER_NOT_LINKED')
-  const prescriber = await findMemedPrescriber(linked.external_id)
+  const { data:linked } = await admin.from('memed_prescribers').select('external_id, provider_user_id').eq('user_id', scope.ownerId).eq('professional_user_id', user.id).maybeSingle()
+  if (!linked?.external_id && !linked?.provider_user_id) throw integrationError('Prescritor Memed não está vinculado.', 409, 'MEMED_PRESCRIBER_NOT_LINKED')
+  const prescriber = await findLinkedMemedPrescriberWithProfile(linked, user.id)
   if (!prescriber?.token) throw integrationError('Não foi possível obter o token atualizado do prescritor.', 502, 'MEMED_TOKEN_MISSING')
+  // O evento prescricaoImpressa já é a confirmação oficial e contém a receita
+  // completa. A consulta complementar serve apenas para enriquecer os dados;
+  // ela não pode impedir o registro no prontuário quando a API estiver lenta
+  // ou indisponível no ambiente de homologação.
   const official = eventType === 'prescricaoImpressa'
     ? await getMemedPrescription(externalId, prescriber.token).catch(() => null)
     : null
-  if (eventType === 'prescricaoImpressa' && !official) throw integrationError('A Memed não confirmou a prescrição emitida.', 502, 'MEMED_PRESCRIPTION_NOT_CONFIRMED')
-  const verified = official?.data?.attributes || official?.data || official || {}
+  const verified = official?.data?.attributes || official?.data || official || eventPrescription || {}
   const items = Array.isArray(verified.medicamentos) ? verified.medicamentos : []
   const issueDate = normalizeIssueDate(verified.prescriptionDate || verified.prescription_date || new Date().toISOString().slice(0, 10))
   const data = { provider:'memed', external_id:externalId, event_type:eventType, prescription: { prescriptionUuid:externalId, prescriptionDate:issueDate, items:items.map(item => ({ id:item?.id || null, name:item?.nome || item?.titulo || '', directions:item?.sanitized_posology || item?.posologia || '', quantity:item?.quantidade ?? null, unit:item?.unit || null, type:item?.tipo || null, form:item?.receituario || null })) } }

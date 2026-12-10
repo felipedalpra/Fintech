@@ -7,7 +7,31 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ## [Unreleased] - 2026-12-02
 
+### Fixed
+
+- Memed: a Central de Documentos também passou a renovar a URL da receita pelo backend antes de abrir, corrigindo o redirecionamento para o dashboard nessa tela (`src/components/ClinicalWorkspaceViews.jsx`).
+
+- Memed: corrigida a abertura intermediária da receita para que o Chrome mantenha a referência da nova janela até a URL renovada ser aplicada, evitando deixar uma aba `about:blank` (`src/components/ClinicalDocuments.jsx`, `src/components/ClinicalWorkspaceViews.jsx`).
+
+- Memed: a proteção contra `opener` agora é aplicada antes da navegação para o domínio externo; isso evita que uma exceção de origem feche a janela da receita logo após ela ser aberta (`src/components/ClinicalDocuments.jsx`, `src/components/ClinicalWorkspaceViews.jsx`).
+
+- Memed: a abertura de receitas agora reconhece as variações de URL devolvidas pela API e consulta a prescrição estruturada como fallback quando o PDF ou link digital não vierem no formato principal (`api/_lib/memed.js`).
+
+- Memed: a recuperação da receita agora resolve o ID interno da prescrição pelo histórico quando o evento fornece apenas o `prescriptionUuid`, evitando consultar PDF/link com o identificador incompatível (`api/_lib/memed.js`).
+
+- Memed: o botão "Ver receita" agora abre uma URL renovada pelo backend antes de exibir a receita, evitando redirecionamento para o dashboard quando o link salvo expira ou exige autenticação (`api/_lib/memed.js`, `src/lib/memedClient.js`, `src/components/ClinicalDocuments.jsx`).
+
+- Memed: corrigido o carregamento do módulo oficial na homologação. O token agora é informado no elemento `script` antes da execução e o contêiner usa o ID oficial `memed-prescricao`, evitando o modal vazio (`src/components/MemedPrescriptionPanel.jsx`, `tests/unit/memedIntegration.spec.js`).
+
+- Memed: corrigida a reabertura da prescrição após fechar o módulo. Scripts antigos sem `MdHub` disponível agora são recriados com o token atual, permitindo iniciar atendimentos consecutivos sem erro de carregamento.
+
+- Corrigido o registro dos eventos oficiais da Memed quando o módulo de prescrição já está inicializado, garantindo que receitas emitidas sejam encaminhadas ao prontuário.
+
+- Registro de prescrições Memed: o evento oficial agora salva a receita no prontuário mesmo quando a consulta complementar de enriquecimento da API falha ou demora.
+
 ### Added
+
+- Prescrição Memed em homologação: o diálogo agora identifica claramente o paciente já selecionado, orienta o preenchimento de medicamento, posologia, quantidade e emissão no módulo oficial, e informa quando a receita está sendo registrada no prontuário. Falhas de persistência deixam de ser silenciosas e o diálogo permanece aberto para recuperação (`src/components/MemedPrescriptionPanel.jsx`, `src/components/ClinicalDocuments.jsx`).
 
 - Atendimentos financeiros: catálogo de procedimentos agora separa cirúrgicos de estéticos/ambulatoriais por abas; a tela de Cirurgias e procedimentos ganhou lançamento de Procedimentos com formulário adaptado e persistência no mesmo fluxo financeiro, sem duplicar tabelas ou alterar registros antigos (`supabase/non_surgical_procedures.sql`, `src/components/Plans.jsx`, `src/components/Sales.jsx`).
 
@@ -27,6 +51,22 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 - `Finance.jsx` passa a reusar a lógica de baixa de cirurgia/consulta extraída para `src/lib/receivablePaymentSettlement.js` e a lista de formas de pagamento extraída para `src/lib/paymentMethods.js`, sem mudança de comportamento (cobertura em `tests/unit/receivablePaymentSettlement.spec.js`).
 
 ### Fixed
+
+- Memed: falhas de resolução do prescritor agora têm código próprio (`MEMED_PRESCRIBER_LOOKUP_FAILED`) e diagnóstico sanitizado com ambiente, host e identificadores mascarados, sem registrar chaves ou tokens (`api/_lib/memed.js`).
+
+- Memed: a renovação do token não usa mais o ID numérico interno do provedor como identificador principal; quando o external ID salvo não é reconhecido, também consulta os identificadores documentados do perfil profissional (registro + UF e CPF), permitindo recuperar vínculos antigos sem expor credenciais (`api/_lib/memed.js`).
+
+- Memed: a renovação do token preserva o `external_id` como referência do vínculo e não trata o `provider_user_id` numérico interno como identificador público da API (`api/_lib/memed.js`).
+
+- Configurações → Memed: quando o vínculo local do prescritor está salvo, mas o identificador não é mais reconhecido pela homologação, a tela agora permite trocar/atualizar o prescritor sem intervenção manual no banco (`src/components/MemedIntegrationSettings.jsx`).
+
+- Clínico → Prescrição: corrigida a consulta de documentos para aplicar `select()` antes do filtro `is('archived_at', null)`, evitando o erro de runtime `K.from(...).is is not a function` (`src/components/ClinicalDocuments.jsx`).
+
+- Clínico → Atendimentos: corrigido o botão “Retomar” para carregar explicitamente o atendimento e o paciente antes de abrir a consulta, evitando que a URL mude enquanto a tela permanece na lista (`src/components/ClinicalRecords.jsx`).
+
+- Clínico → Prescrição: o botão “Tentar carregar novamente” agora reinicia o carregamento completo dos documentos e registra/exibe a mensagem técnica retornada pelo Supabase quando a consulta falha, evitando um estado visual sem resposta (`src/components/ClinicalDocuments.jsx`).
+
+- Homologação: o endpoint de perfil seguro agora registra somente diagnósticos técnicos sanitizados e devolve um código interno seguro para diferenciar configuração de criptografia, autenticação administrativa do Supabase, schema e permissões, sem expor chaves ou dados do perfil (`api/secure-profile.js`).
 
 - WhatsApp (Inbox): corrigido o "some e recarrega" do histórico de mensagens. O refresh periódico (polling de 30s e outros gatilhos) reconciliava as mensagens em memória contra uma janela recente limitada (até 500 por número) e descartava, a cada ciclo, todo o histórico mais antigo já carregado em segundo plano — por isso a conversa parecia carregar e depois perder mensagens antigas, exigindo recarregar de novo. Além disso, o backfill completo do histórico era reiniciado do zero a cada refresh (mesmo sem mudança real de escopo), multiplicando consultas simultâneas e o risco de erro. Agora a reconciliação preserva mensagens mais antigas que a janela buscada quando o número está no limite da consulta (só remove o que realmente sumiu dentro do intervalo coberto), e o backfill completo só roda uma vez por escopo (dono/números), recomeçando apenas quando o escopo muda de verdade (`src/lib/whatsappInboxSync.js`, `src/components/WhatsAppInbox.jsx`; cobertura em `tests/unit/whatsappInboxSync.spec.js`).
 
@@ -1628,3 +1668,4 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 - ...
+- **Memed — homologação alinhada à documentação oficial**: o ambiente de homologação passa a usar o script oficial, permite cadastrar e vincular um prescritor de teste pelo backend, preserva as chaves fora do frontend, inicializa o módulo com script único e configura o local de trabalho antes da prescrição. (`api/_lib/memed.js`, `src/components/MemedIntegrationSettings.jsx`, `src/components/MemedPrescriptionPanel.jsx`.)
