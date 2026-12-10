@@ -214,7 +214,7 @@ export function Settings({ google, data }) {
           <>
             <div style={{ display:'flex', justifyContent:'space-between', gap:16, alignItems:'flex-start', flexWrap:'wrap' }}>
               <div>
-                <div style={{ fontSize:11, color:C.textSub, fontWeight:700, textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:8 }}>Perfil seguro</div>
+                <div style={{ fontSize:11, color:C.textSub, fontWeight:700, textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:8 }}>Perfil profissional</div>
                 <h3 style={{ margin:'0 0 8px', fontSize:22, color:C.text, letterSpacing:'-0.03em' }}>Médico e clínica</h3>
                 <p style={{ margin:0, color:C.textSub, fontSize:14, lineHeight:1.7, maxWidth:620 }}>
                   Registre aqui as suas informações e da sua clínica.
@@ -228,7 +228,7 @@ export function Settings({ google, data }) {
             </div>
 
             {loading ? (
-              <div style={{ marginTop:24, color:C.textSub }}>Carregando perfil seguro...</div>
+              <div style={{ marginTop:24, color:C.textSub }}>Carregando informações...</div>
             ) : (
               <div style={{ display:'flex', flexDirection:'column', gap:22, marginTop:24 }}>
                 <SectionCard title="Informações do médico" subtitle="Preencha cada parte do registro separadamente. O sistema monta o CRM no padrão correto automaticamente.">
@@ -402,7 +402,7 @@ function BrowserDataRecovery() {
       <h3 style={{ margin:'0 0 8px', fontSize:22, color:C.text, letterSpacing:'-0.03em' }}>Importar dados deste navegador</h3>
       <p style={{ margin:'0 0 14px', color:C.textSub, fontSize:14, lineHeight:1.7, maxWidth:680 }}>
         Se você cadastrou lançamentos antigos neste computador/navegador e eles não aparecem, clique abaixo para
-        enviá-los à nuvem. É seguro: apenas <strong>adiciona</strong> o que estiver faltando — nunca apaga nem
+        sincronizá-los com a plataforma. Apenas <strong>adiciona</strong> o que estiver faltando — nunca apaga nem
         sobrescreve o que já está salvo. Rode no mesmo navegador onde cadastrou.
       </p>
       <div style={{ display:'flex', alignItems:'center', gap:12, flexWrap:'wrap' }}>
@@ -451,7 +451,7 @@ function FullPlatformExport({ data, profile, clinicName, loadingProfile }) {
       </div>
 
       <div style={{ padding:'14px 16px', borderRadius:14, border:`1px solid ${C.yellow}55`, background:C.yellow+'0D', color:C.textSub, fontSize:13, lineHeight:1.65 }}>
-        <strong style={{ color:C.text }}>Arquivo confidencial.</strong> A planilha é montada localmente no navegador e pode conter dados pessoais, financeiros e de saúde. Guarde-a em local seguro. Senhas, tokens e credenciais de integrações nunca são incluídos.
+        <strong style={{ color:C.text }}>Arquivo confidencial.</strong> A planilha pode conter dados pessoais, financeiros e de saúde. Guarde-a com cuidado. Informações de acesso e integrações nunca são incluídas.
       </div>
 
       <div style={{ display:'flex', gap:18, alignItems:'flex-end', flexWrap:'wrap' }}>

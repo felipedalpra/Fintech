@@ -177,7 +177,7 @@ export function LoginPage({ initialMode = 'login' }) {
           </div>
           <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:12, marginBottom:10 }}>
             <div style={{ fontSize:13, color:C.accentLight, fontWeight:700, letterSpacing:'0.08em', textTransform:'uppercase' }}>
-              {isRegister ? 'Nova conta' : 'Acesso seguro'}
+              {isRegister ? 'Nova conta' : 'Acesso à plataforma'}
             </div>
             <Link to="/" style={{ color:C.textDim, textDecoration:'none', fontSize:13 }}>Voltar ao site</Link>
           </div>
@@ -187,7 +187,7 @@ export function LoginPage({ initialMode = 'login' }) {
           <p style={{ color:C.textSub, fontSize:14, lineHeight:1.6, marginBottom:22 }}>
             {isRegister
               ? 'Cadastre seu acesso e comece a centralizar o financeiro da clínica no SurgiMetrics.'
-              : 'Login com sessão persistida e sincronização remota da operação financeira.'}
+              : 'Entre para acompanhar a operação financeira da sua clínica em um só lugar.'}
           </p>
 
           {checkoutSummary && (
@@ -301,7 +301,7 @@ export function LoginPage({ initialMode = 'login' }) {
           </h2>
           <p style={{ fontSize:18, color:C.textSub, lineHeight:1.6, maxWidth:520, marginBottom:28 }}>
             Controle sua clínica com clareza total.
-            Cirurgias, consultas, receitas, despesas, fluxo de caixa, DRE, balanço e metas passam a funcionar de forma integrada em um único sistema seguro na nuvem.
+            Cirurgias, consultas, receitas, despesas, fluxo de caixa, DRE, balanço e metas passam a funcionar de forma integrada em uma única plataforma na nuvem.
           </p>
 
           <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(180px, 1fr))', gap:14 }}>

@@ -227,7 +227,7 @@ function WorkspaceState({ loading, unavailableSources, onRefresh }) {
   if (!unavailableSources?.length) return null
   return (
     <div className="clinical-index-warning" role="status">
-      <span>Algumas fontes clínicas ainda não estão disponíveis neste ambiente ({unavailableSources.map(source => clinicalSourceLabels[source] || source).join(', ')}). Os dados carregados continuam visíveis.</span>
+      <span>Algumas informações clínicas ainda não estão disponíveis neste momento ({unavailableSources.map(source => clinicalSourceLabels[source] || source).join(', ')}). Os dados carregados continuam visíveis.</span>
       <Btn variant="ghost" onClick={onRefresh}>Tentar novamente</Btn>
     </div>
   )
@@ -839,7 +839,7 @@ function ClinicalDocumentsManualCenter({ index, patients = [], clinicName = '', 
     </div>
     <WorkspaceState loading={loading} unavailableSources={unavailableSources} onRefresh={onRefresh} />
     {notice && <div className="clinical-document-access-note" role="status">{notice}</div>}
-    <div className="clinical-document-access-note">Assinaturas de documentos comuns não estão configuradas neste ambiente. Imprima ou salve o PDF para assinatura manual. Prescrições Memed são emitidas e assinadas pela própria Memed.</div>
+    <div className="clinical-document-access-note">Documentos comuns podem ser impressos ou salvos em PDF para assinatura manual. Prescrições digitais são emitidas e assinadas pela Memed.</div>
     {!loading && rows.length === 0 ? <div className="clinical-empty-panel">Nenhum documento encontrado.</div> : <div className="clinical-documents-center-list is-revamped">
       {rows.map(document => {
         const patient = patientById.get(document.patient_id)

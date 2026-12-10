@@ -460,9 +460,9 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
 
       {error && <div className="clinical-form-error" role="alert">{error}</div>}
       {profileLoading && <div className="clinical-document-access-note">Carregando dados profissionais e o timbre da clínica…</div>}
-      <div className="clinical-document-access-note">Documentos comuns podem ser impressos ou salvos em PDF. Prescrições Memed são emitidas e assinadas no módulo oficial da Memed.</div>
+      <div className="clinical-document-access-note">Documentos comuns podem ser impressos ou salvos em PDF. Prescrições digitais são emitidas e assinadas pela Memed.</div>
       {!canPrescribe && <div className="clinical-document-access-note">Receitas podem ser emitidas somente por usuários com perfil administrador. Você ainda pode consultar o histórico e emitir pedidos de exames.</div>}
-      {canPrescribe && memedStatus.integration?.available && !memedStatus.linked && <div className="clinical-document-access-note">A Memed está disponível para esta clínica, mas o prescritor ainda precisa vincular a conta em Configurações Médicas.</div>}
+      {canPrescribe && memedStatus.integration?.available && !memedStatus.linked && <div className="clinical-document-access-note">A Memed está disponível para esta clínica. Vincule o profissional responsável em Configurações.</div>}
 
       {records.length === 0 ? (
         <div className="clinical-empty-panel"><strong>Nenhum documento emitido</strong><p>Crie pedidos de exames ou receitas simples sem sair da ficha do paciente.</p></div>
@@ -490,7 +490,7 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
                         popup.close()
                         setError(error.message || 'Não foi possível abrir a receita Memed.')
                       }
-                    }}>Ver receita Memed</Btn>
+                    }}>Ver receita</Btn>
                   </div>
                 )}
               </div>

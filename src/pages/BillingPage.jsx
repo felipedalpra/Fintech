@@ -102,7 +102,7 @@ export function BillingPage() {
           <Btn variant="ghost" onClick={refreshBilling}>Atualizar status</Btn>
         </div>
 
-        {checkoutState === 'success' ? <div style={{ marginTop:16, padding:'12px 14px', borderRadius:12, border:`1px solid ${C.green}33`, background:C.green + '14', color:C.green, fontSize:13 }}>Pagamento confirmado. O status da assinatura é atualizado assim que o webhook do provedor confirmar o evento.</div> : null}
+        {checkoutState === 'success' ? <div style={{ marginTop:16, padding:'12px 14px', borderRadius:12, border:`1px solid ${C.green}33`, background:C.green + '14', color:C.green, fontSize:13 }}>Pagamento confirmado. A situação da assinatura será atualizada assim que a confirmação for concluída.</div> : null}
         {notice ? <div style={{ marginTop:16, padding:'12px 14px', borderRadius:12, border:`1px solid ${C.green}33`, background:C.green + '14', color:C.green, fontSize:13 }}>{notice}</div> : null}
         {error ? <div style={{ marginTop:16, padding:'12px 14px', borderRadius:12, border:`1px solid ${C.red}33`, background:C.red + '14', color:C.red, fontSize:13 }}>{error}</div> : null}
       </Card>

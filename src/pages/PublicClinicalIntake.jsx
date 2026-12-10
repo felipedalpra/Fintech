@@ -53,7 +53,7 @@ export function PublicClinicalIntake() {
     setError('')
     if (!supabase) {
       setStatus('error')
-      setError('O formulário não está disponível neste ambiente.')
+      setError('O formulário não está disponível neste momento.')
       return () => { active = false }
     }
     supabase.rpc('get_public_clinical_intake', { p_token:token })
@@ -108,7 +108,7 @@ export function PublicClinicalIntake() {
     <main className="public-intake-page">
       <header className="public-intake-brand"><img src="/assets/surgimetrics-logo.png" alt="SurgiMetrics" /></header>
       <section className="public-intake-shell">
-        {status === 'loading' && <div className="public-intake-state"><span className="public-intake-spinner" /><strong>Carregando formulário seguro…</strong></div>}
+        {status === 'loading' && <div className="public-intake-state"><span className="public-intake-spinner" /><strong>Carregando formulário…</strong></div>}
         {status === 'error' && <div className="public-intake-state is-error"><span>!</span><strong>Formulário indisponível</strong><p>{error}</p></div>}
         {status === 'submitted' && <div className="public-intake-state is-success"><span>✓</span><strong>Respostas enviadas</strong><p>A clínica recebeu seus dados para revisão. O envio não substitui avaliação, diagnóstico ou orientação profissional.</p></div>}
         {(status === 'ready' || status === 'submitting') && payload && (
