@@ -328,10 +328,10 @@ export function ClinicalEncountersView({ index, patients = [], loading, unavaila
         <div>
           <span>Central clínica</span>
           <h2>Atendimentos</h2>
-          <p>Inicie, retome e acompanhe consultas sem criar sessões duplicadas.</p>
+          <p>Inicie, retome e acompanhe consultas em um só lugar, sem criar sessões duplicadas.</p>
         </div>
         <div className="clinical-encounters-actions">
-          <label className="clinical-index-search"><span>Buscar</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Paciente, tipo ou status" /></label>
+          <label className="clinical-index-search"><span>Buscar paciente</span><input value={query} onChange={event => setQuery(event.target.value)} placeholder="Paciente, tipo ou status" /></label>
           <Btn onClick={() => setCreating(true)}>＋ Novo atendimento</Btn>
         </div>
       </header>

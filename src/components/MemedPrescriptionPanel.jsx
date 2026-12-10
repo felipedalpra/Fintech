@@ -134,11 +134,11 @@ export function MemedPrescriptionPanel({ patient, encounterId = '', scriptUrl, e
     return () => { disposed = true; if (activeContext?.patientId === patient.id) activeContext = null }
   }, [encounterId, patient, scriptUrl, environment, profile, clinicName, onRecorded])
 
-  return <div className="clinical-document-create-modal" role="dialog" aria-modal="true" aria-labelledby="memed-prescription-title">
-    <div className="clinical-sign-document-dialog" style={{ maxWidth:'1180px', width:'min(96vw, 1180px)' }}>
+  return <div className="clinical-document-create-modal clinical-memed-prescription-modal" role="dialog" aria-modal="true" aria-labelledby="memed-prescription-title">
+    <div className="clinical-sign-document-dialog clinical-memed-prescription-dialog">
       <header><div><span>Prescrição médica · Memed</span><h3 id="memed-prescription-title">Nova prescrição</h3><p>Paciente selecionado: <strong>{patient.full_name}</strong>. Para trocar de paciente, feche esta janela e abra a prescrição na ficha correta.</p></div><button type="button" onClick={onClose} aria-label="Fechar">×</button></header>
-      <div className="clinical-sign-document-dialog__body">
-        <div role="status" aria-live="polite" style={{ marginBottom:'12px', padding:'12px 14px', border:'1px solid rgba(76, 143, 255, .35)', borderRadius:'10px', background:'rgba(31, 71, 135, .16)' }}>
+      <div className="clinical-sign-document-dialog__body clinical-memed-prescription-body">
+        <div className="clinical-memed-prescription-help" role="status" aria-live="polite">
           <strong>Como concluir</strong>
           <span style={{ display:'block', marginTop:'4px' }}>1. Pesquise e adicione o medicamento · 2. Preencha posologia e quantidade · 3. Clique em <strong>Gerar Prescrição</strong> dentro do módulo Memed e conclua a assinatura/entrega por lá.</span>
         </div>
@@ -146,7 +146,7 @@ export function MemedPrescriptionPanel({ patient, encounterId = '', scriptUrl, e
         {status === 'error' && <div className="clinical-form-error" role="alert">{error}</div>}
         {eventStatus === 'recording' && <div className="clinical-loading" role="status">Receita emitida no Memed. Registrando o documento no prontuário…</div>}
         {eventStatus === 'error' && <div className="clinical-form-error" role="alert">{error}</div>}
-        <div id="memed-prescricao" style={{ minWidth:'820px', minHeight:'700px', width:'100%' }} />
+        <div id="memed-prescricao" className="clinical-memed-prescription-frame" />
       </div>
     </div>
   </div>

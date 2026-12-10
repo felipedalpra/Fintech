@@ -607,6 +607,24 @@
 .clinical-sign-document-dialog__body > div > small,
 .clinical-sign-document-dialog__body > p { margin: 0; color: var(--clinical-sub); font-size: 13px; line-height: 1.55; }
 
+/* A prescrição permanece dentro do atendimento, sem transformar a Memed em uma tela separada. */
+.clinical-memed-prescription-modal { padding: 24px; }
+.clinical-memed-prescription-dialog { width: min(980px, 92vw) !important; max-height: min(760px, 88vh) !important; }
+.clinical-memed-prescription-dialog > header { padding: 14px 18px; }
+.clinical-memed-prescription-body { min-height: 0; gap: 10px; padding: 12px 18px 18px; overflow: auto; }
+.clinical-memed-prescription-body > .clinical-memed-prescription-help { display: grid; gap: 3px; padding: 10px 12px; border-color: color-mix(in srgb, var(--clinical-accent) 35%, var(--clinical-border)); background: color-mix(in srgb, var(--clinical-accent) 8%, var(--clinical-surface)); }
+.clinical-memed-prescription-help > strong { color: var(--clinical-text); font-size: 13px; }
+.clinical-memed-prescription-help > span { color: var(--clinical-sub); font-size: 12px; line-height: 1.45; }
+.clinical-memed-prescription-frame { width: 100% !important; min-width: 0 !important; min-height: 420px !important; height: min(62vh, 600px); overflow: auto; border: 1px solid var(--clinical-border); border-radius: 12px; background: var(--clinical-bg); }
+
+@media (max-width: 640px) {
+  .clinical-memed-prescription-modal { padding: 8px; }
+  .clinical-memed-prescription-dialog { width: 100% !important; max-height: 94vh !important; }
+  .clinical-memed-prescription-dialog > header { padding: 12px 14px; }
+  .clinical-memed-prescription-body { padding: 10px 12px 12px; }
+  .clinical-memed-prescription-frame { min-height: 360px !important; height: 66vh; }
+}
+
 /* Protocolos: melhora a leitura sem alterar o editor ou a aplicação. */
 .clinical-protocols { padding: clamp(20px, 2.4vw, 34px); }
 .clinical-protocol-card { border-radius: 14px; box-shadow: 0 10px 28px rgba(0, 0, 0, .1); }
@@ -699,3 +717,34 @@
 }
 .clinical-document-row__actions summary > svg,
 .clinical-document-row__actions button > svg { pointer-events: none; }
+
+/* Entrada da prescrição: paciente e próxima ação ficam visíveis no mesmo bloco. */
+.clinical-documents__hero {
+  align-items: center;
+  padding: 4px 0 14px;
+}
+.clinical-documents__hero > div:first-child {
+  display: grid;
+  gap: 4px;
+}
+.clinical-documents__hero > div:first-child > strong {
+  font-size: 18px;
+  letter-spacing: -.02em;
+}
+.clinical-documents__quick-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.clinical-documents__quick-actions .btn:last-child {
+  min-width: 172px;
+}
+
+@media (max-width: 760px) {
+  .clinical-documents__hero { align-items: stretch; }
+  .clinical-documents__quick-actions { justify-content: stretch; }
+  .clinical-documents__quick-actions .btn { flex: 1; }
+  .clinical-documents__quick-actions .btn:last-child { min-width: 0; }
+}

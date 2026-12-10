@@ -453,14 +453,14 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
 
   return (
     <div className="clinical-documents">
-      <header className="clinical-documents__toolbar">
-        <div><span>Documentos emitidos</span><strong>{records.length} no histórico</strong><small>{groupedCount.exams} exames · {groupedCount.prescriptions} receitas</small></div>
-        <div><Btn variant="ghost" disabled={profileLoading} onClick={() => begin(EXAM_REQUEST)}>+ Pedido de exames</Btn>{canPrescribe && (memedStatus.integration?.available && memedStatus.linked ? <Btn disabled={profileLoading} onClick={() => setMemedOpen(true)}>+ Nova prescrição</Btn> : <Btn disabled={profileLoading} onClick={() => begin(SIMPLE_PRESCRIPTION)}>+ Receita simples</Btn>)}</div>
+      <header className="clinical-documents__toolbar clinical-documents__hero">
+        <div><span>Prontuário · Prescrição</span><strong>Receitas e pedidos de exames</strong><small>{records.length} registro{records.length === 1 ? '' : 's'} no histórico · {groupedCount.exams} exames · {groupedCount.prescriptions} receitas</small></div>
+        <div className="clinical-documents__quick-actions"><Btn variant="ghost" disabled={profileLoading} onClick={() => begin(EXAM_REQUEST)}>Pedido de exames</Btn>{canPrescribe && (memedStatus.integration?.available && memedStatus.linked ? <Btn data-testid="clinical-open-memed" disabled={profileLoading} onClick={() => setMemedOpen(true)}>Prescrever com Memed</Btn> : <Btn disabled={profileLoading} onClick={() => begin(SIMPLE_PRESCRIPTION)}>Nova receita</Btn>)}</div>
       </header>
 
       {error && <div className="clinical-form-error" role="alert">{error}</div>}
       {profileLoading && <div className="clinical-document-access-note">Carregando dados profissionais e o timbre da clínica…</div>}
-      <div className="clinical-document-access-note">Documentos comuns podem ser impressos ou salvos em PDF. Prescrições digitais são emitidas e assinadas pela Memed.</div>
+      <div className="clinical-document-access-note">Escolha uma ação acima para emitir o documento e acompanhe tudo nesta ficha.</div>
       {!canPrescribe && <div className="clinical-document-access-note">Receitas podem ser emitidas somente por usuários com perfil administrador. Você ainda pode consultar o histórico e emitir pedidos de exames.</div>}
       {canPrescribe && memedStatus.integration?.available && !memedStatus.linked && <div className="clinical-document-access-note">A Memed está disponível para esta clínica. Vincule o profissional responsável em Configurações.</div>}
 
