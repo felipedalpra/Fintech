@@ -51,7 +51,7 @@ export function ClinicalEncounterDraftTool({ tool, encounter, onAutosaveState, i
     const timeoutId = window.setTimeout(async () => {
       try {
         await onAutosaveState({ toolDrafts:{ [tool.id]:draft } })
-        setSaveState('Salvo no servidor')
+        setSaveState('Salvo com sucesso')
       } catch {
         setSaveState('Falha ao salvar — tente novamente')
       }

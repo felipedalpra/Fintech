@@ -279,8 +279,8 @@ export function ClinicalTreatmentPlan({ patient, ownerId, data, setData, initial
         <Btn onClick={openNewPlan}>+ Novo plano</Btn>
       </header>
       <div className="treatment-compliance-note">
-        <strong>Registro clínico protegido</strong>
-        <span>Versões e eventos não são sobrescritos. A autoria eletrônica fica registrada; assinatura ICP-Brasil será indicada somente após a integração com o provedor.</span>
+        <strong>Acompanhamento contínuo</strong>
+        <span>Cada versão e atualização fica registrada para facilitar o acompanhamento da evolução do paciente.</span>
       </div>
       {error && <div className="clinical-alert" role="alert">{error}</div>}
       {notice && <div className="treatment-notice" role="status">{notice}</div>}

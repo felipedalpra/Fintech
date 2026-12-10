@@ -298,7 +298,7 @@ export function ClinicalIntake({ patient, ownerId, onUseDraft }) {
               {data.consents.length === 0 && <small>Nenhum termo criado. O formulário pode ser enviado sem consentimentos.</small>}
               {data.consents.map(consent => <div className="clinical-intake-consent-option" key={consent.id}><label><input type="checkbox" checked={selectedConsentIds.includes(consent.id)} onChange={event => setSelectedConsentIds(current => event.target.checked ? [...new Set([...current, consent.id])] : current.filter(id => id !== consent.id))} /><span><strong>{consent.title}</strong><small>{consent.consent_type.toUpperCase()} · v{consent.version}{consent.required ? ' · obrigatório' : ''}</small></span></label><button type="button" onClick={() => editConsentVersion(consent)}>Nova versão</button></div>)}
             </div>
-            <Btn disabled={status === 'saving'} onClick={createRequest}>{status === 'saving' ? 'Gerando…' : 'Gerar link seguro'}</Btn>
+            <Btn disabled={status === 'saving'} onClick={createRequest}>{status === 'saving' ? 'Gerando…' : 'Gerar link para o paciente'}</Btn>
           </>
         )}
         {lastLink && <div className="clinical-intake-generated"><div><strong>Link criado — copie agora</strong><small>Se ele for perdido, revogue e gere outro; o token não fica recuperável.</small></div><input readOnly value={lastLink} onFocus={event => event.target.select()} /><Btn onClick={copyLink}>{copied ? 'Copiado ✓' : 'Copiar link'}</Btn></div>}
