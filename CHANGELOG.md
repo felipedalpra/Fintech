@@ -9,6 +9,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Changed
 
+- Pacientes: o preenchimento de um CEP completo agora consulta o ViaCEP e preenche automaticamente logradouro, bairro, cidade e UF, mantendo número e complemento para digitação manual (`src/components/Patients.jsx`).
+
 - Clínico: a entrada principal agora abre diretamente em Atendimentos, com busca e status no mesmo fluxo operacional; a duplicidade de menu foi removida e a ficha do paciente passou a destacar Prescrever como ação rápida, abrindo a prescrição contextual. A área de documentos ganhou uma entrada mais clara para Pedido de exames e Prescrever com Memed (`src/pages/FinanceWorkspace.jsx`, `src/components/ClinicalRecords.jsx`, `src/components/ClinicalWorkspaceViews.jsx`, `src/components/ClinicalDocuments.jsx`, `src/components/ClinicalRevamp.css`).
 
 - Prescrição Memed: o módulo agora abre em um modal clínico compacto e responsivo, mantendo o paciente e o atendimento visíveis ao fundo, sem ocupar a tela inteira (`src/components/MemedPrescriptionPanel.jsx`, `src/components/ClinicalRevamp.css`).

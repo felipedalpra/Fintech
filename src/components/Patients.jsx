@@ -989,6 +989,8 @@ const FORM_STEPS = [
 
 function PatientForm({ form, setForm, onSave, onCancel, saving, clinicalAccess, error }) {
   const [step, setStep] = useState(0)
+  const [cepStatus, setCepStatus] = useState('')
+  const cepRequestRef = useRef(0)
   const isMobile = typeof window !== 'undefined' ? window.innerWidth < 900 : false
   const grid = { display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 14 }
 
@@ -997,7 +999,7 @@ function PatientForm({ form, setForm, onSave, onCancel, saving, clinicalAccess, 
       key={field}
       label={label}
       value={form[field]}
-      onChange={v => setForm(f => ({ ...f, [field]: v }))}
+      onChange={opts.onChange || (v => setForm(f => ({ ...f, [field]: v })))}
       type={opts.type || 'text'}
       placeholder={opts.placeholder}
       options={opts.options}
@@ -1010,6 +1012,40 @@ function PatientForm({ form, setForm, onSave, onCancel, saving, clinicalAccess, 
       help={opts.help}
     />
   )
+
+  async function lookupCep(value) {
+    const digits = String(value || '').replace(/\D/g, '')
+    const requestId = cepRequestRef.current + 1
+    cepRequestRef.current = requestId
+    setForm(current => ({ ...current, address_zip: value }))
+    if (digits.length !== 8) {
+      setCepStatus('')
+      return
+    }
+
+    setCepStatus('Buscando endereço…')
+    try {
+      const response = await fetch(`https://viacep.com.br/ws/${digits}/json/`)
+      if (!response.ok) throw new Error('Falha na consulta do CEP.')
+      const result = await response.json()
+      if (requestId !== cepRequestRef.current) return
+      if (result.erro) {
+        setCepStatus('CEP não encontrado. Confira os números.')
+        return
+      }
+      setForm(current => ({
+        ...current,
+        address_zip: value,
+        address_street: result.logradouro || '',
+        address_district: result.bairro || '',
+        address_city: result.localidade || '',
+        address_state: result.uf || '',
+      }))
+      setCepStatus('Endereço preenchido pelo CEP. Confira e complete o número.')
+    } catch {
+      if (requestId === cepRequestRef.current) setCepStatus('Não foi possível consultar o CEP agora. Preencha o endereço manualmente.')
+    }
+  }
 
   const formSteps = clinicalAccess
     ? FORM_STEPS
@@ -1038,7 +1074,7 @@ function PatientForm({ form, setForm, onSave, onCancel, saving, clinicalAccess, 
     ),
     endereco: (
       <div style={grid}>
-        {fi('address_zip', 'CEP', { placeholder: '00000-000', standard:FIELD_STANDARDS.cep, autoComplete:'postal-code' })}
+        {fi('address_zip', 'CEP', { placeholder: '00000-000', standard:FIELD_STANDARDS.cep, autoComplete:'postal-code', onChange:lookupCep, help:cepStatus })}
         {fi('address_street', 'Logradouro', { placeholder: 'Rua, Av., Praça…' })}
         {fi('address_number', 'Número', { placeholder: '123' })}
         {fi('address_complement', 'Complemento', { placeholder: 'Apto, Bloco…' })}
