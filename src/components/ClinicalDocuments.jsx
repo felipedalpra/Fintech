@@ -20,6 +20,7 @@ import { buildClinicalDocumentTemplate, defaultClinicalDocumentTemplateName } fr
 import { AutoGrowTextarea } from './AutoGrowTextarea.jsx'
 import { MemedPrescriptionPanel } from './MemedPrescriptionPanel.jsx'
 import { getMemedStatus } from '../lib/memedClient.js'
+import { clinicalSignerReadiness } from '../lib/clinicalSignature.js'
 
 const { EXAM_REQUEST, SIMPLE_PRESCRIPTION } = CLINICAL_DOCUMENT_TYPES
 

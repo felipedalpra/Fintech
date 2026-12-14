@@ -21,6 +21,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Clínico: corrigido o erro ao iniciar um pedido de exames causado pela referência não importada de `clinicalSignerReadiness` (`src/components/ClinicalDocuments.jsx`).
+
 - Memed: a Central de Documentos também passou a renovar a URL da receita pelo backend antes de abrir, corrigindo o redirecionamento para o dashboard nessa tela (`src/components/ClinicalWorkspaceViews.jsx`).
 
 - Memed: corrigida a abertura intermediária da receita para que o Chrome mantenha a referência da nova janela até a URL renovada ser aplicada, evitando deixar uma aba `about:blank` (`src/components/ClinicalDocuments.jsx`, `src/components/ClinicalWorkspaceViews.jsx`).
