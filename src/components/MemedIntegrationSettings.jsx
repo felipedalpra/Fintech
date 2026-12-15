@@ -25,16 +25,17 @@ export function MemedIntegrationSettings() {
     catch (error) { setMessage(error.message || 'Não foi possível cadastrar o prescritor de homologação.') }
     finally { setCreating(false) }
   }
-  return <SectionCard title="Prescrição médica Memed" subtitle="Emita prescrições digitais com praticidade e assinatura pela Memed, diretamente no atendimento.">
+  return <SectionCard title="Conectar profissional" subtitle="Escolha o profissional que emitirá as prescrições da clínica. Depois do primeiro vínculo, a abertura da prescrição fica disponível diretamente no atendimento.">
     <div style={{ display:'grid', gap:12 }}>
       <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
-        <MiniStatus label="Disponibilidade" value={state.integration?.available ? 'Disponível para uso' : 'Indisponível'} />
-        <MiniStatus label="Prescritor" value={state.linked ? 'Vinculado' : 'Não vinculado'} />
+        <MiniStatus label="Serviço" value={state.integration?.available ? 'Disponível' : 'Indisponível'} />
+        <MiniStatus label="Profissional" value={state.linked ? 'Vinculado' : 'Ainda não conectado'} />
       </div>
-      {state.integration?.available && state.linked && !editingLink && <div><Btn variant="ghost" onClick={() => { setEditingLink(true); setMessage('Informe o CRM, CPF ou external ID do prescritor que deve substituir o vínculo atual.') }}>Trocar ou atualizar prescritor</Btn></div>}
+      {state.integration?.available && state.linked && !editingLink && <div><Btn variant="ghost" onClick={() => { setEditingLink(true); setMessage('Informe o CPF ou CRM com UF do profissional que deve substituir o vínculo atual.') }}>Trocar profissional</Btn></div>}
       {state.integration?.available && (!state.linked || editingLink) && <div style={{ display:'grid', gap:8, maxWidth:560 }}>
-        <label style={{ display:'grid', gap:6, color:C.textSub, fontSize:12, fontWeight:700 }}>Identificador da conta existente (CPF, external ID ou CRM + UF)<input value={identifier} onChange={event => setIdentifier(event.target.value)} placeholder="Ex.: 12345678901 ou 12345SP" style={{ padding:'11px 12px', border:`1px solid ${C.border}`, borderRadius:10, background:C.surface, color:C.text }} /></label>
-        <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}><Btn disabled={busy || !identifier.trim()} onClick={link}>{busy ? 'Validando…' : state.linked ? 'Atualizar vínculo' : 'Vincular conta existente'}</Btn>{state.linked && <Btn variant="ghost" disabled={busy || creating} onClick={() => { setEditingLink(false); setMessage('') }}>Cancelar</Btn>}</div>
+        <label style={{ display:'grid', gap:6, color:C.textSub, fontSize:12, fontWeight:700 }}>CPF ou CRM com UF<input value={identifier} onChange={event => setIdentifier(event.target.value)} placeholder="Ex.: 12345678901 ou 12345SP" style={{ padding:'11px 12px', border:`1px solid ${C.border}`, borderRadius:10, background:C.surface, color:C.text }} /></label>
+        <div style={{ color:C.textDim, fontSize:12, lineHeight:1.5 }}>Use os dados do próprio profissional. O cadastro precisa existir na Memed e o CRM deve estar ativo.</div>
+        <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}><Btn disabled={busy || !identifier.trim()} onClick={link}>{busy ? 'Conectando…' : state.linked ? 'Salvar profissional' : 'Conectar profissional'}</Btn>{state.linked && <Btn variant="ghost" disabled={busy || creating} onClick={() => { setEditingLink(false); setMessage('') }}>Cancelar</Btn>}</div>
         {state.integration?.environment === 'homologacao' && <>
           <div style={{ borderTop:`1px solid ${C.border}`, marginTop:8, paddingTop:14, color:C.textSub, fontSize:13, lineHeight:1.5 }}>Ou cadastre um profissional de teste para experimentar o recurso.</div>
           <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
