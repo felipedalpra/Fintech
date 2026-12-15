@@ -32,6 +32,8 @@ const EMPTY_PROFILE = {
     registrationState:'',
     registrationNumber:'',
     rqe:'',
+    birthDate:'',
+    sex:'',
     cpf:'',
     phone:'',
     email:'',
@@ -244,6 +246,8 @@ export function Settings({ google, data }) {
                       format={FIELD_STANDARDS.registration.format} maxLength={FIELD_STANDARDS.registration.maxLength} inputMode={FIELD_STANDARDS.registration.inputMode} validator={FIELD_STANDARDS.registration.validate} help="Número do Registro de Qualificação de Especialista, sem letras." />
                     <FInput label="CPF do profissional" value={profile.doctor.cpf} onChange={value => updateField('doctor', 'cpf', value)} placeholder="000.000.000-00"
                       format={FIELD_STANDARDS.cpf.format} maxLength={FIELD_STANDARDS.cpf.maxLength} inputMode={FIELD_STANDARDS.cpf.inputMode} validator={FIELD_STANDARDS.cpf.validate} />
+                    <FInput label="Data de nascimento" type="date" value={profile.doctor.birthDate} onChange={value => updateField('doctor', 'birthDate', value)} required />
+                    <FInput label="Sexo para emissão" value={profile.doctor.sex} onChange={value => updateField('doctor', 'sex', value)} options={[{ v:'', l:'Selecione' }, { v:'M', l:'Masculino' }, { v:'F', l:'Feminino' }]} required help="Necessário para cadastrar o prescritor na Memed." />
                     <FInput label="Telefone" value={profile.doctor.phone} onChange={value => updateField('doctor', 'phone', value)} placeholder="(51) 99999-9999"
                       format={FIELD_STANDARDS.phone.format} maxLength={FIELD_STANDARDS.phone.maxLength} inputMode={FIELD_STANDARDS.phone.inputMode} validator={FIELD_STANDARDS.phone.validate} autoComplete="tel" />
                     <FInput label="E-mail profissional" type="email" value={profile.doctor.email} onChange={value => updateField('doctor', 'email', value)} placeholder="medico@clinica.com.br"

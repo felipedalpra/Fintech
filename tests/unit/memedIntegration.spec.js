@@ -37,6 +37,23 @@ test('eventos oficiais de emissão e exclusão são tratados com deduplicação'
   expect(backend).not.toContain("MEMED_PRESCRIPTION_NOT_CONFIRMED")
 })
 
+test('Memed só abre depois do módulo inicializar e exige os dados obrigatórios do paciente', () => {
+  const panel = read('src/components/MemedPrescriptionPanel.jsx')
+  expect(panel.indexOf("await lifecycle")).toBeGreaterThan(panel.indexOf("const lifecycle"))
+  expect(panel.indexOf("await lifecycle")).toBeLessThan(panel.indexOf("setPaciente"))
+  expect(panel).toContain("missing.push('e-mail')")
+  expect(panel).toContain("missing.push('data de nascimento')")
+  expect(panel).toContain("missing.push('CPF')")
+})
+
+test('URLs temporárias da Memed não são persistidas como documento permanente', () => {
+  const backend = read('api/_lib/memed.js')
+  expect(backend).toContain('provider_pdf_url:null')
+  expect(backend).toContain('provider_link:null')
+  expect(backend).toContain('DEFAULT_PRODUCTION_API_URL')
+  expect(backend).toContain('DEFAULT_PRODUCTION_SCRIPT_URL')
+})
+
 test('módulo Memed recebe o token antes do carregamento e usa o contêiner oficial', () => {
   const panel = read('src/components/MemedPrescriptionPanel.jsx')
   expect(panel).toContain('function ensureMemedScript(scriptUrl, token)')

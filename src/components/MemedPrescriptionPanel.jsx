@@ -76,11 +76,6 @@ function registerMemedLifecycle(hub, workplace) {
         resolve()
       }
 
-      if (addListeners()) {
-        finish().catch(reject)
-        return
-      }
-
       sdk.event.add('core:moduleInit', async module => {
         if (module?.name !== PRESCRIPTION_MODULE) return
         try { await finish() } catch (error) { reject(error) }
@@ -88,6 +83,24 @@ function registerMemedLifecycle(hub, workplace) {
     })
   }
   return moduleInitPromise
+}
+
+function buildMemedPatient(patient, environment) {
+  const missing = []
+  if (!String(patient?.full_name || '').trim()) missing.push('nome completo')
+  if (!String(patient?.email || '').trim()) missing.push('e-mail')
+  if (digits(patient?.phone).length < 10) missing.push('telefone com DDD')
+  if (!dateBR(patient?.date_of_birth)) missing.push('data de nascimento')
+  if (digits(patient?.cpf).length !== 11) missing.push('CPF')
+  if (missing.length) throw new Error(`Complete no cadastro do paciente: ${missing.join(', ')}.`)
+  return {
+    idExterno:`surgimetrics-${environment === 'homologacao' ? 'hom-' : ''}${patient.id}`,
+    nome:patient.full_name.trim(), sexo:patient.sex || 'Não informado',
+    cpf:digits(patient.cpf), data_nascimento:dateBR(patient.date_of_birth),
+    telefone:digits(patient.phone), email:patient.email.trim(),
+    ...(patientResidentialAddress(patient) ? { endereco:patientResidentialAddress(patient) } : {}),
+    ...(patient.address_city ? { cidade:patient.address_city } : {}),
+  }
 }
 
 export function MemedPrescriptionPanel({ patient, encounterId = '', scriptUrl, environment = 'homologacao', profile, clinicName, onClose, onRecorded }) {
@@ -113,18 +126,9 @@ export function MemedPrescriptionPanel({ patient, encounterId = '', scriptUrl, e
           if (nextStatus === 'error') setError(`A Memed confirmou a ação, mas o registro não foi salvo no prontuário. ${eventError?.message || 'Tente novamente ou feche e reabra a prescrição.'}`)
         } }
         const lifecycle = registerMemedLifecycle(hub, workplace)
-        await hub.command.send(PRESCRIPTION_MODULE, 'setPaciente', {
-          idExterno:`surgimetrics-${environment === 'homologacao' ? 'hom-' : ''}${patient.id}`,
-          nome:patient.full_name, sexo:patient.sex || 'Não informado',
-          ...(digits(patient.cpf) ? { cpf:digits(patient.cpf) } : {}),
-          ...(dateBR(patient.date_of_birth) ? { data_nascimento:dateBR(patient.date_of_birth) } : {}),
-          ...(digits(patient.phone) ? { telefone:digits(patient.phone) } : {}),
-          ...(patient.email ? { email:patient.email } : {}),
-          ...(patientResidentialAddress(patient) ? { endereco:patientResidentialAddress(patient) } : {}),
-          ...(patient.address_city ? { cidade:patient.address_city } : {}),
-        })
-        await hub.module?.show?.(PRESCRIPTION_MODULE)
         await lifecycle
+        await hub.command.send(PRESCRIPTION_MODULE, 'setPaciente', buildMemedPatient(patient, environment))
+        await hub.module?.show?.(PRESCRIPTION_MODULE)
         if (!disposed) setStatus('ready')
       } catch (bootError) {
         if (!disposed) { setStatus('error'); setError(bootError.message || 'Não foi possível abrir a prescrição Memed.') }
