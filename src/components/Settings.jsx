@@ -182,6 +182,7 @@ export function Settings({ google, data }) {
       { id:'perfil', label:'Perfil' },
       ...(role === 'admin' ? [{ id:'equipe', label:'Equipe' }, { id:'exportacao', label:'Exportação' }, { id:'integracoes', label:'Integrações' }, { id:'cobrancas', label:'Cobranças' }] : []),
       { id:'whatsapp', label:'WhatsApp' },
+      { id:'memed', label:'Prescrições' },
       ...(role === 'admin' ? [{ id:'meta', label:'Meta Ads' }, { id:'automacoes', label:'Automações' }, { id:'followup', label:'Régua de follow-up' }] : []),
     ]
     : [{ id:'whatsapp', label:'WhatsApp' }]
@@ -255,8 +256,6 @@ export function Settings({ google, data }) {
                   </Grid>
                 </SectionCard>
 
-                <MemedIntegrationSettings />
-
                 <SectionCard title="Informações da clínica" subtitle="Dados institucionais para identidade visual, contato e documentos da operação.">
                   <Grid>
                     <FInput label="Razão social" value={profile.clinic.legalName} onChange={value => updateField('clinic', 'legalName', value)} />
@@ -314,6 +313,19 @@ export function Settings({ google, data }) {
 
         {tab === 'cobrancas' && role === 'admin' && (
           <BillingConnection />
+        )}
+
+        {tab === 'memed' && canManageAllWhatsApp && (
+          <div style={{ display:'flex', flexDirection:'column', gap:22 }}>
+            <div>
+              <div style={{ fontSize:11, color:C.textSub, fontWeight:700, textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:8 }}>Prescrições digitais</div>
+              <h3 style={{ margin:'0 0 8px', fontSize:22, color:C.text, letterSpacing:'-0.03em' }}>Prescrição Memed</h3>
+              <p style={{ margin:0, color:C.textSub, fontSize:14, lineHeight:1.7, maxWidth:680 }}>
+                Conecte o profissional que emitirá as prescrições e use a Memed diretamente nos atendimentos. Esse vínculo é feito uma única vez por clínica.
+              </p>
+            </div>
+            <MemedIntegrationSettings />
+          </div>
         )}
 
         {tab === 'whatsapp' && (
