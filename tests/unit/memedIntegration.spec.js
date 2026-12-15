@@ -52,13 +52,16 @@ test('URLs temporárias da Memed não são persistidas como documento permanente
   expect(backend).toContain('provider_link:null')
   expect(backend).toContain('DEFAULT_PRODUCTION_API_URL')
   expect(backend).toContain('DEFAULT_PRODUCTION_SCRIPT_URL')
+  expect(backend).toContain('downloadMemedPdf')
+  expect(backend).toContain("from('clinical_assets').insert")
+  expect(backend).toContain("provider_deleted_at:new Date().toISOString()")
 })
 
 test('módulo Memed recebe o token antes do carregamento e usa o contêiner oficial', () => {
   const panel = read('src/components/MemedPrescriptionPanel.jsx')
   expect(panel).toContain('function ensureMemedScript(scriptUrl, token)')
   expect(panel).toContain('script.dataset.token = token')
-  expect(panel).toContain('existing.remove()')
+  expect(panel).not.toContain('existing.remove()')
   expect(panel).toContain('id="memed-prescricao"')
   expect(panel).not.toContain('id={`memed-prescricao-${patient.id}`}')
 })

@@ -32,6 +32,7 @@ async function fetchDocuments(patientId, ownerId) {
     .eq('patient_id', patientId)
     .eq('user_id', ownerId)
     .in('document_type', [EXAM_REQUEST, SIMPLE_PRESCRIPTION, 'memed_prescription'])
+    .is('provider_deleted_at', null)
     // Arquivado some das telas, mas permanece integro no banco: documento de
     // prontuario nao e apagado (CFM/LGPD).
     .order('created_at', { ascending:false })

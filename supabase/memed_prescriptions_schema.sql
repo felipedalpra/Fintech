@@ -20,6 +20,14 @@ alter table public.clinical_documents
   add column if not exists encounter_id uuid;
 
 alter table public.clinical_documents
+  drop constraint if exists clinical_documents_provider_fields_check;
+alter table public.clinical_documents
+  add constraint clinical_documents_provider_fields_check
+  check (provider <> 'memed' or (document_type in ('memed_prescription', 'exam_request') and provider_external_id is not null));
+
+alter table public.clinical_documents
+  drop constraint if exists clinical_documents_provider_check;
+alter table public.clinical_documents
   add constraint clinical_documents_provider_check
   check (provider in ('manual', 'bry', 'memed'));
 
@@ -68,9 +76,5 @@ create policy "Memed prescribers scoped read" on public.memed_prescribers
   for select to authenticated using (user_id = public.data_owner_id() and public.has_clinical_access());
 revoke insert, update, delete on public.memed_prescribers from authenticated;
 grant select on public.memed_prescribers to authenticated;
-
-alter table public.clinical_documents
-  add constraint clinical_documents_provider_fields_check
-  check (provider <> 'memed' or (document_type = 'memed_prescription' and provider_external_id is not null));
 
 commit;

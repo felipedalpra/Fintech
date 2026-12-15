@@ -21,9 +21,13 @@ function ensureMemedScript(scriptUrl, token) {
   scriptPromise = new Promise((resolve, reject) => {
     const existing = document.getElementById(MEMED_SCRIPT_ID)
     if (existing) {
-      existing.remove()
-      moduleInitPromise = null
-      listenersRegistered = false
+      const ready = () => window.MdHub?.command?.send ? resolve(window.MdHub) : reject(new Error('Módulo oficial da Memed não carregou corretamente.'))
+      if (window.MdHub?.command?.send) ready()
+      else {
+        existing.addEventListener('load', ready, { once:true })
+        existing.addEventListener('error', () => reject(new Error('Não foi possível carregar o módulo oficial da Memed.')), { once:true })
+      }
+      return
     }
     const script = document.createElement('script')
     if (token) script.dataset.token = token

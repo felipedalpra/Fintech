@@ -205,6 +205,39 @@ function extractMemedUrl(value) {
   return candidates.sort((a, b) => Number(b.preferred) - Number(a.preferred))[0]?.value || null
 }
 
+async function downloadMemedPdf(url) {
+  if (!url) return null
+  const parsed = new URL(url)
+  if (!/(^|\.)memed\.com\.br$/i.test(parsed.hostname)) throw integrationError('A Memed retornou uma URL de documento fora do domínio oficial.', 502, 'MEMED_DOCUMENT_HOST_INVALID')
+  const response = await fetch(url, { headers:{ Accept:'application/pdf' } })
+  const contentType = String(response.headers.get('content-type') || '').toLowerCase()
+  if (!response.ok || !contentType.includes('application/pdf')) throw integrationError('A Memed não retornou o PDF da prescrição.', 502, 'MEMED_PDF_NOT_AVAILABLE')
+  const buffer = Buffer.from(await response.arrayBuffer())
+  if (buffer.length < 5 || buffer.length > 20 * 1024 * 1024 || buffer.subarray(0, 5).toString() !== '%PDF-') throw integrationError('O arquivo retornado pela Memed não é um PDF válido.', 502, 'MEMED_PDF_INVALID')
+  return buffer
+}
+
+async function persistMemedPdf({ admin, userId, patientId, documentId, documentData, externalId, issueDate, pdf, fileName }) {
+  if (!pdf) return null
+  const assetId = crypto.randomUUID()
+  const objectPath = `${userId}/${patientId}/${assetId}/memed-${externalId}.pdf`
+  const hash = crypto.createHash('sha256').update(pdf).digest('hex')
+  const { error:uploadError } = await admin.storage.from('clinical-assets').upload(objectPath, pdf, { contentType:'application/pdf', upsert:false, cacheControl:'31536000' })
+  if (uploadError) throw uploadError
+  const { error:assetError } = await admin.from('clinical_assets').insert({
+    id:assetId, user_id:userId, patient_id:patientId, created_by:userId, asset_kind:'document', stage:'neutral',
+    captured_on:issueDate, bucket_id:'clinical-assets', object_path:objectPath, file_name:fileName,
+    expected_mime_type:'application/pdf', expected_file_size:pdf.length, observed_mime_type:'application/pdf', file_size:pdf.length,
+    client_sha256:hash, status:'available', completed_at:new Date().toISOString(),
+  })
+  if (assetError) {
+    await admin.storage.from('clinical-assets').remove([objectPath]).catch(() => {})
+    throw assetError
+  }
+  await admin.from('clinical_documents').update({ document_data:{ ...(documentData || {}), pdf_asset_id:assetId } }).eq('id', documentId).eq('user_id', userId)
+  return assetId
+}
+
 export async function deleteMemedPrescription(id, token) {
   return memedRequest(`prescricoes/${encodeURIComponent(id)}`, { method:'DELETE', token })
 }
@@ -287,9 +320,17 @@ export async function memedPrescriberAction(req) {
     const documentId = String(req.body?.documentId || '').trim()
     if (!documentId) throw integrationError('Documento Memed não informado.', 422, 'MEMED_DOCUMENT_REQUIRED')
     const { data:document } = await admin.from('clinical_documents')
-      .select('id, provider, provider_external_id, provider_pdf_url, provider_link')
+      .select('id, provider, provider_external_id, provider_pdf_url, provider_link, document_data')
       .eq('id', documentId).eq('user_id', scope.ownerId).eq('provider', 'memed').maybeSingle()
     if (!document?.provider_external_id) throw integrationError('Receita Memed não encontrada.', 404, 'MEMED_DOCUMENT_NOT_FOUND')
+    const assetId = document.document_data?.pdf_asset_id
+    if (assetId) {
+      const { data:asset } = await admin.from('clinical_assets').select('bucket_id, object_path').eq('id', assetId).eq('user_id', scope.ownerId).eq('status', 'available').maybeSingle()
+      if (asset) {
+        const { data:signed } = await admin.storage.from(asset.bucket_id).createSignedUrl(asset.object_path, 300)
+        if (signed?.signedUrl) return { url:signed.signedUrl, unlockCode:null }
+      }
+    }
     const { data:linked } = await admin.from('memed_prescribers').select('external_id, provider_user_id')
       .eq('user_id', scope.ownerId).eq('professional_user_id', user.id).maybeSingle()
     const prescriber = await findLinkedMemedPrescriberWithProfile(linked, user.id)
@@ -360,6 +401,9 @@ async function recordMemedPrescriptionEvent({ req, user, scope, admin }) {
   const data = { provider:'memed', external_id:externalId, event_type:eventType, prescription: { prescriptionUuid:externalId, prescriptionDate:issueDate, items:items.map(item => ({ id:item?.id || null, name:item?.nome || item?.titulo || '', directions:item?.sanitized_posology || item?.posologia || '', quantity:item?.quantidade ?? null, unit:item?.unit || null, type:item?.tipo || null, form:item?.receituario || null })) } }
   const { data:existing } = await admin.from('clinical_documents').select('id, document_data').eq('user_id', scope.ownerId).eq('provider', 'memed').eq('provider_external_id', externalId).maybeSingle()
   if (eventType === 'prescricaoExcluida') {
+    if (existing?.id) {
+      await admin.from('clinical_documents').update({ provider_status:'deleted', provider_deleted_at:new Date().toISOString() }).eq('id', existing.id).eq('user_id', scope.ownerId)
+    }
     await admin.from('clinical_document_provider_events').upsert({
       user_id:scope.ownerId, clinic_id:scope.clinicId, document_id:existing?.id || null,
       provider:'memed', external_id:externalId, event_type:eventType, event_data:data,
@@ -367,6 +411,8 @@ async function recordMemedPrescriptionEvent({ req, user, scope, admin }) {
     return { ok:true, documentId:existing?.id || null, status:'deleted' }
   }
   if (existing) return { ok:true, documentId:existing.id, status:'already_recorded' }
+  const pdfUrl = await getMemedPrescriptionPdfUrl(externalId, prescriber.token).catch(() => null)
+  const pdf = await downloadMemedPdf(pdfUrl)
   const digitalLink = await getMemedPrescriptionLink(externalId, prescriber.token).catch(() => ({ url:null, unlockCode:null }))
   const { data:document, error } = await admin.from('clinical_documents').insert({
     user_id:scope.ownerId, patient_id:patient.id, created_by:user.id, document_type:inferMemedDocumentType(verified), issue_date:issueDate,
@@ -379,6 +425,7 @@ async function recordMemedPrescriptionEvent({ req, user, scope, admin }) {
     provider_emitted_at:new Date().toISOString(), encounter_id:req.body?.encounterId || null,
   }).select('id').single()
   if (error) throw error
+  await persistMemedPdf({ admin, userId:scope.ownerId, patientId:patient.id, documentId:document.id, documentData:data, externalId, issueDate, pdf, fileName:`prescricao-memed-${externalId}.pdf` })
   await admin.from('clinical_document_provider_events').upsert({
     user_id:scope.ownerId, clinic_id:scope.clinicId, document_id:document.id,
     provider:'memed', external_id:externalId, event_type:eventType, event_data:data,
