@@ -1,15 +1,19 @@
 import crypto from 'crypto'
 import { decryptPayload, fetchEncryptedProfile, getAdminSupabase, getAuthenticatedUser } from './secureProfile.js'
 
-const DEFAULT_API_URL = 'https://integrations.api.memed.com.br/v1'
-const DEFAULT_SCRIPT_URL = 'https://integrations.memed.com.br/modulos/plataforma.sinapse-prescricao/build/sinapse-prescricao.min.js'
+const DEFAULT_HOMOLOGATION_API_URL = 'https://integrations.api.memed.com.br/v1'
+const DEFAULT_PRODUCTION_API_URL = 'https://api.memed.com.br/v1'
+const DEFAULT_HOMOLOGATION_SCRIPT_URL = 'https://integrations.memed.com.br/modulos/plataforma.sinapse-prescricao/build/sinapse-prescricao.min.js'
+const DEFAULT_PRODUCTION_SCRIPT_URL = 'https://partners.memed.com.br/integration.js'
 
 function config() {
+  const environment = String(process.env.MEMED_ENVIRONMENT || 'producao').trim().toLowerCase()
+  const production = environment === 'producao' || environment === 'produção' || environment === 'production'
   return {
     enabled: process.env.MEMED_ENABLED === 'true',
-    environment: String(process.env.MEMED_ENVIRONMENT || 'producao').trim().toLowerCase(),
-    apiUrl: String(process.env.MEMED_API_URL || DEFAULT_API_URL).replace(/\/$/, ''),
-    scriptUrl: process.env.MEMED_SCRIPT_URL || DEFAULT_SCRIPT_URL,
+    environment:production ? 'producao' : environment,
+    apiUrl: String(process.env.MEMED_API_URL || (production ? DEFAULT_PRODUCTION_API_URL : DEFAULT_HOMOLOGATION_API_URL)).replace(/\/$/, ''),
+    scriptUrl: process.env.MEMED_SCRIPT_URL || (production ? DEFAULT_PRODUCTION_SCRIPT_URL : DEFAULT_HOMOLOGATION_SCRIPT_URL),
     apiKey: process.env.MEMED_API_KEY || '',
     secretKey: process.env.MEMED_SECRET_KEY || '',
     timeoutMs: Math.min(30000, Math.max(3000, Number(process.env.MEMED_REQUEST_TIMEOUT_MS || 15000))),
@@ -363,16 +367,15 @@ async function recordMemedPrescriptionEvent({ req, user, scope, admin }) {
     return { ok:true, documentId:existing?.id || null, status:'deleted' }
   }
   if (existing) return { ok:true, documentId:existing.id, status:'already_recorded' }
-  const pdfUrl = await getMemedPrescriptionPdfUrl(externalId, prescriber.token).catch(() => null)
   const digitalLink = await getMemedPrescriptionLink(externalId, prescriber.token).catch(() => ({ url:null, unlockCode:null }))
   const { data:document, error } = await admin.from('clinical_documents').insert({
-    user_id:scope.ownerId, patient_id:patient.id, created_by:user.id, document_type:'memed_prescription', issue_date:issueDate,
+    user_id:scope.ownerId, patient_id:patient.id, created_by:user.id, document_type:inferMemedDocumentType(verified), issue_date:issueDate,
     document_data:data, patient_name:patient.full_name, patient_cpf:patient.cpf || null,
     patient_address:[patient.address_street, patient.address_number, patient.address_city, patient.address_state].filter(Boolean).join(', '),
     author_name:prescriber.nome ? [prescriber.nome, prescriber.sobrenome].filter(Boolean).join(' ') : 'Prescritor Memed',
     author_registration:prescriber.crm || 'MEMED', author_council:'CRM', issuer_contact:'', issuer_address:'', clinic_name:scope.clinicName || null,
     request_id:crypto.randomUUID(), request_fingerprint:`memed:${externalId}`, provider:'memed', provider_external_id:externalId,
-    provider_status:'issued', provider_pdf_url:pdfUrl, provider_link:digitalLink.url, provider_unlock_code:digitalLink.unlockCode,
+    provider_status:'issued', provider_pdf_url:null, provider_link:null, provider_unlock_code:digitalLink.unlockCode,
     provider_emitted_at:new Date().toISOString(), encounter_id:req.body?.encounterId || null,
   }).select('id').single()
   if (error) throw error
@@ -388,4 +391,10 @@ function normalizeIssueDate(value) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text
   if (/^\d{2}\/\d{2}\/\d{4}$/.test(text)) return text.split('/').reverse().join('-')
   return new Date().toISOString().slice(0, 10)
+}
+
+function inferMemedDocumentType(payload = {}) {
+  const text = JSON.stringify(payload).toLowerCase()
+  if (text.includes('exame') || text.includes('exam')) return 'exam_request'
+  return 'memed_prescription'
 }

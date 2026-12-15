@@ -27,11 +27,11 @@ const { EXAM_REQUEST, SIMPLE_PRESCRIPTION } = CLINICAL_DOCUMENT_TYPES
 async function fetchDocuments(patientId, ownerId) {
   const { data, error } = await supabase
     .from('clinical_documents')
+    .is('archived_at', null)
     .select('*')
     .eq('patient_id', patientId)
     .eq('user_id', ownerId)
     .in('document_type', [EXAM_REQUEST, SIMPLE_PRESCRIPTION, 'memed_prescription'])
-    .is('archived_at', null)
     // Arquivado some das telas, mas permanece integro no banco: documento de
     // prontuario nao e apagado (CFM/LGPD).
     .order('created_at', { ascending:false })
@@ -134,7 +134,7 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
       onInitialDocumentTypeConsumed?.()
       return
     }
-    if (initialDocumentType === SIMPLE_PRESCRIPTION && memedStatus.integration?.available && memedStatus.linked) setMemedOpen(true)
+    if (memedStatus.integration?.available && memedStatus.linked && [EXAM_REQUEST, SIMPLE_PRESCRIPTION].includes(initialDocumentType)) setMemedOpen(true)
     else begin(initialDocumentType)
     onInitialDocumentTypeConsumed?.()
   }, [initialDocumentType, profileLoading, patient.id, memedStatus.integration?.available, memedStatus.linked])
@@ -456,7 +456,7 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
     <div className="clinical-documents">
       <header className="clinical-documents__toolbar clinical-documents__hero">
         <div><span>Prontuário · Prescrição</span><strong>Receitas e pedidos de exames</strong><small>{records.length} registro{records.length === 1 ? '' : 's'} no histórico · {groupedCount.exams} exames · {groupedCount.prescriptions} receitas</small></div>
-        <div className="clinical-documents__quick-actions"><Btn variant="ghost" disabled={profileLoading} onClick={() => begin(EXAM_REQUEST)}>Pedido de exames</Btn>{canPrescribe && (memedStatus.integration?.available && memedStatus.linked ? <Btn data-testid="clinical-open-memed" disabled={profileLoading} onClick={() => setMemedOpen(true)}>Prescrever com Memed</Btn> : <Btn disabled={profileLoading} onClick={() => begin(SIMPLE_PRESCRIPTION)}>Nova receita</Btn>)}</div>
+        <div className="clinical-documents__quick-actions"><Btn variant="ghost" disabled={profileLoading} onClick={() => memedStatus.integration?.available && memedStatus.linked ? setMemedOpen(true) : begin(EXAM_REQUEST)}>Pedido de exames</Btn>{canPrescribe && (memedStatus.integration?.available && memedStatus.linked ? <Btn data-testid="clinical-open-memed" disabled={profileLoading} onClick={() => setMemedOpen(true)}>Prescrever com Memed</Btn> : <Btn disabled={profileLoading} onClick={() => begin(SIMPLE_PRESCRIPTION)}>Nova receita</Btn>)}</div>
       </header>
 
       {error && <div className="clinical-form-error" role="alert">{error}</div>}

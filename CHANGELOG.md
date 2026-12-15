@@ -21,6 +21,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Memed: o módulo agora aguarda a inicialização oficial antes de definir o local de atendimento, registrar os eventos e abrir a prescrição; pacientes sem os dados obrigatórios recebem orientação antes do envio. O perfil profissional passou a guardar nascimento e sexo para o cadastro do prescritor, e URLs temporárias não são persistidas como links permanentes.
+
 - Clínico: corrigido o erro ao iniciar um pedido de exames causado pela referência não importada de `clinicalSignerReadiness` (`src/components/ClinicalDocuments.jsx`).
 
 - Memed: a Central de Documentos também passou a renovar a URL da receita pelo backend antes de abrir, corrigindo o redirecionamento para o dashboard nessa tela (`src/components/ClinicalWorkspaceViews.jsx`).
