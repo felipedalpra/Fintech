@@ -57,8 +57,7 @@ test('as telas deixam de listar o que foi arquivado', () => {
   expect(tela).toContain(".is('archived_at', null)")
   // A contagem do workspace também, senão o número não bate com a lista.
   expect(indice).toContain("clinical_documents")
-  expect(indice.slice(indice.indexOf('clinical_documents'), indice.indexOf('clinical_documents') + 320))
-    .toContain(".is('archived_at', null)")
+  expect(indice).toMatch(/from\('clinical_documents'\)[\s\S]*\.select\([\s\S]*\.is\('archived_at', null\)/)
 })
 
 test('a tela chama a RPC, nunca um delete direto', () => {

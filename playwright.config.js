@@ -14,7 +14,7 @@ export default defineConfig({
     headless:true,
   },
   webServer:{
-    command:`VITE_E2E_BYPASS_AUTH=true npm run dev -- --host 127.0.0.1 --port ${port}`,
+    command:`VITE_E2E_BYPASS_AUTH=true VITE_SUPABASE_URL=http://127.0.0.1:${port} VITE_SUPABASE_ANON_KEY=e2e-key npm run dev -- --host 127.0.0.1 --port ${port}`,
     url:baseURL,
     reuseExistingServer:true,
     timeout:120_000,

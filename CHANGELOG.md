@@ -21,6 +21,10 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- E2E clínico: o índice de documentos deixou de solicitar a coluna inexistente `source_asset_id`; a referência do PDF Memed permanece em `document_data.pdf_asset_id`. O servidor local dos testes também passou a iniciar com as variáveis Supabase isoladas do ambiente real (`src/lib/clinicalWorkspaceIndexClient.js`, `playwright.config.js`).
+
+- Clínico: corrigida a ordem dos filtros Supabase nas consultas de documentos; os filtros `is(...)` agora são aplicados após `select(...)`, evitando o erro `supabase.from(...).is is not a function` ao abrir prescrições e documentos (`src/components/ClinicalDocuments.jsx`, `src/lib/clinicalWorkspaceIndexClient.js`).
+
 - Memed: documentos emitidos agora têm o PDF baixado e validado no Storage clínico privado, a visualização usa URL assinada temporária, exclusões sincronizam o status do documento e o script não é reinjetado quando já existe (`api/_lib/memed.js`, `src/components/MemedPrescriptionPanel.jsx`, `supabase/memed_prescriptions_schema.sql`).
 
 - Memed: o módulo agora aguarda a inicialização oficial antes de definir o local de atendimento, registrar os eventos e abrir a prescrição; pacientes sem os dados obrigatórios recebem orientação antes do envio. O perfil profissional passou a guardar nascimento e sexo para o cadastro do prescritor, e URLs temporárias não são persistidas como links permanentes.
