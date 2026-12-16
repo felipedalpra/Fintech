@@ -1,0 +1,72 @@
+import { expect, test } from '@playwright/test'
+
+const PATIENT_ID = '22222222-2222-4222-8222-222222222222'
+const CONSULTATION_ID = '44444444-4444-4444-8444-444444444444'
+
+function todayIso() {
+  const now = new Date()
+  const pad = value => String(value).padStart(2, '0')
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
+}
+
+async function mockCopilotAgenda(page) {
+  const date = todayIso()
+  let payload = {
+    procedures:[], products:[], productSales:[], productPurchases:[], extraRevenues:[], expenses:[], assets:[], liabilities:[], goals:[], chartAccounts:[], surgeries:[],
+    consultations:[{ id:CONSULTATION_ID, patient:'Ana Costa', patientId:PATIENT_ID, date, competenceDate:date, dueDate:date, startTime:'09:00', durationMinutes:60, consultationType:'avaliacao', value:0, paymentStatus:'pendente', paymentMethod:'pix', paymentType:'particular' }],
+  }
+  let executeCalls = 0
+
+  await page.addInitScript(() => window.localStorage.setItem('surgimetrics_onboarded', 'true'))
+  await page.route('**/rest/v1/**', async route => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const table = url.pathname.split('/').pop()
+    if (table === 'procedures' && url.searchParams.get('select') === 'id') return route.fulfill({ status:404, json:{ code:'42P01', message:'legacy mode for e2e' } })
+    if (table === 'user_finance_data') return route.fulfill({ json:[{ payload }] })
+    if (table === 'patients') return route.fulfill({ json:[{ id:PATIENT_ID, full_name:'Ana Costa', active:true }] })
+    return route.fulfill({ json:[] })
+  })
+  await page.route('**/api/google/calendar?action=status', route => route.fulfill({ json:{ configured:false, connected:false, links:{} } }))
+  await page.route('**/api/financial-assistant**', async route => {
+    const request = route.request()
+    const body = request.method() === 'POST' ? request.postDataJSON() || {} : {}
+    if (body.action === 'create-conversation') return route.fulfill({ status:201, json:{ conversation:{ id:'99999999-9999-4999-8999-999999999999', title:'Nova conversa', is_pinned:false } } })
+    if (body.action === 'execute-agenda-action') {
+      executeCalls += 1
+      if (body.confirmed !== true) return route.fulfill({ status:400, json:{ error:'Confirmação explícita obrigatória.', code:'CONFIRMATION_REQUIRED' } })
+      payload = { ...payload, consultations:[...payload.consultations, { id:'55555555-5555-4555-8555-555555555555', patient:'Bruno Souza', patientId:PATIENT_ID, date, competenceDate:date, dueDate:date, startTime:'15:00', durationMinutes:60, consultationType:'avaliacao', value:0, paymentStatus:'pendente', paymentMethod:'pix', paymentType:'particular' }] }
+      return route.fulfill({ json:{ executed:true, action:body.agendaAction, recordId:'55555555-5555-4555-8555-555555555555' } })
+    }
+    if (body.question) return route.fulfill({ json:{ answer:'Encontrei o horário das 15:00. Confirme para criar a consulta.', source:'openai', mode:'tool_assisted', evidence:[], conversationId:'99999999-9999-4999-8999-999999999999', assistantMessageId:'77777777-7777-4777-8777-777777777777', pendingAction:{ action:'create_appointment', available:true, confirmationRequired:true, status:'pending_confirmation', details:{ appointment_type:'consultation', date, start_time:'15:00', duration_minutes:60, patient_name:'Bruno Souza', consultation_type:'avaliacao', procedure_id:null, notes:null } } } })
+    return route.fulfill({ json:{ conversations:[] } })
+  })
+
+  return { getPayload:() => payload, getExecuteCalls:() => executeCalls }
+}
+
+test('não executa ação da agenda sem confirmação explícita', async ({ page }) => {
+  const store = await mockCopilotAgenda(page)
+  await page.goto('/app/calendar')
+  await page.getByTitle('Abrir copiloto').click()
+  await page.getByPlaceholder('Pergunte ao copiloto').fill('Cria uma consulta para Bruno Souza hoje às 15h')
+  await page.getByRole('button', { name:'Enviar', exact:true }).click()
+
+  await expect(page.getByRole('button', { name:'Confirmar ação' })).toBeVisible()
+  expect(store.getExecuteCalls()).toBe(0)
+  expect(store.getPayload().consultations).toHaveLength(1)
+})
+
+test('confirma ação, executa uma vez e atualiza a Agenda sem recarregar a página', async ({ page }) => {
+  const store = await mockCopilotAgenda(page)
+  await page.goto('/app/calendar')
+  await page.getByTitle('Abrir copiloto').click()
+  await page.getByPlaceholder('Pergunte ao copiloto').fill('Cria uma consulta para Bruno Souza hoje às 15h')
+  await page.getByRole('button', { name:'Enviar', exact:true }).click()
+  await page.getByRole('button', { name:'Confirmar ação' }).click()
+
+  await expect(page.getByText('Ação executada com sucesso.', { exact:false })).toBeVisible()
+  await expect.poll(() => store.getExecuteCalls()).toBe(1)
+  await expect.poll(() => store.getPayload().consultations.length).toBe(2)
+  await expect(page.getByText('Bruno Souza', { exact:true })).toBeVisible()
+})

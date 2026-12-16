@@ -1,6 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
 import { normalizeData } from '../../src/dataModel.js'
 import { buildMetrics } from '../../src/financialMetrics.js'
+import { calendarEventConflicts } from '../../src/lib/clinicalCalendar.js'
+import { buildAgendaEvents } from '../../src/lib/crmAgenda.js'
 
 const MAX_QUESTION_LENGTH = 2_000
 const MAX_HISTORY_ITEMS = 8
@@ -9,8 +11,14 @@ const MAX_CONVERSATION_TITLE_LENGTH = 120
 const MAX_SAVED_MESSAGES = 100
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
+const AGENDA_TOOL_NAMES = new Set([
+  'get_schedule', 'get_available_slots', 'get_upcoming_appointments', 'get_schedule_conflicts', 'get_patient_schedule',
+  'create_appointment', 'reschedule_appointment', 'cancel_appointment', 'block_schedule_time', 'confirm_appointment', 'send_appointment_reminder',
+])
+const AGENDA_WRITABLE_ACTIONS = new Set(['create_appointment', 'reschedule_appointment', 'cancel_appointment'])
 
 export const FINANCIAL_ASSISTANT_TOOLS = [
+  ...agendaTools(),
   tool(
     'get_financial_summary',
     'Obtém receita, custos, despesas, lucro, margem, caixa e obrigações de um período.',
@@ -117,6 +125,40 @@ export const FINANCIAL_ASSISTANT_TOOLS = [
     ['start_date', 'end_date', 'limit'],
   ),
 ]
+
+function agendaTools() {
+  const range = {
+    start_date:dateProperty('Data inicial no fuso da clínica (YYYY-MM-DD).'),
+    end_date:dateProperty('Data final no fuso da clínica (YYYY-MM-DD).'),
+  }
+  const types = { type:'array', items:{ type:'string', enum:['consultation', 'surgery', 'task', 'followup', 'budget'] }, description:'Tipos de evento.' }
+  return [
+    tool('get_schedule', 'Consulta compromissos, tarefas e follow-ups da agenda da clínica em um período.', {
+      ...range, types, patient_name:{ type:['string', 'null'], description:'Nome parcial do paciente ou null.' }, limit:{ type:'integer', minimum:1, maximum:100, description:'Máximo de eventos.' },
+    }, ['start_date', 'end_date', 'types', 'patient_name', 'limit']),
+    tool('get_available_slots', 'Encontra horários livres na agenda local para um tipo de atendimento.', {
+      start_date:dateProperty('Primeiro dia para procurar.'), end_date:dateProperty('Último dia para procurar.'), appointment_type:{ type:'string', enum:['consultation', 'surgery'] }, duration_minutes:{ type:'integer', minimum:15, maximum:720 }, day_start:{ type:'string', description:'Horário inicial HH:MM.' }, day_end:{ type:'string', description:'Horário final HH:MM.' }, limit:{ type:'integer', minimum:1, maximum:30 },
+    }, ['start_date', 'end_date', 'appointment_type', 'duration_minutes', 'day_start', 'day_end', 'limit']),
+    tool('get_upcoming_appointments', 'Lista os próximos compromissos e tarefas com prazo, destacando o que precisa de confirmação.', {
+      days:{ type:'integer', minimum:1, maximum:60 }, include_tasks:{ type:'boolean' }, limit:{ type:'integer', minimum:1, maximum:100 },
+    }, ['days', 'include_tasks', 'limit']),
+    tool('get_schedule_conflicts', 'Detecta sobreposições de horários entre compromissos da agenda.', { ...range, limit:{ type:'integer', minimum:1, maximum:50 } }, ['start_date', 'end_date', 'limit']),
+    tool('get_patient_schedule', 'Lista o histórico e os próximos compromissos de um paciente autorizado.', { patient_name:{ type:'string', description:'Nome parcial do paciente.' }, limit:{ type:'integer', minimum:1, maximum:50 } }, ['patient_name', 'limit']),
+    ...agendaActionTools(),
+  ]
+}
+
+function agendaActionTools() {
+  const confirmation = { confirmation_token:{ type:['string', 'null'], description:'Token de confirmação emitido pela interface; null apenas prepara a ação.' } }
+  return [
+    tool('create_appointment', 'Prepara ou confirma a criação de um compromisso. Nunca grava sem confirmation_token.', { appointment_type:{ type:'string', enum:['consultation', 'surgery'] }, date:dateProperty('Data.'), start_time:{ type:'string', description:'Horário HH:MM.' }, duration_minutes:{ type:'integer', minimum:15, maximum:720 }, patient_name:{ type:'string' }, consultation_type:{ type:['string', 'null'] }, procedure_id:{ type:['string', 'null'], description:'ID do procedimento quando for cirurgia.' }, notes:{ type:['string', 'null'] }, ...confirmation }, ['appointment_type', 'date', 'start_time', 'duration_minutes', 'patient_name', 'consultation_type', 'procedure_id', 'notes', 'confirmation_token']),
+    tool('reschedule_appointment', 'Prepara ou confirma o reagendamento de um compromisso. Nunca grava sem confirmation_token.', { appointment_id:{ type:'string' }, date:dateProperty('Nova data.'), start_time:{ type:'string' }, duration_minutes:{ type:['integer', 'null'], minimum:15, maximum:720 }, ...confirmation }, ['appointment_id', 'date', 'start_time', 'duration_minutes', 'confirmation_token']),
+    tool('cancel_appointment', 'Prepara ou confirma o cancelamento de um compromisso. Nunca grava sem confirmation_token.', { appointment_id:{ type:'string' }, reason:{ type:['string', 'null'] }, ...confirmation }, ['appointment_id', 'reason', 'confirmation_token']),
+    tool('block_schedule_time', 'Prepara ou confirma o bloqueio de um horário. Nunca grava sem confirmation_token.', { date:dateProperty('Data.'), start_time:{ type:'string' }, duration_minutes:{ type:'integer', minimum:15, maximum:720 }, reason:{ type:'string' }, ...confirmation }, ['date', 'start_time', 'duration_minutes', 'reason', 'confirmation_token']),
+    tool('confirm_appointment', 'Prepara ou confirma a confirmação de um compromisso. Nunca grava sem confirmation_token.', { appointment_id:{ type:'string' }, ...confirmation }, ['appointment_id', 'confirmation_token']),
+    tool('send_appointment_reminder', 'Prepara ou confirma o envio de um lembrete. Nunca envia sem confirmation_token.', { appointment_id:{ type:'string' }, channel:{ type:'string', enum:['whatsapp', 'email'] }, ...confirmation }, ['appointment_id', 'channel', 'confirmation_token']),
+  ]
+}
 
 export class AssistantError extends Error {
   constructor(status, code, message) {
@@ -386,6 +428,159 @@ export async function fetchFinancialData(supabase, userId) {
   rows.expenses = rows.expenses.map(item => ({ ...item, chart_account_id:expenseLinks.get(item.id) || null }))
   return mapFinancialRows(rows)
 }
+
+export async function fetchAgendaData(supabase, userId) {
+  const queries = await Promise.all([
+    supabase.from('consultations').select('id,date,start_time,duration_minutes,patient_id,consultation_type,payment_status,patients(full_name)').eq('user_id', userId),
+    supabase.from('surgeries').select('id,date,start_time,duration_minutes,patient_id,procedure_id,payment_status,patients(full_name)').eq('user_id', userId),
+    supabase.from('tasks').select('id,title,due_date,due_time,task_type,status,assigned_user_id,patient_id,opportunity_id,patients(full_name),opportunities(title,patient_id)').eq('user_id', userId),
+    supabase.from('opportunities').select('id,title,next_action,next_action_due,status,stage,patient_id,responsible_user_id,patients(full_name)').eq('user_id', userId),
+    supabase.from('procedures').select('id,name').eq('user_id', userId),
+  ])
+  const failed = queries.find(result => result.error)
+  if (failed) throw new AssistantError(503, 'AGENDA_DATA_UNAVAILABLE', 'Não foi possível consultar a agenda da clínica.')
+  const [consultations, surgeries, tasks, opportunities, procedures] = queries.map(result => result.data || [])
+  const person = row => row?.patients?.full_name || ''
+  return {
+    consultations:consultations.map(row => ({ ...row, patient:person(row), patientId:row.patient_id, startTime:String(row.start_time || '').slice(0, 5), durationMinutes:Number(row.duration_minutes) || 60 })),
+    surgeries:surgeries.map(row => ({ ...row, patient:person(row), patientId:row.patient_id, startTime:String(row.start_time || '').slice(0, 5), durationMinutes:Number(row.duration_minutes) || 180 })),
+    tasks:tasks.map(row => ({ ...row, patients:undefined, patient:person(row), patientId:row.patient_id, due_time:String(row.due_time || '').slice(0, 5) })),
+    opps:opportunities.map(row => ({ ...row, patient:person(row), patientId:row.patient_id })),
+    procedures,
+  }
+}
+
+export function executeAgendaTool(name, rawArgs, data, currentDate = saoPauloDate()) {
+  const args = rawArgs && typeof rawArgs === 'object' ? rawArgs : {}
+  if (!AGENDA_TOOL_NAMES.has(name)) throw new AssistantError(400, 'UNKNOWN_TOOL', 'Ferramenta de agenda não permitida.')
+  if (name === 'get_schedule') {
+    const range = validateRange(args.start_date, args.end_date)
+    const events = agendaEvents(data, currentDate).filter(event => event.date >= range.startDate && event.date <= range.endDate)
+    const types = new Set(Array.isArray(args.types) ? args.types : [])
+    const patient = foldAgendaText(args.patient_name)
+    const filtered = events.filter(event => (!types.size || types.has(event.type)) && (!patient || foldAgendaText(`${event.title} ${event.patientName}`).includes(patient)))
+    return { period:`${range.startDate}/${range.endDate}`, events:filtered.slice(0, boundedInteger(args.limit, 50, 1, 100)).map(publicAgendaEvent), recordCount:filtered.length }
+  }
+  if (name === 'get_upcoming_appointments') {
+    const days = boundedInteger(args.days, 7, 1, 60)
+    const end = addAgendaDays(currentDate, days - 1)
+    const events = agendaEvents(data, currentDate).filter(event => event.date >= currentDate && event.date <= end && (args.include_tasks || ['consultation', 'surgery'].includes(event.type)))
+    return { period:`${currentDate}/${end}`, events:events.slice(0, boundedInteger(args.limit, 50, 1, 100)).map(publicAgendaEvent), recordCount:events.length }
+  }
+  if (name === 'get_schedule_conflicts') {
+    const range = validateRange(args.start_date, args.end_date)
+    const events = agendaEvents(data, currentDate).filter(event => event.date >= range.startDate && event.date <= range.endDate)
+    const ids = calendarEventConflicts(events)
+    const conflicts = events.filter(event => ids.has(event.id)).map(publicAgendaEvent)
+    return { period:`${range.startDate}/${range.endDate}`, conflicts:conflicts.slice(0, boundedInteger(args.limit, 50, 1, 50)), recordCount:conflicts.length }
+  }
+  if (name === 'get_patient_schedule') {
+    const patient = foldAgendaText(args.patient_name)
+    if (!patient) throw new AssistantError(400, 'INVALID_PATIENT_NAME', 'Informe o nome do paciente para consultar a agenda.')
+    const events = agendaEvents(data, currentDate).filter(event => foldAgendaText(`${event.title} ${event.patientName}`).includes(patient))
+    return { patientQuery:args.patient_name, events:events.slice(0, boundedInteger(args.limit, 50, 1, 50)).map(publicAgendaEvent), recordCount:events.length }
+  }
+  if (name === 'get_available_slots') return findAvailableAgendaSlots(data, args, currentDate)
+  return prepareAgendaAction(name, args)
+}
+
+export function isAgendaToolName(name) { return AGENDA_TOOL_NAMES.has(name) }
+
+export async function executeAgendaAction(supabase, userId, action, details = {}) {
+  const name = String(action || '')
+  if (!AGENDA_TOOL_NAMES.has(name) || !name.includes('_') || name.startsWith('get_')) {
+    throw new AssistantError(400, 'INVALID_AGENDA_ACTION', 'Ação de agenda inválida.')
+  }
+  if (['block_schedule_time', 'confirm_appointment', 'send_appointment_reminder'].includes(name)) {
+    throw new AssistantError(409, 'AGENDA_ACTION_UNAVAILABLE', 'Essa ação ainda depende da tabela ou integração correspondente da agenda.')
+  }
+  if (!userId) throw new AssistantError(401, 'SESSION_REQUIRED', 'Sessão obrigatória.')
+  if (name === 'create_appointment') return createAgendaAppointment(supabase, userId, details)
+
+  const parsed = parseAppointmentId(details.appointment_id)
+  if (!parsed) throw new AssistantError(400, 'INVALID_APPOINTMENT', 'Compromisso inválido.')
+  const table = parsed.type === 'surgery' ? 'surgeries' : 'consultations'
+  if (name === 'reschedule_appointment') {
+    const patch = { date:details.date, start_time:details.start_time, ...(details.duration_minutes ? { duration_minutes:Number(details.duration_minutes) } : {}) }
+    const { data, error } = await supabase.from(table).update(patch).eq('id', parsed.id).eq('user_id', userId).select('id').maybeSingle()
+    if (error || !data) throw new AssistantError(error ? 503 : 404, error ? 'AGENDA_WRITE_FAILED' : 'APPOINTMENT_NOT_FOUND', error ? 'Não foi possível reagendar o compromisso.' : 'Compromisso não encontrado.')
+    return { executed:true, action:name, appointmentId:details.appointment_id, recordId:data.id }
+  }
+  if (name === 'cancel_appointment') {
+    const { data, error } = await supabase.from(table).update({ archived_at:new Date().toISOString() }).eq('id', parsed.id).eq('user_id', userId).select('id').maybeSingle()
+    if (error || !data) throw new AssistantError(error ? 503 : 404, error ? 'AGENDA_WRITE_FAILED' : 'APPOINTMENT_NOT_FOUND', error ? 'Não foi possível cancelar o compromisso.' : 'Compromisso não encontrado.')
+    return { executed:true, action:name, appointmentId:details.appointment_id, recordId:data.id }
+  }
+  throw new AssistantError(400, 'INVALID_AGENDA_ACTION', 'Ação de agenda inválida.')
+}
+
+async function createAgendaAppointment(supabase, userId, details) {
+  const patientName = String(details.patient_name || '').trim()
+  if (!patientName) throw new AssistantError(400, 'PATIENT_REQUIRED', 'Informe o paciente do compromisso.')
+  const { data:patients, error:patientError } = await supabase.from('patients').select('id,full_name').eq('user_id', userId).ilike('full_name', patientName).limit(5)
+  if (patientError) throw new AssistantError(503, 'PATIENT_LOOKUP_FAILED', 'Não foi possível localizar o paciente.')
+  if (!patients?.length) throw new AssistantError(404, 'PATIENT_NOT_FOUND', 'Não encontrei um paciente com esse nome.')
+  if (patients.length > 1) throw new AssistantError(409, 'PATIENT_AMBIGUOUS', 'Encontrei mais de um paciente com esse nome. Informe um nome mais completo.')
+  const type = details.appointment_type === 'surgery' ? 'surgery' : 'consultation'
+  const table = type === 'surgery' ? 'surgeries' : 'consultations'
+  const row = type === 'surgery'
+    ? { user_id:userId, patient:patients[0].full_name, patient_id:patients[0].id, procedure_id:details.procedure_id || null, total_value:0, date:details.date, start_time:details.start_time, duration_minutes:Number(details.duration_minutes) || 180, payment_status:'pendente', record_type:'surgery' }
+    : { user_id:userId, patient:patients[0].full_name, patient_id:patients[0].id, date:details.date, start_time:details.start_time, duration_minutes:Number(details.duration_minutes) || 60, consultation_type:details.consultation_type || 'avaliacao', value:0, payment_type:'particular', payment_status:'pendente' }
+  if (type === 'surgery' && !row.procedure_id) throw new AssistantError(400, 'PROCEDURE_REQUIRED', 'Informe o procedimento da cirurgia.')
+  const { data, error } = await supabase.from(table).insert(row).select('id').single()
+  if (error) throw new AssistantError(503, 'AGENDA_WRITE_FAILED', 'Não foi possível criar o compromisso.')
+  return { executed:true, action:'create_appointment', appointmentId:`${type === 'surgery' ? 'surgery' : 'consultation'}:${data.id}`, recordId:data.id }
+}
+
+function parseAppointmentId(value) {
+  const match = /^(consultation|surgery):([0-9a-f-]{20,})$/i.exec(String(value || ''))
+  return match ? { type:match[1], id:match[2] } : null
+}
+
+function agendaEvents(data, today) {
+  return buildAgendaEvents({ consultations:data.consultations, surgeries:data.surgeries, tasks:data.tasks, opps:data.opps, procedures:data.procedures, today })
+}
+
+function publicAgendaEvent(event) {
+  return { id:event.id, type:event.type, date:event.date, startTime:event.startTime || null, durationMinutes:event.durationMinutes, title:event.title, subtitle:event.subtitle, patientName:event.patientName || null, status:event.status, source:event.source }
+}
+
+function findAvailableAgendaSlots(data, args, today) {
+  const start = validateRange(args.start_date, args.end_date)
+  const duration = boundedInteger(args.duration_minutes, 60, 15, 720)
+  const dayStart = parseClock(args.day_start)
+  const dayEnd = parseClock(args.day_end)
+  if (dayStart === null || dayEnd === null || dayEnd <= dayStart) throw new AssistantError(400, 'INVALID_TIME_RANGE', 'Horário de atendimento inválido.')
+  const wantedType = args.appointment_type === 'surgery' ? 'surgery' : 'consultation'
+  const events = agendaEvents(data, today).filter(event => event.date >= start.startDate && event.date <= start.endDate && event.startTime)
+  const slots = []
+  for (let date = start.startDate; date <= start.endDate; date = addAgendaDays(date, 1)) {
+    const dateEvents = events.filter(event => event.date === date)
+    for (let minute = dayStart; minute + duration <= dayEnd; minute += 30) {
+      const overlaps = dateEvents.some(event => {
+        const eventStart = parseClock(event.startTime) ?? 0
+        const eventEnd = eventStart + Math.max(15, Number(event.durationMinutes) || (event.type === 'surgery' ? 180 : 60))
+        return minute < eventEnd && eventStart < minute + duration
+      })
+      if (!overlaps && new Date(`${date}T12:00:00Z`).getUTCDay() !== 0 && new Date(`${date}T12:00:00Z`).getUTCDay() !== 6) slots.push({ date, startTime:clock(minute), durationMinutes:duration, appointmentType:wantedType })
+      if (slots.length >= boundedInteger(args.limit, 10, 1, 30)) return { period:`${start.startDate}/${start.endDate}`, slots, recordCount:slots.length }
+    }
+  }
+  return { period:`${start.startDate}/${start.endDate}`, slots, recordCount:slots.length }
+}
+
+function prepareAgendaAction(name, args) {
+  const available = AGENDA_WRITABLE_ACTIONS.has(name)
+  const action = { action:name, available, confirmationRequired:available, confirmationToken:null, status:available ? 'pending_confirmation' : 'unavailable', details:{ ...args } }
+  delete action.details.confirmation_token
+  if (args.confirmation_token) return { ...action, confirmationToken:String(args.confirmation_token), status:'confirmation_token_received', message:'A execução depende da confirmação validada pela interface da agenda.' }
+  return { ...action, message:available ? 'Ação preparada. Mostre os detalhes ao usuário e solicite confirmação explícita antes de executar.' : 'Essa ação ainda não está disponível porque depende de uma integração ou tabela adicional.' }
+}
+
+function foldAgendaText(value) { return String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR').trim() }
+function parseClock(value) { const match = /^(\d{1,2}):(\d{2})$/.exec(String(value || '')); if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) return null; return Number(match[1]) * 60 + Number(match[2]) }
+function clock(minutes) { return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}` }
+function addAgendaDays(iso, count) { const date = new Date(`${iso}T12:00:00Z`); date.setUTCDate(date.getUTCDate() + count); return date.toISOString().slice(0, 10) }
 
 export function sanitizeLegacyFinancialData(payload) {
   const normalized = normalizeData(payload)

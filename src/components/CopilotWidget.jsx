@@ -5,6 +5,7 @@ import { buildFinancialBrain } from '../ai/financialBrain.js'
 import {
   createFinancialConversation,
   deleteFinancialConversation,
+  executeAgendaAction,
   getFinancialConversationMessages,
   getFinancialConversations,
   queryFinancialAssistant,
@@ -15,7 +16,7 @@ import {
 const QUICK_QUESTIONS = ['Qual foi meu lucro este mês?', 'Qual procedimento é mais lucrativo?', 'O que preciso fazer esta semana?']
 const INITIAL_MESSAGE = { role:'assistant', content:'Sou o copiloto do SurgiMetrics. Posso responder sobre lucro, caixa, metas, riscos e previsões.', meta:{ source:'local', mode:'welcome', reason:'', evidence:[] } }
 
-export function CopilotWidget({ data }) {
+export function CopilotWidget({ data, onAgendaChanged }) {
   const isMobile = typeof window !== 'undefined' ? window.innerWidth < 1024 : false
   const brain = useMemo(() => buildFinancialBrain(data), [data])
   const [open, setOpen] = useState(false)
@@ -31,6 +32,7 @@ export function CopilotWidget({ data }) {
   const [messages, setMessages] = useState([INITIAL_MESSAGE])
   const [copiedMessageId, setCopiedMessageId] = useState('')
   const [feedbackBusyId, setFeedbackBusyId] = useState('')
+  const [actionBusyId, setActionBusyId] = useState('')
   const bottomRef = useRef(null)
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior:'smooth' }) }, [messages, open, sending])
@@ -117,9 +119,25 @@ export function CopilotWidget({ data }) {
     try {
       const result = await queryFinancialAssistant({ question, brain, history, conversationId })
       const localMessageId = createLocalMessageId()
-      setMessages(current => [...current, { id:localMessageId, role:'assistant', content:result.answer, meta:{ source:result.source, mode:result.mode, reason:result.reason, evidence:result.evidence, requestId:result.requestId, question, messageId:result.assistantMessageId || '', persisted:Boolean(result.assistantMessageId), feedback:null } }])
+      setMessages(current => [...current, { id:localMessageId, role:'assistant', content:result.answer, meta:{ source:result.source, mode:result.mode, reason:result.reason, evidence:result.evidence, requestId:result.requestId, question, messageId:result.assistantMessageId || '', persisted:Boolean(result.assistantMessageId), feedback:null, pendingAction:result.pendingAction || null } }])
       if (result.conversation) replaceConversation(result.conversation)
     } finally { setSending(false) }
+  }
+
+  const confirmAgendaAction = async message => {
+    const action = message.meta?.pendingAction
+    if (!action?.action || actionBusyId) return
+    const messageId = message.id || message.meta?.messageId || message.content
+    setActionBusyId(messageId)
+    try {
+      const result = await executeAgendaAction(action.action, action.details)
+      let refreshError = ''
+      try { await onAgendaChanged?.() } catch (error) { refreshError = error.message || 'A Agenda será atualizada ao recarregar a página.' }
+      const suffix = refreshError ? `\n\n✅ Ação executada com sucesso. ⚠️ ${refreshError}` : '\n\n✅ Ação executada com sucesso.'
+      setMessages(current => current.map(item => item === message ? { ...item, content:`${item.content}${suffix}`, meta:{ ...item.meta, pendingAction:null, actionResult:result } } : item))
+    } catch (error) {
+      setMessages(current => current.map(item => item === message ? { ...item, content:`${item.content}\n\n⚠️ ${error.message || 'Não foi possível executar a ação.'}`, meta:{ ...item.meta, actionError:true } } : item))
+    } finally { setActionBusyId('') }
   }
 
   const copyMessage = async message => {
@@ -168,7 +186,7 @@ export function CopilotWidget({ data }) {
         </aside>
         <section style={{ minWidth:0, minHeight:0, display:'flex', flexDirection:'column', overflow:'hidden' }}>
           <div style={{ padding:'10px 12px', display:'flex', gap:7, flexWrap:'wrap', borderBottom:`1px solid ${C.border}` }}>{QUICK_QUESTIONS.map(item => <button key={item} type="button" onClick={() => send(item)} style={{ padding:'6px 9px', borderRadius:999, border:`1px solid ${C.border}`, background:C.surface, color:C.textSub, fontSize:11, cursor:'pointer' }}>{item}</button>)}</div>
-          <div style={{ flex:1, minHeight:0, overflowY:'auto', overscrollBehavior:'contain', WebkitOverflowScrolling:'touch', padding:18, display:'flex', flexDirection:'column', gap:14 }}>{messages.map((message, index) => <MessageBubble key={`${message.id || message.role}-${index}`} message={message} copied={copiedMessageId === (message.id || message.meta?.messageId || message.content)} onCopy={() => copyMessage(message)} onShare={() => shareMessage(message)} onFeedback={feedback => giveFeedback(message, feedback)} />)}{sending && <div style={assistantBubbleStyle}>Analisando os dados...</div>}<div ref={bottomRef} /></div>
+          <div style={{ flex:1, minHeight:0, overflowY:'auto', overscrollBehavior:'contain', WebkitOverflowScrolling:'touch', padding:18, display:'flex', flexDirection:'column', gap:14 }}>{messages.map((message, index) => <MessageBubble key={`${message.id || message.role}-${index}`} message={message} copied={copiedMessageId === (message.id || message.meta?.messageId || message.content)} onCopy={() => copyMessage(message)} onShare={() => shareMessage(message)} onFeedback={feedback => giveFeedback(message, feedback)} onConfirmAction={() => confirmAgendaAction(message)} actionBusy={actionBusyId === (message.id || message.meta?.messageId || message.content)} />)}{sending && <div style={assistantBubbleStyle}>Analisando os dados...</div>}<div ref={bottomRef} /></div>
           <div style={{ padding:14, borderTop:`1px solid ${C.border}`, display:'flex', gap:10 }}><textarea value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} rows={2} placeholder="Pergunte ao copiloto" style={{ ...base.input, flex:1, resize:'none', padding:'10px 12px', fontSize:13, lineHeight:1.5 }} /><button type="button" onClick={() => send()} disabled={!input.trim() || sending} style={{ minWidth:78, borderRadius:12, border:'none', background:C.accent, color:'#fff', cursor:sending ? 'not-allowed' : 'pointer', opacity:sending ? 0.6 : 1, fontWeight:700 }}>Enviar</button></div>
         </section>
       </div>
@@ -182,10 +200,17 @@ function ConversationRow({ conversation, active, menuOpen, renaming, renameValue
 
 function MenuAction({ label, onClick, danger = false }) { return <button type="button" onClick={onClick} style={{ width:'100%', border:'none', background:'transparent', color:danger ? C.red : C.text, textAlign:'left', borderRadius:7, padding:'8px 9px', cursor:'pointer', fontSize:12 }}>{label}</button> }
 
-function MessageBubble({ message, copied, onCopy, onShare, onFeedback }) {
+function MessageBubble({ message, copied, onCopy, onShare, onFeedback, onConfirmAction, actionBusy }) {
   const isUser = message.role === 'user'
   if (isUser) return <div style={{ alignSelf:'flex-end', maxWidth:'88%' }}><div style={userBubbleStyle}>{message.content}</div></div>
-  return <div style={{ alignSelf:'flex-start', maxWidth:'92%' }}><div style={assistantBubbleStyle}><MarkdownMessage content={message.content} /></div>{message.meta?.mode !== 'welcome' && <><EvidenceDetails evidence={message.meta?.evidence} /><div style={{ display:'flex', alignItems:'center', gap:4, marginTop:5, padding:'0 4px', color:C.textDim, fontSize:11 }}><button type="button" onClick={onCopy} style={toolButtonStyle} aria-label={copied ? 'Resposta copiada' : 'Copiar resposta'} title={copied ? 'Copiado' : 'Copiar resposta'}>{copied ? '✓' : <NavIcon name="copy" size={15} />}</button><button type="button" onClick={onShare} style={toolButtonStyle} aria-label="Compartilhar resposta" title="Compartilhar resposta"><NavIcon name="share" size={15} /></button><button type="button" onClick={() => onFeedback(1)} style={feedbackButtonStyle(message.meta?.feedback === 1, C.accentLight)} aria-label="Resposta útil" aria-pressed={message.meta?.feedback === 1} title="Resposta útil">👍</button><button type="button" onClick={() => onFeedback(-1)} style={feedbackButtonStyle(message.meta?.feedback === -1, C.red)} aria-label="Resposta não útil" aria-pressed={message.meta?.feedback === -1} title="Resposta não útil">👎</button><ResponseMeta meta={message.meta} /></div></>}</div>
+  return <div style={{ alignSelf:'flex-start', maxWidth:'92%' }}><div style={assistantBubbleStyle}><MarkdownMessage content={message.content} />{message.meta?.pendingAction && <AgendaActionCard action={message.meta.pendingAction} onConfirm={onConfirmAction} busy={actionBusy} />}</div>{message.meta?.mode !== 'welcome' && <><EvidenceDetails evidence={message.meta?.evidence} /><div style={{ display:'flex', alignItems:'center', gap:4, marginTop:5, padding:'0 4px', color:C.textDim, fontSize:11 }}><button type="button" onClick={onCopy} style={toolButtonStyle} aria-label={copied ? 'Resposta copiada' : 'Copiar resposta'} title={copied ? 'Copiado' : 'Copiar resposta'}>{copied ? '✓' : <NavIcon name="copy" size={15} />}</button><button type="button" onClick={onShare} style={toolButtonStyle} aria-label="Compartilhar resposta" title="Compartilhar resposta"><NavIcon name="share" size={15} /></button><button type="button" onClick={() => onFeedback(1)} style={feedbackButtonStyle(message.meta?.feedback === 1, C.accentLight)} aria-label="Resposta útil" aria-pressed={message.meta?.feedback === 1} title="Resposta útil">👍</button><button type="button" onClick={() => onFeedback(-1)} style={feedbackButtonStyle(message.meta?.feedback === -1, C.red)} aria-label="Resposta não útil" aria-pressed={message.meta?.feedback === -1} title="Resposta não útil">👎</button><ResponseMeta meta={message.meta} /></div></>}</div>
+}
+
+function AgendaActionCard({ action, onConfirm, busy }) {
+  const details = action.details || {}
+  const label = { create_appointment:'Criar compromisso', reschedule_appointment:'Reagendar compromisso', cancel_appointment:'Cancelar compromisso' }[action.action] || 'Executar ação'
+  const summary = Object.entries(details).filter(([, value]) => value != null && value !== '').map(([key, value]) => `${key.replaceAll('_', ' ')}: ${value}`).join(' · ')
+  return <div style={{ marginTop:12, padding:12, borderRadius:12, border:`1px solid ${action.available === false ? C.yellow : C.accent}66`, background:`${action.available === false ? C.yellow : C.accent}12` }}><div style={{ color:C.text, fontWeight:800, fontSize:12 }}>{label}</div><div style={{ color:C.textSub, fontSize:12, lineHeight:1.5, marginTop:5 }}>{summary}</div>{action.available === false ? <div style={{ color:C.yellow, fontSize:12, marginTop:9 }}>Esta ação ainda não está disponível nesta versão.</div> : <button type="button" onClick={onConfirm} disabled={busy} style={{ marginTop:10, border:0, borderRadius:8, padding:'8px 11px', background:C.accent, color:'#fff', fontWeight:800, cursor:busy ? 'wait' : 'pointer', opacity:busy ? .65 : 1 }}>{busy ? 'Executando…' : 'Confirmar ação'}</button>}</div>
 }
 
 function MarkdownMessage({ content }) {

@@ -1695,3 +1695,9 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 ### Fixed
 - ...
 - **Memed — homologação alinhada à documentação oficial**: o ambiente de homologação passa a usar o script oficial, permite cadastrar e vincular um prescritor de teste pelo backend, preserva as chaves fora do frontend, inicializa o módulo com script único e configura o local de trabalho antes da prescrição. (`api/_lib/memed.js`, `src/components/MemedIntegrationSettings.jsx`, `src/components/MemedPrescriptionPanel.jsx`.)
+
+## Added
+
+- Ferramentas de agenda no assistente de IA para consultar compromissos, encontrar horários livres, listar próximos eventos, consultar agenda de paciente e detectar conflitos, além de contratos seguros para ações pendentes de confirmação.
+- Confirmação visual e execução autenticada de criação, reagendamento e cancelamento de compromissos pelo Copiloto; ações que ainda dependem de integração ou schema adicional ficam sinalizadas como indisponíveis.
+- Atualização automática da Agenda após ações do Copiloto e testes E2E com Supabase/API mockados para impedir execução sem confirmação explícita.

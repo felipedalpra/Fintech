@@ -1,15 +1,17 @@
 import { answerFinancialQuestion } from '../ai/financialBrain.js'
 import { supabase } from './supabase.js'
 
+const E2E_BYPASS_AUTH = import.meta.env.VITE_E2E_BYPASS_AUTH === 'true'
+
 export async function queryFinancialAssistant({ question, brain, history = [], conversationId = '' }) {
   const fallback = answerFinancialQuestion(question, brain)
   const controller = new AbortController()
   const timeout = setTimeout(() => controller.abort(), 25_000)
 
   try {
-    if (!supabase) throw new AssistantClientError('SESSION_REQUIRED', 'Supabase não configurado.')
-    const { data, error } = await supabase.auth.getSession()
-    if (error || !data?.session?.access_token) {
+    if (!supabase && !E2E_BYPASS_AUTH) throw new AssistantClientError('SESSION_REQUIRED', 'Supabase não configurado.')
+    const session = E2E_BYPASS_AUTH ? { access_token:'e2e-token' } : (await supabase.auth.getSession()).data?.session
+    if (!session?.access_token) {
       throw new AssistantClientError('SESSION_REQUIRED', 'Entre novamente para consultar os dados.')
     }
 
@@ -17,7 +19,7 @@ export async function queryFinancialAssistant({ question, brain, history = [], c
       method:'POST',
       headers:{
         'Content-Type':'application/json',
-        Authorization:`Bearer ${data.session.access_token}`,
+        Authorization:`Bearer ${session.access_token}`,
       },
       body:JSON.stringify({
         question,
@@ -56,6 +58,7 @@ export async function queryFinancialAssistant({ question, brain, history = [], c
       conversationId:payload?.conversationId || conversationId,
       conversation:payload?.conversation || null,
       assistantMessageId:payload?.assistantMessageId || '',
+      pendingAction:payload?.pendingAction || null,
     }
   } catch (error) {
     const code = error?.name === 'AbortError' ? 'AI_TIMEOUT' : error?.code
@@ -75,13 +78,20 @@ export async function queryFinancialAssistant({ question, brain, history = [], c
   }
 }
 
+export async function executeAgendaAction(agendaAction, details) {
+  return financialAssistantRequest('', {
+    method:'POST',
+    body:JSON.stringify({ action:'execute-agenda-action', agendaAction, details, confirmed:true }),
+  })
+}
+
 async function financialAssistantRequest(path, options = {}) {
-  if (!supabase) throw new AssistantClientError('SESSION_REQUIRED', 'Supabase não configurado.')
-  const { data, error } = await supabase.auth.getSession()
-  if (error || !data?.session?.access_token) throw new AssistantClientError('SESSION_REQUIRED', 'Entre novamente para consultar os dados.')
+  if (!supabase && !E2E_BYPASS_AUTH) throw new AssistantClientError('SESSION_REQUIRED', 'Supabase não configurado.')
+  const session = E2E_BYPASS_AUTH ? { access_token:'e2e-token' } : (await supabase.auth.getSession()).data?.session
+  if (!session?.access_token) throw new AssistantClientError('SESSION_REQUIRED', 'Entre novamente para consultar os dados.')
   const response = await fetch(`/api/financial-assistant${path}`, {
     ...options,
-    headers:{ 'Content-Type':'application/json', Authorization:`Bearer ${data.session.access_token}`, ...(options.headers || {}) },
+    headers:{ 'Content-Type':'application/json', Authorization:`Bearer ${session.access_token}`, ...(options.headers || {}) },
   })
   const payload = await response.json().catch(() => ({}))
   if (!response.ok) throw new AssistantClientError(payload?.code || 'ASSISTANT_ERROR', payload?.error || 'Não foi possível consultar o assistente.')

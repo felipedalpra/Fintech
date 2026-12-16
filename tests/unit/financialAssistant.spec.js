@@ -2,10 +2,12 @@ import { expect, test } from '@playwright/test'
 import {
   AssistantError,
   FINANCIAL_ASSISTANT_TOOLS,
+  executeAgendaTool,
   executeFinancialTool,
   extractResponseText,
   findFunctionCalls,
   mapFinancialRows,
+  isAgendaToolName,
   parseFunctionArguments,
   buildConversationTitle,
   sanitizeLegacyFinancialData,
@@ -41,13 +43,40 @@ const data = {
 }
 
 test('schemas das ferramentas usam modo estrito', () => {
-  expect(FINANCIAL_ASSISTANT_TOOLS.length).toBeGreaterThanOrEqual(6)
+  expect(FINANCIAL_ASSISTANT_TOOLS.length).toBeGreaterThanOrEqual(17)
   for (const item of FINANCIAL_ASSISTANT_TOOLS) {
     expect(item.type).toBe('function')
     expect(item.strict).toBe(true)
     expect(item.parameters.additionalProperties).toBe(false)
     expect(new Set(item.parameters.required)).toEqual(new Set(Object.keys(item.parameters.properties)))
   }
+})
+
+test('tools de agenda consultam compromissos e detectam conflitos', () => {
+  expect(isAgendaToolName('get_schedule')).toBe(true)
+  const agenda = {
+    consultations:[{ id:'c1', date:'2026-12-16', startTime:'10:00', durationMinutes:60, patient:'Ana', patientId:'p1', consultationType:'avaliacao' }],
+    surgeries:[{ id:'s1', date:'2026-12-16', startTime:'10:30', durationMinutes:180, patient:'Bruno', patientId:'p2', procedureId:'proc1' }],
+    tasks:[], opps:[], procedures:[{ id:'proc1', name:'Rinoplastia' }],
+  }
+  const schedule = executeAgendaTool('get_schedule', { start_date:'2026-12-16', end_date:'2026-12-16', types:[], patient_name:null, limit:20 }, agenda, '2026-12-16')
+  expect(schedule.events.map(item => item.id)).toEqual(['consultation:c1', 'surgery:s1'])
+  const conflicts = executeAgendaTool('get_schedule_conflicts', { start_date:'2026-12-16', end_date:'2026-12-16', limit:20 }, agenda, '2026-12-16')
+  expect(conflicts.conflicts.map(item => item.id)).toEqual(['consultation:c1', 'surgery:s1'])
+})
+
+test('horários disponíveis não incluem fins de semana nem sobreposições', () => {
+  const agenda = {
+    consultations:[{ id:'c1', date:'2026-12-16', startTime:'10:00', durationMinutes:60, patient:'Ana', consultationType:'avaliacao' }],
+    surgeries:[], tasks:[], opps:[], procedures:[],
+  }
+  const result = executeAgendaTool('get_available_slots', { start_date:'2026-12-16', end_date:'2026-12-16', appointment_type:'consultation', duration_minutes:60, day_start:'09:00', day_end:'12:00', limit:10 }, agenda, '2026-12-16')
+  expect(result.slots.map(item => item.startTime)).toEqual(['09:00', '11:00'])
+})
+
+test('ações de agenda exigem confirmação e não gravam diretamente', () => {
+  const result = executeAgendaTool('create_appointment', { appointment_type:'consultation', date:'2026-12-17', start_time:'15:00', duration_minutes:60, patient_name:'Ana', notes:null, confirmation_token:null }, {}, '2026-12-16')
+  expect(result).toMatchObject({ action:'create_appointment', confirmationRequired:true, status:'pending_confirmation' })
 })
 
 test('payload limita pergunta e historico', () => {

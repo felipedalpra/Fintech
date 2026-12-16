@@ -1058,6 +1058,11 @@ export function FinanceWorkspace() {
     setRaw(nextData)
     return nextData
   }
+  const refreshRemoteData = async () => {
+    if (!user?.id || !ownerId) return
+    const latest = await importLegacyDataIfNeeded(user, ownerId)
+    applyServerConfirmedData(latest)
+  }
   const google = useGoogleCalendarSync({ data:safeData, enabled:!loading })
   const hasData = useMemo(() => safeData.procedures.length || safeData.surgeries.length || safeData.consultations.length || safeData.products.length || safeData.productSales.length || safeData.productPurchases.length || safeData.extraRevenues.length || safeData.expenses.length || safeData.assets.length || safeData.liabilities.length || safeData.goals.length, [safeData])
 
@@ -1475,7 +1480,7 @@ export function FinanceWorkspace() {
         <Suspense fallback={<div style={{ display:'grid', gap:12 }}><SkeletonBlock w="36%" h={26} /><SkeletonBlock w="100%" h={180} /><SkeletonBlock w="100%" h={220} /></div>}>
           <Page data={safeData} setData={setData} saveDataNow={saveDataNow} applyServerConfirmedData={applyServerConfirmedData} saveError={saveError} google={google} />
         </Suspense>
-        {page !== 'inbox' && !isClinicalPage && canAccess('ai') && <CopilotWidget data={safeData} />}
+        {page !== 'inbox' && !isClinicalPage && canAccess('ai') && <CopilotWidget data={safeData} onAgendaChanged={refreshRemoteData} />}
         {page !== 'inbox' && !isClinicalPage && <FAB currentPage={page} />}
       </main>
       </div>
