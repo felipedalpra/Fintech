@@ -1701,3 +1701,4 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 - Ferramentas de agenda no assistente de IA para consultar compromissos, encontrar horários livres, listar próximos eventos, consultar agenda de paciente e detectar conflitos, além de contratos seguros para ações pendentes de confirmação.
 - Confirmação visual e execução autenticada de criação, reagendamento e cancelamento de compromissos pelo Copiloto; ações que ainda dependem de integração ou schema adicional ficam sinalizadas como indisponíveis.
 - Atualização automática da Agenda após ações do Copiloto e testes E2E com Supabase/API mockados para impedir execução sem confirmação explícita.
+- Preenchimento de informações financeiras de consultas e cirurgias a partir do pedido em linguagem natural, com resumo estruturado antes da confirmação e persistência no mesmo atendimento.

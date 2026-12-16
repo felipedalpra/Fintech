@@ -151,13 +151,39 @@ function agendaTools() {
 function agendaActionTools() {
   const confirmation = { confirmation_token:{ type:['string', 'null'], description:'Token de confirmação emitido pela interface; null apenas prepara a ação.' } }
   return [
-    tool('create_appointment', 'Prepara ou confirma a criação de um compromisso. Nunca grava sem confirmation_token.', { appointment_type:{ type:'string', enum:['consultation', 'surgery'] }, date:dateProperty('Data.'), start_time:{ type:'string', description:'Horário HH:MM.' }, duration_minutes:{ type:'integer', minimum:15, maximum:720 }, patient_name:{ type:'string' }, consultation_type:{ type:['string', 'null'] }, procedure_id:{ type:['string', 'null'], description:'ID do procedimento quando for cirurgia.' }, notes:{ type:['string', 'null'] }, ...confirmation }, ['appointment_type', 'date', 'start_time', 'duration_minutes', 'patient_name', 'consultation_type', 'procedure_id', 'notes', 'confirmation_token']),
+    tool('create_appointment', 'Prepara ou confirma a criação de um compromisso e seus dados financeiros. Nunca grava sem confirmation_token.', { appointment_type:{ type:'string', enum:['consultation', 'surgery'] }, date:dateProperty('Data.'), start_time:{ type:'string', description:'Horário HH:MM.' }, duration_minutes:{ type:'integer', minimum:15, maximum:720 }, patient_name:{ type:'string' }, consultation_type:{ type:['string', 'null'] }, procedure_id:{ type:['string', 'null'], description:'ID do procedimento quando for cirurgia.' }, notes:{ type:['string', 'null'] }, financial:agendaFinancialSchema(), ...confirmation }, ['appointment_type', 'date', 'start_time', 'duration_minutes', 'patient_name', 'consultation_type', 'procedure_id', 'notes', 'financial', 'confirmation_token']),
     tool('reschedule_appointment', 'Prepara ou confirma o reagendamento de um compromisso. Nunca grava sem confirmation_token.', { appointment_id:{ type:'string' }, date:dateProperty('Nova data.'), start_time:{ type:'string' }, duration_minutes:{ type:['integer', 'null'], minimum:15, maximum:720 }, ...confirmation }, ['appointment_id', 'date', 'start_time', 'duration_minutes', 'confirmation_token']),
     tool('cancel_appointment', 'Prepara ou confirma o cancelamento de um compromisso. Nunca grava sem confirmation_token.', { appointment_id:{ type:'string' }, reason:{ type:['string', 'null'] }, ...confirmation }, ['appointment_id', 'reason', 'confirmation_token']),
     tool('block_schedule_time', 'Prepara ou confirma o bloqueio de um horário. Nunca grava sem confirmation_token.', { date:dateProperty('Data.'), start_time:{ type:'string' }, duration_minutes:{ type:'integer', minimum:15, maximum:720 }, reason:{ type:'string' }, ...confirmation }, ['date', 'start_time', 'duration_minutes', 'reason', 'confirmation_token']),
     tool('confirm_appointment', 'Prepara ou confirma a confirmação de um compromisso. Nunca grava sem confirmation_token.', { appointment_id:{ type:'string' }, ...confirmation }, ['appointment_id', 'confirmation_token']),
     tool('send_appointment_reminder', 'Prepara ou confirma o envio de um lembrete. Nunca envia sem confirmation_token.', { appointment_id:{ type:'string' }, channel:{ type:'string', enum:['whatsapp', 'email'] }, ...confirmation }, ['appointment_id', 'channel', 'confirmation_token']),
   ]
+}
+
+function agendaFinancialSchema() {
+  return {
+    type:'object',
+    properties:{
+      value:{ type:['number', 'null'], minimum:0, description:'Valor da consulta.' },
+      total_value:{ type:['number', 'null'], minimum:0, description:'Valor recebido pela clínica na cirurgia.' },
+      due_date:{ type:['string', 'null'], description:'Vencimento previsto YYYY-MM-DD.' },
+      payment_method:{ type:['string', 'null'], enum:['pix', 'cartao', 'dinheiro', 'boleto', 'transferencia', null] },
+      payment_status:{ type:['string', 'null'], enum:['pendente', 'pago', 'glosado', 'cancelado', 'parcelado', null] },
+      payment_date:{ type:['string', 'null'], description:'Data do recebimento YYYY-MM-DD.' },
+      invoice_issuance_percent:{ type:['number', 'null'], minimum:0, maximum:100 },
+      payment_type:{ type:['string', 'null'], enum:['particular', 'unimed', 'ipe', 'outros_convenios', null] },
+      insurance:{ type:['string', 'null'] },
+      hospital_cost:{ type:['number', 'null'], minimum:0 },
+      anesthesia_cost:{ type:['number', 'null'], minimum:0 },
+      material_cost:{ type:['number', 'null'], minimum:0 },
+      instrumentation_cost:{ type:['number', 'null'], minimum:0 },
+      prosthesis_cost:{ type:['number', 'null'], minimum:0 },
+      other_costs:{ type:['number', 'null'], minimum:0 },
+      third_party_passthrough_value:{ type:['number', 'null'], minimum:0 },
+    },
+    required:['value', 'total_value', 'due_date', 'payment_method', 'payment_status', 'payment_date', 'invoice_issuance_percent', 'payment_type', 'insurance', 'hospital_cost', 'anesthesia_cost', 'material_cost', 'instrumentation_cost', 'prosthesis_cost', 'other_costs', 'third_party_passthrough_value'],
+    additionalProperties:false,
+  }
 }
 
 export class AssistantError extends Error {
@@ -523,13 +549,29 @@ async function createAgendaAppointment(supabase, userId, details) {
   if (patients.length > 1) throw new AssistantError(409, 'PATIENT_AMBIGUOUS', 'Encontrei mais de um paciente com esse nome. Informe um nome mais completo.')
   const type = details.appointment_type === 'surgery' ? 'surgery' : 'consultation'
   const table = type === 'surgery' ? 'surgeries' : 'consultations'
+  const financial = normalizeAgendaFinancial(details.financial, type, details.date)
   const row = type === 'surgery'
-    ? { user_id:userId, patient:patients[0].full_name, patient_id:patients[0].id, procedure_id:details.procedure_id || null, total_value:0, date:details.date, start_time:details.start_time, duration_minutes:Number(details.duration_minutes) || 180, payment_status:'pendente', record_type:'surgery' }
-    : { user_id:userId, patient:patients[0].full_name, patient_id:patients[0].id, date:details.date, start_time:details.start_time, duration_minutes:Number(details.duration_minutes) || 60, consultation_type:details.consultation_type || 'avaliacao', value:0, payment_type:'particular', payment_status:'pendente' }
+    ? { user_id:userId, patient:patients[0].full_name, patient_id:patients[0].id, procedure_id:details.procedure_id || null, total_value:financial.totalValue, date:details.date, start_time:details.start_time, duration_minutes:Number(details.duration_minutes) || 180, payment_method:financial.paymentMethod, payment_status:financial.paymentStatus, payment_date:financial.paymentDate || null, invoice_issuance_percent:financial.invoiceIssuancePercent, due_date:financial.dueDate, hospital_cost:financial.hospitalCost, anesthesia_cost:financial.anesthesiaCost, material_cost:financial.materialCost, instrumentation_cost:financial.instrumentationCost, prosthesis_cost:financial.prosthesisCost, other_costs:financial.otherCosts, third_party_passthrough_value:financial.thirdPartyPassthroughValue, record_type:'surgery' }
+    : { user_id:userId, patient:patients[0].full_name, patient_id:patients[0].id, date:details.date, start_time:details.start_time, duration_minutes:Number(details.duration_minutes) || 60, consultation_type:details.consultation_type || 'avaliacao', value:financial.value, payment_type:financial.paymentType, insurance:financial.insurance, payment_method:financial.paymentMethod, payment_status:financial.paymentStatus, payment_date:financial.paymentDate || null, forecast_payment_date:financial.dueDate, due_date:financial.dueDate, invoice_issuance_percent:financial.invoiceIssuancePercent }
   if (type === 'surgery' && !row.procedure_id) throw new AssistantError(400, 'PROCEDURE_REQUIRED', 'Informe o procedimento da cirurgia.')
   const { data, error } = await supabase.from(table).insert(row).select('id').single()
   if (error) throw new AssistantError(503, 'AGENDA_WRITE_FAILED', 'Não foi possível criar o compromisso.')
   return { executed:true, action:'create_appointment', appointmentId:`${type === 'surgery' ? 'surgery' : 'consultation'}:${data.id}`, recordId:data.id }
+}
+
+function normalizeAgendaFinancial(raw, type, appointmentDate) {
+  const source = raw && typeof raw === 'object' ? raw : {}
+  const status = ['pendente', 'pago', 'glosado', 'cancelado', 'parcelado'].includes(source.payment_status) ? source.payment_status : 'pendente'
+  const method = ['pix', 'cartao', 'dinheiro', 'boleto', 'transferencia'].includes(source.payment_method) ? source.payment_method : 'pix'
+  const paymentType = ['particular', 'unimed', 'ipe', 'outros_convenios'].includes(source.payment_type) ? source.payment_type : 'particular'
+  const money = value => Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0
+  return {
+    value:money(source.value), totalValue:money(source.total_value), dueDate:source.due_date || appointmentDate,
+    paymentMethod:method, paymentStatus:status, paymentDate:status === 'pago' ? (source.payment_date || '') : '',
+    invoiceIssuancePercent:Math.min(100, money(source.invoice_issuance_percent)), paymentType,
+    insurance:paymentType === 'particular' ? '' : String(source.insurance || '').trim(),
+    hospitalCost:money(source.hospital_cost), anesthesiaCost:money(source.anesthesia_cost), materialCost:money(source.material_cost), instrumentationCost:money(source.instrumentation_cost), prosthesisCost:money(source.prosthesis_cost), otherCosts:money(source.other_costs), thirdPartyPassthroughValue:money(source.third_party_passthrough_value),
+  }
 }
 
 function parseAppointmentId(value) {

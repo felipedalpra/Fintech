@@ -38,7 +38,15 @@ async function mockCopilotAgenda(page) {
       payload = { ...payload, consultations:[...payload.consultations, { id:'55555555-5555-4555-8555-555555555555', patient:'Bruno Souza', patientId:PATIENT_ID, date, competenceDate:date, dueDate:date, startTime:'15:00', durationMinutes:60, consultationType:'avaliacao', value:0, paymentStatus:'pendente', paymentMethod:'pix', paymentType:'particular' }] }
       return route.fulfill({ json:{ executed:true, action:body.agendaAction, recordId:'55555555-5555-4555-8555-555555555555' } })
     }
-    if (body.question) return route.fulfill({ json:{ answer:'Encontrei o horário das 15:00. Confirme para criar a consulta.', source:'openai', mode:'tool_assisted', evidence:[], conversationId:'99999999-9999-4999-8999-999999999999', assistantMessageId:'77777777-7777-4777-8777-777777777777', pendingAction:{ action:'create_appointment', available:true, confirmationRequired:true, status:'pending_confirmation', details:{ appointment_type:'consultation', date, start_time:'15:00', duration_minutes:60, patient_name:'Bruno Souza', consultation_type:'avaliacao', procedure_id:null, notes:null } } } })
+    if (body.question) return route.fulfill({ json:{
+      answer:'Encontrei o horário das 15:00. Confirme para criar a consulta.', source:'openai', mode:'tool_assisted', evidence:[], conversationId:'99999999-9999-4999-8999-999999999999', assistantMessageId:'77777777-7777-4777-8777-777777777777',
+      pendingAction:{
+        action:'create_appointment', available:true, confirmationRequired:true, status:'pending_confirmation',
+        details:{ appointment_type:'consultation', date, start_time:'15:00', duration_minutes:60, patient_name:'Bruno Souza', consultation_type:'avaliacao', procedure_id:null, notes:null,
+          financial:{ value:450, total_value:null, due_date:date, payment_method:'cartao', payment_status:'pendente', payment_date:null, invoice_issuance_percent:5, payment_type:'particular', insurance:null, hospital_cost:null, anesthesia_cost:null, material_cost:null, instrumentation_cost:null, prosthesis_cost:null, other_costs:null, third_party_passthrough_value:null },
+        },
+      },
+    } })
     return route.fulfill({ json:{ conversations:[] } })
   })
 
