@@ -13,7 +13,7 @@ const MAX_SAVED_MESSAGES = 100
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const AGENDA_TOOL_NAMES = new Set([
-  'get_schedule', 'get_available_slots', 'get_upcoming_appointments', 'get_schedule_conflicts', 'get_patient_schedule',
+  'get_schedule', 'get_available_slots', 'get_upcoming_appointments', 'get_schedule_conflicts', 'get_patient_schedule', 'search_procedures',
   'create_appointment', 'reschedule_appointment', 'cancel_appointment', 'block_schedule_time', 'confirm_appointment', 'send_appointment_reminder',
 ])
 const AGENDA_WRITABLE_ACTIONS = new Set(['create_appointment', 'reschedule_appointment', 'cancel_appointment'])
@@ -145,6 +145,7 @@ function agendaTools() {
     }, ['days', 'include_tasks', 'limit']),
     tool('get_schedule_conflicts', 'Detecta sobreposições de horários entre compromissos da agenda.', { ...range, limit:{ type:'integer', minimum:1, maximum:50 } }, ['start_date', 'end_date', 'limit']),
     tool('get_patient_schedule', 'Lista o histórico e os próximos compromissos de um paciente autorizado.', { patient_name:{ type:'string', description:'Nome parcial do paciente.' }, limit:{ type:'integer', minimum:1, maximum:50 } }, ['patient_name', 'limit']),
+    tool('search_procedures', 'Busca procedimentos do catálogo por nome para uma cirurgia. Mostre os resultados antes de criar ou peça confirmação para cadastrar um novo.', { name:{ type:'string', description:'Nome informado ou parte do nome do procedimento.' }, limit:{ type:'integer', minimum:1, maximum:10 } }, ['name', 'limit']),
     ...agendaActionTools(),
   ]
 }
@@ -152,7 +153,7 @@ function agendaTools() {
 function agendaActionTools() {
   const confirmation = { confirmation_token:{ type:['string', 'null'], description:'Token de confirmação emitido pela interface; null apenas prepara a ação.' } }
   return [
-    tool('create_appointment', 'Prepara ou confirma a criação de um compromisso e seus dados financeiros. Para cirurgia, informe procedure_name; o servidor localiza o ID no catálogo. Nunca grava sem confirmation_token.', { appointment_type:{ type:'string', enum:['consultation', 'surgery'] }, date:dateProperty('Data.'), start_time:{ type:'string', description:'Horário HH:MM.' }, duration_minutes:{ type:'integer', minimum:15, maximum:720 }, patient_name:{ type:'string' }, consultation_type:{ type:['string', 'null'] }, procedure_id:{ type:['string', 'null'], description:'ID do procedimento quando já conhecido.' }, procedure_name:{ type:['string', 'null'], description:'Nome do procedimento do catálogo, por exemplo Mastopexia.' }, notes:{ type:['string', 'null'] }, financial:agendaFinancialSchema(), ...confirmation }, ['appointment_type', 'date', 'start_time', 'duration_minutes', 'patient_name', 'consultation_type', 'procedure_id', 'procedure_name', 'notes', 'financial', 'confirmation_token']),
+    tool('create_appointment', 'Prepara ou confirma a criação de um compromisso e seus dados financeiros. Para cirurgia, informe procedure_name; o servidor localiza o ID no catálogo. Se não existir, só use create_procedure_if_missing depois de perguntar e obter confirmação do usuário. Nunca grava sem confirmation_token.', { appointment_type:{ type:'string', enum:['consultation', 'surgery'] }, date:dateProperty('Data.'), start_time:{ type:'string', description:'Horário HH:MM.' }, duration_minutes:{ type:'integer', minimum:15, maximum:720 }, patient_name:{ type:'string' }, consultation_type:{ type:['string', 'null'] }, procedure_id:{ type:['string', 'null'], description:'ID do procedimento quando já conhecido.' }, procedure_name:{ type:['string', 'null'], description:'Nome do procedimento do catálogo, por exemplo Mastopexia.' }, create_procedure_if_missing:{ type:'boolean', description:'Cria o procedimento com confirmação explícita quando não há correspondência no catálogo.' }, notes:{ type:['string', 'null'] }, financial:agendaFinancialSchema(), ...confirmation }, ['appointment_type', 'date', 'start_time', 'duration_minutes', 'patient_name', 'consultation_type', 'procedure_id', 'procedure_name', 'create_procedure_if_missing', 'notes', 'financial', 'confirmation_token']),
     tool('reschedule_appointment', 'Prepara ou confirma o reagendamento de um compromisso. Nunca grava sem confirmation_token.', { appointment_id:{ type:'string' }, date:dateProperty('Nova data.'), start_time:{ type:'string' }, duration_minutes:{ type:['integer', 'null'], minimum:15, maximum:720 }, ...confirmation }, ['appointment_id', 'date', 'start_time', 'duration_minutes', 'confirmation_token']),
     tool('cancel_appointment', 'Prepara ou confirma o cancelamento de um compromisso. Nunca grava sem confirmation_token.', { appointment_id:{ type:'string' }, reason:{ type:['string', 'null'] }, ...confirmation }, ['appointment_id', 'reason', 'confirmation_token']),
     tool('block_schedule_time', 'Prepara ou confirma o bloqueio de um horário. Nunca grava sem confirmation_token.', { date:dateProperty('Data.'), start_time:{ type:'string' }, duration_minutes:{ type:'integer', minimum:15, maximum:720 }, reason:{ type:'string' }, ...confirmation }, ['date', 'start_time', 'duration_minutes', 'reason', 'confirmation_token']),
@@ -515,6 +516,15 @@ export function executeAgendaTool(name, rawArgs, data, currentDate = saoPauloDat
     const events = agendaEvents(data, currentDate).filter(event => foldAgendaText(`${event.title} ${event.patientName}`).includes(patient))
     return { patientQuery:args.patient_name, events:events.slice(0, boundedInteger(args.limit, 50, 1, 50)).map(publicAgendaEvent), recordCount:events.length }
   }
+  if (name === 'search_procedures') {
+    const query = foldAgendaText(args.name)
+    if (!query) throw new AssistantError(400, 'INVALID_PROCEDURE_NAME', 'Informe o nome do procedimento para buscar no catálogo.')
+    const procedures = (data.procedures || [])
+      .filter(item => foldAgendaText(item.name).includes(query))
+      .slice(0, boundedInteger(args.limit, 10, 1, 10))
+      .map(item => ({ id:item.id, name:item.name, price:Number(item.price) || 0, durationHours:Number(item.durationHours) || 0 }))
+    return { query:args.name, procedures, recordCount:procedures.length }
+  }
   if (name === 'get_available_slots') return findAvailableAgendaSlots(data, args, currentDate)
   return prepareAgendaAction(name, args)
 }
@@ -566,9 +576,15 @@ async function createAgendaAppointment(supabase, userId, details) {
     const searchPattern = `%${procedureName.replace(/[%_]/g, '')}%`
     const { data:procedures, error:procedureError } = await supabase.from('procedures').select('id,name').eq('user_id', userId).ilike('name', searchPattern).limit(5)
     if (procedureError) throw new AssistantError(503, 'PROCEDURE_LOOKUP_FAILED', 'Não foi possível localizar o procedimento.')
-    if (!procedures?.length) throw new AssistantError(404, 'PROCEDURE_NOT_FOUND', `Não encontrei o procedimento “${procedureName}” no catálogo.`)
-    if (procedures.length > 1) throw new AssistantError(409, 'PROCEDURE_AMBIGUOUS', `Encontrei mais de um procedimento com o nome “${procedureName}”. Informe o nome completo.`)
-    procedureId = procedures[0].id
+    if (!procedures?.length) {
+      if (details.create_procedure_if_missing !== true) throw new AssistantError(404, 'PROCEDURE_NOT_FOUND', `Não encontrei o procedimento “${procedureName}” no catálogo. Posso cadastrar esse procedimento com confirmação.`)
+      const { data:createdProcedure, error:createProcedureError } = await supabase.from('procedures').insert({ user_id:userId, name:procedureName, price:financial.totalValue, duration_hours:Math.max(0.25, (Number(details.duration_minutes) || 180) / 60), active:true }).select('id').single()
+      if (createProcedureError) throw new AssistantError(503, 'PROCEDURE_CREATE_FAILED', 'Não foi possível cadastrar o novo procedimento.')
+      procedureId = createdProcedure.id
+    } else {
+      if (procedures.length > 1) throw new AssistantError(409, 'PROCEDURE_AMBIGUOUS', `Encontrei mais de um procedimento com o nome “${procedureName}”. Informe o nome completo.`)
+      procedureId = procedures[0].id
+    }
   }
   const row = type === 'surgery'
     ? { user_id:userId, patient:patients[0].full_name, patient_id:patients[0].id, procedure_id:procedureId, total_value:financial.totalValue, date:details.date, start_time:details.start_time, duration_minutes:Number(details.duration_minutes) || 180, payment_method:financial.paymentMethod, payment_status:financial.paymentStatus, payment_date:financial.paymentDate || null, invoice_issuance_percent:financial.invoiceIssuancePercent, due_date:financial.dueDate, hospital_cost:financial.hospitalCost, anesthesia_cost:financial.anesthesiaCost, material_cost:financial.materialCost, instrumentation_cost:financial.instrumentationCost, prosthesis_cost:financial.prosthesisCost, other_costs:financial.otherCosts, third_party_passthrough_value:financial.thirdPartyPassthroughValue, signal_amount:financial.signalAmount, signal_date:financial.signalDate || null, signal_payment_method:financial.signalPaymentMethod || null, record_type:'surgery' }

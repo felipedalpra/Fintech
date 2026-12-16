@@ -66,6 +66,11 @@ test('tools de agenda consultam compromissos e detectam conflitos', () => {
   expect(conflicts.conflicts.map(item => item.id)).toEqual(['consultation:c1', 'surgery:s1'])
 })
 
+test('busca procedimentos por nome ou parte do nome', () => {
+  const result = executeAgendaTool('search_procedures', { name:'mastopexia', limit:10 }, { procedures:[{ id:'p1', name:'Mastopexia com prótese', price:20000, durationHours:3 }, { id:'p2', name:'Rinoplastia', price:18000 }] }, '2026-12-16')
+  expect(result.procedures).toEqual([{ id:'p1', name:'Mastopexia com prótese', price:20000, durationHours:3 }])
+})
+
 test('horários disponíveis não incluem fins de semana nem sobreposições', () => {
   const agenda = {
     consultations:[{ id:'c1', date:'2026-12-16', startTime:'10:00', durationMinutes:60, patient:'Ana', consultationType:'avaliacao' }],

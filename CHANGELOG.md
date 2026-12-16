@@ -13,6 +13,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Added
 
+- Assistente de agenda: busca procedimentos por nome ou parte do nome e permite cadastrar um procedimento ausente somente após confirmação explícita (`api/_lib/financialAssistant.js`, `api/financial-assistant.js`, `src/components/CopilotWidget.jsx`).
 - Assistente de agenda: cirurgias agora resolvem o procedimento pelo nome informado, com mensagens específicas para procedimento inexistente ou ambíguo (`api/_lib/financialAssistant.js`, `api/financial-assistant.js`, `src/components/CopilotWidget.jsx`).
 
 - Assistente de agenda: interpretação financeira completa para consultas e cirurgias, incluindo sinal, saldo, pagamento misto, duas datas e parcelas com validação das somas antes da gravação (`api/_lib/financialAssistant.js`, `api/financial-assistant.js`, `src/components/CopilotWidget.jsx`).
