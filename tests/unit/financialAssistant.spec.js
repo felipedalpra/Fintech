@@ -85,6 +85,12 @@ test('ações de agenda exigem confirmação e não gravam diretamente', () => {
   expect(result).toMatchObject({ action:'create_appointment', confirmationRequired:true, status:'pending_confirmation' })
 })
 
+test('registro de recebimento exige confirmação e preserva o valor informado', () => {
+  const result = executeAgendaTool('register_receipt', { patient_name:'Ana Costa', source_type:'surgery', source_id:null, installment_number:null, amount:5000, received_date:'2026-12-16', payment_method:'pix', fees_amount:0, interest_amount:0, discount_amount:0, confirmation_token:null }, {}, '2026-12-16')
+  expect(result).toMatchObject({ action:'register_receipt', confirmationRequired:true, status:'pending_confirmation' })
+  expect(result.details.amount).toBe(5000)
+})
+
 test('financeiro da agenda calcula sinal, saldo, misto e parcelas', () => {
   const surgery = normalizeAgendaFinancial({
     total_value:10000, signal_amount:2000, signal_date:'2026-12-10', signal_payment_method:'pix',

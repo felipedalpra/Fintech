@@ -2,6 +2,8 @@ import { createClient } from '@supabase/supabase-js'
 import { normalizeData } from '../../src/dataModel.js'
 import { buildMetrics } from '../../src/financialMetrics.js'
 import { encodePaymentMethod } from '../../src/lib/paymentMethodCodec.js'
+import { paymentScheduleFlow } from '../../src/lib/paymentScheduleFlow.js'
+import { surgeryFromRow, consultationFromRow } from '../../src/lib/financeStoreRows.js'
 import { calendarEventConflicts } from '../../src/lib/clinicalCalendar.js'
 import { buildAgendaEvents } from '../../src/lib/crmAgenda.js'
 
@@ -14,9 +16,9 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const AGENDA_TOOL_NAMES = new Set([
   'get_schedule', 'get_available_slots', 'get_upcoming_appointments', 'get_schedule_conflicts', 'get_patient_schedule', 'search_procedures',
-  'create_appointment', 'reschedule_appointment', 'cancel_appointment', 'block_schedule_time', 'confirm_appointment', 'send_appointment_reminder',
+  'create_appointment', 'reschedule_appointment', 'cancel_appointment', 'register_receipt', 'block_schedule_time', 'confirm_appointment', 'send_appointment_reminder',
 ])
-const AGENDA_WRITABLE_ACTIONS = new Set(['create_appointment', 'reschedule_appointment', 'cancel_appointment'])
+const AGENDA_WRITABLE_ACTIONS = new Set(['create_appointment', 'reschedule_appointment', 'cancel_appointment', 'register_receipt'])
 
 export const FINANCIAL_ASSISTANT_TOOLS = [
   ...agendaTools(),
@@ -154,6 +156,7 @@ function agendaActionTools() {
   const confirmation = { confirmation_token:{ type:['string', 'null'], description:'Token de confirmação emitido pela interface; null apenas prepara a ação.' } }
   return [
     tool('create_appointment', 'Prepara ou confirma a criação de um compromisso e seus dados financeiros. Para cirurgia, informe procedure_name; o servidor localiza o ID no catálogo. Se não existir, só use create_procedure_if_missing depois de perguntar e obter confirmação do usuário. Nunca grava sem confirmation_token.', { appointment_type:{ type:'string', enum:['consultation', 'surgery'] }, date:dateProperty('Data.'), start_time:{ type:'string', description:'Horário HH:MM.' }, duration_minutes:{ type:'integer', minimum:15, maximum:720 }, patient_name:{ type:'string' }, consultation_type:{ type:['string', 'null'] }, procedure_id:{ type:['string', 'null'], description:'ID do procedimento quando já conhecido.' }, procedure_name:{ type:['string', 'null'], description:'Nome do procedimento do catálogo, por exemplo Mastopexia.' }, create_procedure_if_missing:{ type:'boolean', description:'Cria o procedimento com confirmação explícita quando não há correspondência no catálogo.' }, notes:{ type:['string', 'null'] }, financial:agendaFinancialSchema(), ...confirmation }, ['appointment_type', 'date', 'start_time', 'duration_minutes', 'patient_name', 'consultation_type', 'procedure_id', 'procedure_name', 'create_procedure_if_missing', 'notes', 'financial', 'confirmation_token']),
+    tool('register_receipt', 'Prepara o registro de um recebimento total ou parcial em uma conta a receber. Localiza por paciente quando source_id não for informado e nunca grava sem confirmação explícita.', { patient_name:{ type:['string', 'null'] }, source_type:{ type:['string', 'null'], enum:['surgery', 'consultation', 'product_sale', 'extra_revenue', null] }, source_id:{ type:['string', 'null'] }, installment_number:{ type:['integer', 'null'], minimum:1 }, amount:{ type:'number', minimum:0 }, received_date:dateProperty('Data real do recebimento.'), payment_method:{ type:'string', enum:['pix', 'cartao', 'dinheiro', 'boleto', 'transferencia'] }, fees_amount:{ type:'number', minimum:0 }, interest_amount:{ type:'number', minimum:0 }, discount_amount:{ type:'number', minimum:0 }, ...confirmation }, ['patient_name', 'source_type', 'source_id', 'installment_number', 'amount', 'received_date', 'payment_method', 'fees_amount', 'interest_amount', 'discount_amount', 'confirmation_token']),
     tool('reschedule_appointment', 'Prepara ou confirma o reagendamento de um compromisso. Nunca grava sem confirmation_token.', { appointment_id:{ type:'string' }, date:dateProperty('Nova data.'), start_time:{ type:'string' }, duration_minutes:{ type:['integer', 'null'], minimum:15, maximum:720 }, ...confirmation }, ['appointment_id', 'date', 'start_time', 'duration_minutes', 'confirmation_token']),
     tool('cancel_appointment', 'Prepara ou confirma o cancelamento de um compromisso. Nunca grava sem confirmation_token.', { appointment_id:{ type:'string' }, reason:{ type:['string', 'null'] }, ...confirmation }, ['appointment_id', 'reason', 'confirmation_token']),
     tool('block_schedule_time', 'Prepara ou confirma o bloqueio de um horário. Nunca grava sem confirmation_token.', { date:dateProperty('Data.'), start_time:{ type:'string' }, duration_minutes:{ type:'integer', minimum:15, maximum:720 }, reason:{ type:'string' }, ...confirmation }, ['date', 'start_time', 'duration_minutes', 'reason', 'confirmation_token']),
@@ -541,6 +544,7 @@ export async function executeAgendaAction(supabase, userId, action, details = {}
   }
   if (!userId) throw new AssistantError(401, 'SESSION_REQUIRED', 'Sessão obrigatória.')
   if (name === 'create_appointment') return createAgendaAppointment(supabase, userId, details)
+  if (name === 'register_receipt') return registerReceipt(supabase, userId, details)
 
   const parsed = parseAppointmentId(details.appointment_id)
   if (!parsed) throw new AssistantError(400, 'INVALID_APPOINTMENT', 'Compromisso inválido.')
@@ -557,6 +561,51 @@ export async function executeAgendaAction(supabase, userId, action, details = {}
     return { executed:true, action:name, appointmentId:details.appointment_id, recordId:data.id }
   }
   throw new AssistantError(400, 'INVALID_AGENDA_ACTION', 'Ação de agenda inválida.')
+}
+
+async function registerReceipt(supabase, userId, details) {
+  const sourceType = ['surgery', 'consultation'].includes(details.source_type) ? details.source_type : null
+  const tables = sourceType ? [sourceType === 'surgery' ? 'surgeries' : 'consultations'] : ['surgeries', 'consultations']
+  const sourceId = String(details.source_id || '').trim()
+  const patientName = String(details.patient_name || '').trim()
+  let candidates = []
+  for (const table of tables) {
+    let query = supabase.from(table).select('*').eq('user_id', userId)
+    if (sourceId) query = query.eq('id', sourceId)
+    else if (patientName) query = query.ilike('patient', patientName)
+    else throw new AssistantError(400, 'RECEIVABLE_REFERENCE_REQUIRED', 'Informe o paciente ou a conta a receber.')
+    const { data, error } = await query.limit(10)
+    if (error) throw new AssistantError(503, 'RECEIVABLE_LOOKUP_FAILED', 'Não foi possível localizar a conta a receber.')
+    candidates.push(...(data || []).map(row => ({ table, row })))
+  }
+  if (!candidates.length) throw new AssistantError(404, 'RECEIVABLE_NOT_FOUND', 'Não encontrei uma conta a receber correspondente.')
+  if (candidates.length > 1) throw new AssistantError(409, 'RECEIVABLE_AMBIGUOUS', 'Encontrei mais de uma conta a receber. Informe a cirurgia/consulta ou a data para diferenciar.')
+  const { table, row } = candidates[0]
+  const record = table === 'surgeries' ? surgeryFromRow(row) : consultationFromRow(row)
+  const total = table === 'surgeries' ? record.totalValue : record.value
+  const flow = paymentScheduleFlow(total, record)
+  const open = (flow.openInstallments || []).filter(item => item.amount > 0)
+  if (!open.length) throw new AssistantError(409, 'RECEIVABLE_ALREADY_PAID', 'Essa conta a receber já está quitada.')
+  const requestedNumber = Number(details.installment_number || 0)
+  const installment = requestedNumber
+    ? open.find(item => item.index + 1 === requestedNumber)
+    : open[0]
+  if (!installment) throw new AssistantError(404, 'INSTALLMENT_NOT_FOUND', 'Não encontrei a parcela aberta informada.')
+  const amount = Number(details.amount)
+  if (!Number.isFinite(amount) || amount <= 0 || amount > installment.amount + 0.01) throw new AssistantError(400, 'INVALID_RECEIPT_AMOUNT', 'O valor recebido precisa ser maior que zero e não pode exceder o saldo da parcela.')
+  const receivedDate = String(details.received_date || '').trim()
+  const method = ['pix', 'cartao', 'dinheiro', 'boleto', 'transferencia'].includes(details.payment_method) ? details.payment_method : null
+  if (!DATE_PATTERN.test(receivedDate) || !method) throw new AssistantError(400, 'INVALID_RECEIPT_DETAILS', 'Informe data e forma de pagamento válidas.')
+  const key = String(installment.index + 1)
+  const receiptSettlements = { ...(record.receiptSettlements || {}), [key]: { ...(record.receiptSettlements?.[key] || {}), receivedDate, amount, method, feesAmount:Number(details.fees_amount || 0), interestAmount:Number(details.interest_amount || 0), discountAmount:Number(details.discount_amount || 0), status:'received' } }
+  const nextRecord = { ...record, receiptSettlements }
+  const nextFlow = paymentScheduleFlow(total, nextRecord)
+  const paidDates = (nextFlow.paidInstallments || []).map(item => item.settlementDate).filter(Boolean).sort()
+  const fullyPaid = Number(nextFlow.openAmount || 0) <= 0.005
+  const patch = { receipt_settlements:receiptSettlements, payment_status:fullyPaid ? 'pago' : 'pendente', payment_date:paidDates.at(-1) || receivedDate }
+  const { data:updated, error:updateError } = await supabase.from(table).update(patch).eq('id', row.id).eq('user_id', userId).select('id').single()
+  if (updateError || !updated) throw new AssistantError(503, 'RECEIPT_WRITE_FAILED', 'Não foi possível registrar o recebimento.')
+  return { executed:true, action:'register_receipt', recordId:row.id, sourceType:table === 'surgeries' ? 'surgery' : 'consultation', installmentNumber:installment.index + 1, amount, receivedDate, paymentMethod:method, fullyPaid }
 }
 
 async function createAgendaAppointment(supabase, userId, details) {
