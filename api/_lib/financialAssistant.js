@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { normalizeData } from '../../src/dataModel.js'
 import { buildMetrics } from '../../src/financialMetrics.js'
+import { encodePaymentMethod } from '../../src/lib/paymentMethodCodec.js'
 import { calendarEventConflicts } from '../../src/lib/clinicalCalendar.js'
 import { buildAgendaEvents } from '../../src/lib/crmAgenda.js'
 
@@ -180,8 +181,16 @@ function agendaFinancialSchema() {
       prosthesis_cost:{ type:['number', 'null'], minimum:0 },
       other_costs:{ type:['number', 'null'], minimum:0 },
       third_party_passthrough_value:{ type:['number', 'null'], minimum:0 },
+      signal_amount:{ type:['number', 'null'], minimum:0, description:'Sinal recebido antecipadamente na cirurgia.' },
+      signal_date:{ type:['string', 'null'], description:'Data do recebimento do sinal YYYY-MM-DD.' },
+      signal_payment_method:{ type:['string', 'null'], enum:['pix', 'cartao', 'dinheiro', 'boleto', 'transferencia', null] },
+      payment_mode:{ type:['string', 'null'], enum:['unico', 'misto', null] },
+      payment_schedule_mode:{ type:['string', 'null'], enum:['unica', 'duas_datas', 'parcelas', null] },
+      mix_method_a:{ type:['string', 'null'] }, mix_method_b:{ type:['string', 'null'] },
+      mix_amount_a:{ type:['number', 'null'], minimum:0 }, mix_amount_b:{ type:['number', 'null'], minimum:0 },
+      payments:{ type:'array', items:{ type:'object', properties:{ date:{ type:'string' }, amount:{ type:'number', minimum:0 }, method:{ type:'string' } }, required:['date', 'amount', 'method'], additionalProperties:false } },
     },
-    required:['value', 'total_value', 'due_date', 'payment_method', 'payment_status', 'payment_date', 'invoice_issuance_percent', 'payment_type', 'insurance', 'hospital_cost', 'anesthesia_cost', 'material_cost', 'instrumentation_cost', 'prosthesis_cost', 'other_costs', 'third_party_passthrough_value'],
+    required:['value', 'total_value', 'due_date', 'payment_method', 'payment_status', 'payment_date', 'invoice_issuance_percent', 'payment_type', 'insurance', 'hospital_cost', 'anesthesia_cost', 'instrumentation_cost', 'prosthesis_cost', 'material_cost', 'other_costs', 'third_party_passthrough_value', 'signal_amount', 'signal_date', 'signal_payment_method', 'payment_mode', 'payment_schedule_mode', 'mix_method_a', 'mix_method_b', 'mix_amount_a', 'mix_amount_b', 'payments'],
     additionalProperties:false,
   }
 }
@@ -551,26 +560,46 @@ async function createAgendaAppointment(supabase, userId, details) {
   const table = type === 'surgery' ? 'surgeries' : 'consultations'
   const financial = normalizeAgendaFinancial(details.financial, type, details.date)
   const row = type === 'surgery'
-    ? { user_id:userId, patient:patients[0].full_name, patient_id:patients[0].id, procedure_id:details.procedure_id || null, total_value:financial.totalValue, date:details.date, start_time:details.start_time, duration_minutes:Number(details.duration_minutes) || 180, payment_method:financial.paymentMethod, payment_status:financial.paymentStatus, payment_date:financial.paymentDate || null, invoice_issuance_percent:financial.invoiceIssuancePercent, due_date:financial.dueDate, hospital_cost:financial.hospitalCost, anesthesia_cost:financial.anesthesiaCost, material_cost:financial.materialCost, instrumentation_cost:financial.instrumentationCost, prosthesis_cost:financial.prosthesisCost, other_costs:financial.otherCosts, third_party_passthrough_value:financial.thirdPartyPassthroughValue, record_type:'surgery' }
-    : { user_id:userId, patient:patients[0].full_name, patient_id:patients[0].id, date:details.date, start_time:details.start_time, duration_minutes:Number(details.duration_minutes) || 60, consultation_type:details.consultation_type || 'avaliacao', value:financial.value, payment_type:financial.paymentType, insurance:financial.insurance, payment_method:financial.paymentMethod, payment_status:financial.paymentStatus, payment_date:financial.paymentDate || null, forecast_payment_date:financial.dueDate, due_date:financial.dueDate, invoice_issuance_percent:financial.invoiceIssuancePercent }
+    ? { user_id:userId, patient:patients[0].full_name, patient_id:patients[0].id, procedure_id:details.procedure_id || null, total_value:financial.totalValue, date:details.date, start_time:details.start_time, duration_minutes:Number(details.duration_minutes) || 180, payment_method:financial.paymentMethod, payment_status:financial.paymentStatus, payment_date:financial.paymentDate || null, invoice_issuance_percent:financial.invoiceIssuancePercent, due_date:financial.dueDate, hospital_cost:financial.hospitalCost, anesthesia_cost:financial.anesthesiaCost, material_cost:financial.materialCost, instrumentation_cost:financial.instrumentationCost, prosthesis_cost:financial.prosthesisCost, other_costs:financial.otherCosts, third_party_passthrough_value:financial.thirdPartyPassthroughValue, signal_amount:financial.signalAmount, signal_date:financial.signalDate || null, signal_payment_method:financial.signalPaymentMethod || null, record_type:'surgery' }
+    : { user_id:userId, patient:patients[0].full_name, patient_id:patients[0].id, date:details.date, start_time:details.start_time, duration_minutes:Number(details.duration_minutes) || 60, consultation_type:details.consultation_type || details.consultationType || 'avaliacao', value:financial.value, payment_type:financial.paymentType, insurance:financial.insurance, payment_method:financial.paymentMethod, payment_status:financial.paymentStatus, payment_date:financial.paymentDate || null, forecast_payment_date:financial.dueDate, due_date:financial.dueDate, invoice_issuance_percent:financial.invoiceIssuancePercent }
   if (type === 'surgery' && !row.procedure_id) throw new AssistantError(400, 'PROCEDURE_REQUIRED', 'Informe o procedimento da cirurgia.')
   const { data, error } = await supabase.from(table).insert(row).select('id').single()
   if (error) throw new AssistantError(503, 'AGENDA_WRITE_FAILED', 'Não foi possível criar o compromisso.')
   return { executed:true, action:'create_appointment', appointmentId:`${type === 'surgery' ? 'surgery' : 'consultation'}:${data.id}`, recordId:data.id }
 }
 
-function normalizeAgendaFinancial(raw, type, appointmentDate) {
+export function normalizeAgendaFinancial(raw, type, appointmentDate) {
   const source = raw && typeof raw === 'object' ? raw : {}
   const status = ['pendente', 'pago', 'glosado', 'cancelado', 'parcelado'].includes(source.payment_status) ? source.payment_status : 'pendente'
   const method = ['pix', 'cartao', 'dinheiro', 'boleto', 'transferencia'].includes(source.payment_method) ? source.payment_method : 'pix'
   const paymentType = ['particular', 'unimed', 'ipe', 'outros_convenios'].includes(source.payment_type) ? source.payment_type : 'particular'
   const money = value => Number.isFinite(Number(value)) ? Math.max(0, Number(value)) : 0
+  const signalAmount = type === 'surgery' ? money(source.signal_amount) : 0
+  const totalValue = type === 'surgery' ? money(source.total_value) : money(source.value)
+  if (signalAmount > totalValue) throw new AssistantError(400, 'INVALID_SIGNAL', 'O sinal não pode ser maior que o valor total da cirurgia.')
+  const remaining = Math.max(0, totalValue - signalAmount)
+  const scheduleMode = ['unica', 'duas_datas', 'parcelas'].includes(source.payment_schedule_mode) ? source.payment_schedule_mode : 'unica'
+  const payments = Array.isArray(source.payments) ? source.payments.map(item => ({ date:String(item?.date || ''), amount:money(item?.amount), method:String(item?.method || 'pix') })).filter(item => item.date && item.amount > 0) : []
+  if (scheduleMode !== 'unica' && Math.abs(payments.reduce((sum, item) => sum + item.amount, 0) - remaining) > 0.01) {
+    throw new AssistantError(400, 'INVALID_PAYMENT_SCHEDULE', 'A soma das parcelas precisa ser igual ao saldo depois do sinal.')
+  }
+  if (source.payment_mode === 'misto') {
+    const mixedTotal = money(source.mix_amount_a) + money(source.mix_amount_b)
+    if (Math.abs(mixedTotal - remaining) > 0.01) throw new AssistantError(400, 'INVALID_MIXED_PAYMENT', 'A soma do pagamento misto precisa ser igual ao saldo depois do sinal.')
+  }
+  const encodedMethod = scheduleMode !== 'unica' && payments.length > 0
+    ? encodePaymentMethod({ payments })
+    : source.payment_mode === 'misto'
+      ? encodePaymentMethod({ paymentMode:'misto', mixMethodA:source.mix_method_a, mixMethodB:source.mix_method_b, mixAmountA:source.mix_amount_a, mixAmountB:source.mix_amount_b })
+      : method
+  const fullyPaid = signalAmount > 0 && remaining === 0
   return {
-    value:money(source.value), totalValue:money(source.total_value), dueDate:source.due_date || appointmentDate,
-    paymentMethod:method, paymentStatus:status, paymentDate:status === 'pago' ? (source.payment_date || '') : '',
+    value:money(source.value), totalValue, dueDate:source.due_date || appointmentDate,
+    paymentMethod:encodedMethod, paymentStatus:fullyPaid ? 'pago' : (scheduleMode !== 'unica' ? 'parcelado' : status), paymentDate:fullyPaid || status === 'pago' ? (source.payment_date || source.signal_date || '') : '',
     invoiceIssuancePercent:Math.min(100, money(source.invoice_issuance_percent)), paymentType,
     insurance:paymentType === 'particular' ? '' : String(source.insurance || '').trim(),
     hospitalCost:money(source.hospital_cost), anesthesiaCost:money(source.anesthesia_cost), materialCost:money(source.material_cost), instrumentationCost:money(source.instrumentation_cost), prosthesisCost:money(source.prosthesis_cost), otherCosts:money(source.other_costs), thirdPartyPassthroughValue:money(source.third_party_passthrough_value),
+    signalAmount, signalDate:signalAmount > 0 ? (source.signal_date || '') : '', signalPaymentMethod:signalAmount > 0 ? (source.signal_payment_method || 'pix') : '',
   }
 }
 

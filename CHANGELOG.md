@@ -7,6 +7,10 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ## [Unreleased] - 2026-12-02
 
+### Added
+
+- Assistente de agenda: interpretação financeira completa para consultas e cirurgias, incluindo sinal, saldo, pagamento misto, duas datas e parcelas com validação das somas antes da gravação (`api/_lib/financialAssistant.js`, `api/financial-assistant.js`, `src/components/CopilotWidget.jsx`).
+
 ### Changed
 
 - Configurações: a conexão do profissional responsável pelas prescrições Memed foi separada em uma aba própria, com instruções mais claras e linguagem simplificada; o cadastro geral do médico e da clínica não exibe mais o fluxo de prescrição (`src/components/Settings.jsx`, `src/components/MemedIntegrationSettings.jsx`).

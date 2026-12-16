@@ -43,7 +43,7 @@ async function mockCopilotAgenda(page) {
       pendingAction:{
         action:'create_appointment', available:true, confirmationRequired:true, status:'pending_confirmation',
         details:{ appointment_type:'consultation', date, start_time:'15:00', duration_minutes:60, patient_name:'Bruno Souza', consultation_type:'avaliacao', procedure_id:null, notes:null,
-          financial:{ value:450, total_value:null, due_date:date, payment_method:'cartao', payment_status:'pendente', payment_date:null, invoice_issuance_percent:5, payment_type:'particular', insurance:null, hospital_cost:null, anesthesia_cost:null, material_cost:null, instrumentation_cost:null, prosthesis_cost:null, other_costs:null, third_party_passthrough_value:null },
+          financial:{ value:450, total_value:null, due_date:date, payment_method:'cartao', payment_status:'pendente', payment_date:null, invoice_issuance_percent:5, payment_type:'particular', insurance:null, hospital_cost:null, anesthesia_cost:null, material_cost:null, instrumentation_cost:null, prosthesis_cost:null, other_costs:null, third_party_passthrough_value:null, signal_amount:null, signal_date:null, signal_payment_method:null, payment_mode:'unico', payment_schedule_mode:'unica', mix_method_a:null, mix_method_b:null, mix_amount_a:null, mix_amount_b:null, payments:[] },
         },
       },
     } })

@@ -13,6 +13,7 @@ import {
   sanitizeLegacyFinancialData,
   sanitizeConversationTitle,
   sanitizeHistory,
+  normalizeAgendaFinancial,
   validateAssistantPayload,
 } from '../../api/_lib/financialAssistant.js'
 
@@ -77,6 +78,28 @@ test('horários disponíveis não incluem fins de semana nem sobreposições', (
 test('ações de agenda exigem confirmação e não gravam diretamente', () => {
   const result = executeAgendaTool('create_appointment', { appointment_type:'consultation', date:'2026-12-17', start_time:'15:00', duration_minutes:60, patient_name:'Ana', notes:null, confirmation_token:null }, {}, '2026-12-16')
   expect(result).toMatchObject({ action:'create_appointment', confirmationRequired:true, status:'pending_confirmation' })
+})
+
+test('financeiro da agenda calcula sinal, saldo, misto e parcelas', () => {
+  const surgery = normalizeAgendaFinancial({
+    total_value:10000, signal_amount:2000, signal_date:'2026-12-10', signal_payment_method:'pix',
+    payment_schedule_mode:'parcelas', payments:[
+      { date:'2027-01-10', amount:4000, method:'cartao' },
+      { date:'2027-02-10', amount:4000, method:'pix' },
+    ], payment_status:'pendente', payment_method:'pix', payment_type:'particular',
+  }, 'surgery', '2027-01-01')
+  expect(surgery.totalValue).toBe(10000)
+  expect(surgery.signalAmount).toBe(2000)
+  expect(surgery.paymentStatus).toBe('parcelado')
+  expect(surgery.paymentMethod).toMatch(/^pagamentos:/)
+
+  const consultation = normalizeAgendaFinancial({
+    value:900, payment_mode:'misto', mix_method_a:'pix', mix_amount_a:400,
+    mix_method_b:'cartao', mix_amount_b:500, payment_status:'pendente', payment_type:'particular',
+  }, 'consultation', '2027-01-01')
+  expect(consultation.paymentMethod).toBe('misto:pix=400.00;cartao=500.00')
+  expect(() => normalizeAgendaFinancial({ total_value:1000, signal_amount:1200 }, 'surgery', '2027-01-01')).toThrow('sinal')
+  expect(() => normalizeAgendaFinancial({ value:900, payment_mode:'misto', mix_amount_a:100, mix_amount_b:100 }, 'consultation', '2027-01-01')).toThrow('pagamento misto')
 })
 
 test('payload limita pergunta e historico', () => {
