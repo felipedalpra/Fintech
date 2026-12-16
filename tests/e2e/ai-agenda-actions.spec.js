@@ -9,13 +9,15 @@ function todayIso() {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
-async function mockCopilotAgenda(page) {
+async function mockCopilotAgenda(page, options = {}) {
   const date = todayIso()
+  const receiptScenario = options.scenario === 'receipt'
   let payload = {
     procedures:[], products:[], productSales:[], productPurchases:[], extraRevenues:[], expenses:[], assets:[], liabilities:[], goals:[], chartAccounts:[], surgeries:[],
-    consultations:[{ id:CONSULTATION_ID, patient:'Ana Costa', patientId:PATIENT_ID, date, competenceDate:date, dueDate:date, startTime:'09:00', durationMinutes:60, consultationType:'avaliacao', value:0, paymentStatus:'pendente', paymentMethod:'pix', paymentType:'particular' }],
+    consultations:[{ id:CONSULTATION_ID, patient:'Ana Costa', patientId:PATIENT_ID, date, competenceDate:date, dueDate:date, startTime:'09:00', durationMinutes:60, consultationType:'avaliacao', value:receiptScenario ? 1000 : 0, paymentStatus:'pendente', paymentMethod:'pix', paymentType:'particular', receiptSettlements:{} }],
   }
   let executeCalls = 0
+  let executeRequest = null
 
   await page.addInitScript(() => window.localStorage.setItem('surgimetrics_onboarded', 'true'))
   await page.route('**/rest/v1/**', async route => {
@@ -34,13 +36,22 @@ async function mockCopilotAgenda(page) {
     if (body.action === 'create-conversation') return route.fulfill({ status:201, json:{ conversation:{ id:'99999999-9999-4999-8999-999999999999', title:'Nova conversa', is_pinned:false } } })
     if (body.action === 'execute-agenda-action') {
       executeCalls += 1
+      executeRequest = body
       if (body.confirmed !== true) return route.fulfill({ status:400, json:{ error:'Confirmação explícita obrigatória.', code:'CONFIRMATION_REQUIRED' } })
+      if (receiptScenario) {
+        payload = { ...payload, consultations:payload.consultations.map(item => item.id === CONSULTATION_ID ? { ...item, paymentStatus:'pago', paymentDate:body.details.received_date, receiptSettlements:{ '1':{ receivedDate:body.details.received_date, amount:body.details.amount, method:body.details.payment_method, status:'received' } } } : item) }
+        return route.fulfill({ json:{ executed:true, action:body.agendaAction, recordId:CONSULTATION_ID, amount:body.details.amount } })
+      }
       payload = { ...payload, consultations:[...payload.consultations, { id:'55555555-5555-4555-8555-555555555555', patient:'Bruno Souza', patientId:PATIENT_ID, date, competenceDate:date, dueDate:date, startTime:'15:00', durationMinutes:60, consultationType:'avaliacao', value:0, paymentStatus:'pendente', paymentMethod:'pix', paymentType:'particular' }] }
       return route.fulfill({ json:{ executed:true, action:body.agendaAction, recordId:'55555555-5555-4555-8555-555555555555' } })
     }
     if (body.question) return route.fulfill({ json:{
-      answer:'Encontrei o horário das 15:00. Confirme para criar a consulta.', source:'openai', mode:'tool_assisted', evidence:[], conversationId:'99999999-9999-4999-8999-999999999999', assistantMessageId:'77777777-7777-4777-8777-777777777777',
-      pendingAction:{
+      answer:receiptScenario ? 'Encontrei uma conta a receber da Ana Costa. Confira o recebimento e confirme.' : 'Encontrei o horário das 15:00. Confirme para criar a consulta.', source:'openai', mode:'tool_assisted', evidence:[], conversationId:'99999999-9999-4999-8999-999999999999', assistantMessageId:'77777777-7777-4777-8777-777777777777',
+      pendingAction:receiptScenario ? {
+        action:'register_receipt', available:true, confirmationRequired:true, status:'pending_confirmation',
+        details:{ patient_name:'Ana Costa', source_type:'consultation', source_id:CONSULTATION_ID, installment_number:1, amount:1000, received_date:date, payment_method:'pix', fees_amount:0, interest_amount:0, discount_amount:0 },
+      } : {
+        action:'create_appointment', available:true, confirmationRequired:true, status:'pending_confirmation',
         action:'create_appointment', available:true, confirmationRequired:true, status:'pending_confirmation',
         details:{ appointment_type:'consultation', date, start_time:'15:00', duration_minutes:60, patient_name:'Bruno Souza', consultation_type:'avaliacao', procedure_id:null, notes:null,
           financial:{ value:450, total_value:null, due_date:date, payment_method:'cartao', payment_status:'pendente', payment_date:null, invoice_issuance_percent:5, payment_type:'particular', insurance:null, hospital_cost:null, anesthesia_cost:null, material_cost:null, instrumentation_cost:null, prosthesis_cost:null, other_costs:null, third_party_passthrough_value:null, signal_amount:null, signal_date:null, signal_payment_method:null, payment_mode:'unico', payment_schedule_mode:'unica', mix_method_a:null, mix_method_b:null, mix_amount_a:null, mix_amount_b:null, payments:[] },
@@ -50,7 +61,7 @@ async function mockCopilotAgenda(page) {
     return route.fulfill({ json:{ conversations:[] } })
   })
 
-  return { getPayload:() => payload, getExecuteCalls:() => executeCalls }
+  return { getPayload:() => payload, getExecuteCalls:() => executeCalls, getExecuteRequest:() => executeRequest }
 }
 
 test('não executa ação da agenda sem confirmação explícita', async ({ page }) => {
@@ -77,4 +88,24 @@ test('confirma ação, executa uma vez e atualiza a Agenda sem recarregar a pág
   await expect.poll(() => store.getExecuteCalls()).toBe(1)
   await expect.poll(() => store.getPayload().consultations.length).toBe(2)
   await expect(page.getByText('Bruno Souza', { exact:true })).toBeVisible()
+})
+
+test('registra recebimento somente após confirmação e atualiza a conta', async ({ page }) => {
+  const store = await mockCopilotAgenda(page, { scenario:'receipt' })
+  const date = todayIso()
+  await page.goto('/app/calendar')
+  await page.getByTitle('Abrir copiloto').click()
+  await page.getByPlaceholder('Pergunte ao copiloto').fill('Registra R$ 1.000 da consulta da Ana Costa hoje via Pix')
+  await page.getByRole('button', { name:'Enviar', exact:true }).click()
+
+  await expect(page.getByRole('button', { name:'Confirmar ação' })).toBeVisible()
+  await expect(page.getByText('R$ 1.000,00', { exact:false })).toBeVisible()
+  expect(store.getExecuteCalls()).toBe(0)
+  expect(store.getPayload().consultations[0].paymentStatus).toBe('pendente')
+
+  await page.getByRole('button', { name:'Confirmar ação' }).click()
+  await expect(page.getByText('Ação executada com sucesso.', { exact:false })).toBeVisible()
+  await expect.poll(() => store.getExecuteCalls()).toBe(1)
+  expect(store.getExecuteRequest()).toMatchObject({ confirmed:true, agendaAction:'register_receipt', details:{ amount:1000, payment_method:'pix', source_id:CONSULTATION_ID } })
+  expect(store.getPayload().consultations[0]).toMatchObject({ paymentStatus:'pago', paymentDate:date })
 })
