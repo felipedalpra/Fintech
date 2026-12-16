@@ -6,14 +6,14 @@ import { STAGE_PROB } from './crmMetrics.js'
 
 export const DEFAULT_STAGES = [
   { key: 'primeiro_contato',  label: 'Primeiro Contato',  color: '#94a3b8' },
-  { key: 'consulta_agendada', label: 'Consulta Agendada', color: '#6366f1' },
-  { key: 'consultado',        label: 'Consultado',        color: '#0ea5e9' },
+  { key: 'consulta_agendada', label: 'Consulta', color: '#6366f1' },
+  { key: 'consultado',        label: 'Exames solicitados', color: '#0ea5e9' },
+  { key: 'orcamento_enviado', label: 'Orçamento', color: '#f59e0b' },
+  { key: 'reserva_paga',      label: 'Reserva paga / cirurgia agendada', color: '#10b981' },
+  { key: 'exames_prontos',    label: 'Exames prontos', color: '#84cc16' },
   { key: 'encaminhado_nutrologia', label: 'Encaminhado para Nutrologia', color: '#06b6d4' },
-  { key: 'exames_prontos',    label: 'Exames Prontos',     color: '#84cc16' },
-  { key: 'orcamento_enviado', label: 'Orçamento Enviado', color: '#f59e0b' },
-  { key: 'reserva_paga',      label: 'Reserva Paga',      color: '#10b981' },
-  { key: 'cirurgia_marcada',  label: 'Cirurgia Marcada',  color: '#14b8a6' },
-  { key: 'cirurgia_feita',    label: 'Cirurgia Feita',    color: '#22c55e' },
+  { key: 'cirurgia_marcada',  label: 'Pré-operatório agendado', color: '#14b8a6' },
+  { key: 'cirurgia_feita',    label: 'Cirurgia realizada', color: '#22c55e' },
   { key: 'follow_up',         label: 'Follow-up',         color: '#8b5cf6' },
 ]
 

@@ -97,8 +97,8 @@ create or replace function public.funnel_stage_rank(s text)
 returns int language sql immutable as $$
   select case s
     when 'primeiro_contato' then 1 when 'consulta_agendada' then 2 when 'consultado' then 3
-    when 'encaminhado_nutrologia' then 4 when 'exames_prontos' then 5
-    when 'orcamento_enviado' then 6 when 'reserva_paga' then 7
+    when 'orcamento_enviado' then 4 when 'reserva_paga' then 5
+    when 'exames_prontos' then 6 when 'encaminhado_nutrologia' then 7
     when 'cirurgia_marcada' then 8 when 'cirurgia_feita' then 9 when 'follow_up' then 10
     else 0 end
 $$;

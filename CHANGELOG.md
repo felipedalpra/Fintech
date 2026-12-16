@@ -7,6 +7,10 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ## [Unreleased] - 2026-12-02
 
+### Changed
+
+- CRM: a ordem e os rótulos padrão do funil foram alinhados para Primeiro contato, Consulta, Exames solicitados, Orçamento, Reserva paga / cirurgia agendada, Exames prontos, Encaminhado para Nutrologia, Pré-operatório agendado e Cirurgia realizada; Kanban e tabela compartilham essa configuração (`src/lib/crmStages.js`, `src/components/CrmDashboard.jsx`, `supabase/crm_pipeline_stages.sql`).
+
 ### Added
 
 - Assistente de agenda: cirurgias agora resolvem o procedimento pelo nome informado, com mensagens específicas para procedimento inexistente ou ambíguo (`api/_lib/financialAssistant.js`, `api/financial-assistant.js`, `src/components/CopilotWidget.jsx`).
