@@ -114,6 +114,19 @@ test('ações financeiras de despesa exigem confirmação antes de gravar', () =
   expect(result.details.amount).toBe(1200)
 })
 
+test('localiza despesas por descrição e período', () => {
+  const result = executeFinancialTool('get_expense_candidates', {
+    description_query:'material', category:null, status:'aberto', start_date:'2026-12-01', end_date:'2026-12-31', limit:20,
+  }, {
+    expenseCandidates:[
+      { id:'e1', description:'Material cirúrgico', category:'materiais', amount:1200, dueDate:'2026-12-20', status:'aberto', supplierName:'' },
+      { id:'e2', description:'Aluguel', category:'ocupacao', amount:5000, dueDate:'2026-12-05', status:'aberto', supplierName:'' },
+    ],
+  })
+  expect(result.recordCount).toBe(1)
+  expect(result.items[0]).toMatchObject({ id:'e1', amount:1200 })
+})
+
 test('financeiro da agenda calcula sinal, saldo, misto e parcelas', () => {
   const surgery = normalizeAgendaFinancial({
     total_value:10000, signal_amount:2000, signal_date:'2026-12-10', signal_payment_method:'pix',

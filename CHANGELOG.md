@@ -13,6 +13,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Added
 
+- Teste unitário: busca de despesas por descrição, status e período.
+
 - E2E do Copiloto: cobertura para criação, correção e cancelamento de despesas com confirmação explícita.
 
 - Assistente financeiro: novas tools para localizar despesas e preparar criação, correção e cancelamento reversível com confirmação explícita.
