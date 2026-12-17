@@ -98,6 +98,40 @@ test('mantém lista e histórico roláveis com o compositor sempre visível', as
   await expect.poll(() => list.evaluate(element => element.scrollTop)).toBeGreaterThan(0)
 })
 
+test('mantém a inbox legível no modo claro', async ({ page }) => {
+  await page.addInitScript(() => {
+    try { window.localStorage.setItem('surgimetrics_theme', 'light') } catch { /* ignore */ }
+  })
+  await page.goto('/app/inbox')
+  await expect(page.locator('.wa-inbox')).toBeVisible()
+  await expect(page.locator('.wa-chat-header')).toBeVisible()
+  await expect(page.locator('.wa-chat-person strong')).toBeVisible()
+  await expect(page.locator('.wa-queue-tabs button.is-active')).toBeVisible()
+
+  const colors = await page.evaluate(() => {
+    const inbox = document.querySelector('.wa-inbox')
+    const header = document.querySelector('.wa-chat-header')
+    const person = document.querySelector('.wa-chat-person strong')
+    const activeTab = document.querySelector('.wa-queue-tabs button.is-active')
+    const health = document.querySelector('.wa-health')
+    return {
+      theme: document.documentElement.dataset.theme,
+      inboxText: getComputedStyle(inbox).color,
+      headerBackground: getComputedStyle(header).backgroundColor,
+      personText: getComputedStyle(person).color,
+      activeTabText: activeTab ? getComputedStyle(activeTab).color : null,
+      healthText: health ? getComputedStyle(health).color : null,
+    }
+  })
+
+  expect(colors.theme).toBe('light')
+  expect(colors.inboxText).toBe('rgb(17, 27, 33)')
+  expect(colors.headerBackground).toBe('rgb(247, 249, 252)')
+  expect(colors.personText).toBe('rgb(20, 46, 66)')
+  expect(colors.activeTabText).toBe('rgb(7, 92, 61)')
+  expect(colors.healthText).not.toBe('rgb(201, 213, 218)')
+})
+
 test('mantém o campo de resposta acessível no celular', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 })
   await page.unroute('**/rest/v1/whatsapp_messages*')

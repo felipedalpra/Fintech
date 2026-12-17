@@ -64,6 +64,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- WhatsApp no modo claro: corrigido o contraste da inbox em alertas, filtros, saúde dos números, lista de conversas, cabeçalho do atendimento, etiquetas, mensagens e composer; os valores fixos do tema escuro deixavam textos praticamente invisíveis. Incluído E2E de legibilidade do tema claro (`src/components/WhatsAppInbox.css`, `tests/e2e/whatsapp-inbox.spec.js`).
+
 - Histórico de envios WhatsApp: removida a relação embutida ambígua com os números da clínica; a tela agora carrega os números por ID e volta a listar os envios mesmo quando existem chaves estrangeiras históricas duplicadas.
 
 - Copiloto financeiro: envio de lembretes pelo WhatsApp, confirmação de consultas e bloqueio de agenda agora são reconhecidos como ações disponíveis e exibem o cartão de confirmação, em vez de responderem que dependem de integração ou tabela adicional.
