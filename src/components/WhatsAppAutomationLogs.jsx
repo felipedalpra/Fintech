@@ -29,23 +29,33 @@ export function WhatsAppAutomationLogs() {
     setLoading(true); setError('')
     const [automationResult, messageResult] = await Promise.all([
       supabase.from('whatsapp_automation_log')
-        .select('id, automation_type, ref_type, ref_id, target_date, phone, message_body, status, attempts, last_attempt_at, provider_message_id, error_message, created_at, patients(full_name), whatsapp_numbers(label, phone)')
+        // Não embutir whatsapp_numbers aqui: a base pode ter mais de uma FK
+        // histórica entre as tabelas e o PostgREST rejeita a relação ambígua.
+        .select('id, automation_type, ref_type, ref_id, target_date, phone, message_body, status, attempts, last_attempt_at, provider_message_id, error_message, created_at, patient_id, whatsapp_number_id, patients(full_name)')
         .eq('user_id', effectiveUserId).order('created_at', { ascending:false }).limit(200),
       supabase.from('whatsapp_messages')
-        .select('id, direction, phone, body, status, provider_message_id, created_at, patients(full_name), whatsapp_numbers(label, phone)')
+        .select('id, direction, phone, body, status, provider_message_id, created_at, patient_id, whatsapp_number_id, patients(full_name)')
         .eq('user_id', effectiveUserId).eq('direction', 'outbound').order('created_at', { ascending:false }).limit(200),
     ])
     if (automationResult.error && messageResult.error) {
       setError(automationResult.error.message || messageResult.error.message); setLoading(false); return
     }
+    const numberIds = [...new Set([...(automationResult.data || []), ...(messageResult.data || [])].map(row => row.whatsapp_number_id).filter(Boolean))]
+    const numbersResult = numberIds.length
+      ? await supabase.from('whatsapp_numbers').select('id, label, phone').eq('user_id', effectiveUserId).in('id', numberIds)
+      : { data:[], error:null }
+    if (numbersResult.error && !automationResult.error && !messageResult.error) {
+      setError(numbersResult.error.message); setLoading(false); return
+    }
+    const numbersById = new Map((numbersResult.data || []).map(number => [number.id, number]))
     const automation = (automationResult.data || []).map(row => ({
       ...row, kind:'automation', type:row.automation_type, body:row.message_body, patient:row.patients?.full_name || 'Paciente',
-      number:row.whatsapp_numbers?.label || row.whatsapp_numbers?.phone || '—',
+      number:numbersById.get(row.whatsapp_number_id)?.label || numbersById.get(row.whatsapp_number_id)?.phone || '—',
     }))
     const knownProviderIds = new Set(automation.map(row => row.provider_message_id).filter(Boolean))
     const messages = (messageResult.data || []).filter(row => !knownProviderIds.has(row.provider_message_id)).map(row => ({
       ...row, kind:'message', type:'message', target_date:null, attempts:1, last_attempt_at:row.created_at, body:row.body,
-      patient:row.patients?.full_name || 'Contato', number:row.whatsapp_numbers?.label || row.whatsapp_numbers?.phone || '—',
+      patient:row.patients?.full_name || 'Contato', number:numbersById.get(row.whatsapp_number_id)?.label || numbersById.get(row.whatsapp_number_id)?.phone || '—',
     }))
     setRows([...automation, ...messages].sort((a, b) => Date.parse(b.created_at || 0) - Date.parse(a.created_at || 0)))
     setLoading(false)

@@ -60,6 +60,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Histórico de envios WhatsApp: removida a relação embutida ambígua com os números da clínica; a tela agora carrega os números por ID e volta a listar os envios mesmo quando existem chaves estrangeiras históricas duplicadas.
+
 - Copiloto financeiro: envio de lembretes pelo WhatsApp, confirmação de consultas e bloqueio de agenda agora são reconhecidos como ações disponíveis e exibem o cartão de confirmação, em vez de responderem que dependem de integração ou tabela adicional.
 
 - Copiloto: respostas de seleção por letra retomam a lista de compromissos anterior e deixam de exibir códigos internos de consultas ou cirurgias.
