@@ -420,6 +420,26 @@ export function sanitizeHistory(rawHistory) {
     .slice(-MAX_HISTORY_ITEMS)
 }
 
+// Respostas podem conter referências opacas que a IA recebeu para conseguir
+// executar uma ação. Elas nunca devem chegar à pessoa, especialmente quando
+// a IA decide listar opções de compromissos duplicados.
+export function sanitizeAssistantAnswer(value) {
+  return String(value || '')
+    .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/gi, '[referência interna]')
+    .replace(/(^|\n)(\s*(?:[-*•]\s*)?)([A-F])\)\s*[0-9a-f]{6,}(?=\s*$)/gim, '$1$2$3) opção $3')
+}
+
+// Uma resposta curta como "A" é uma escolha da lista imediatamente anterior,
+// não uma nova pergunta financeira. O contexto explícito reduz a dependência
+// de o modelo inferir essa continuidade sozinho.
+export function buildContinuationQuestion(question, history = []) {
+  const normalized = String(question || '').trim().toUpperCase()
+  if (!/^[A-F]$/.test(normalized)) return question
+  const previous = [...history].reverse().find(item => item?.role === 'assistant' && typeof item.content === 'string')
+  if (!previous || !new RegExp(`(?:^|\\n)\\s*(?:[-*•]\\s*)?${normalized}\\)`, 'i').test(previous.content)) return question
+  return `O usuário escolheu a opção ${normalized} da lista de compromissos da sua resposta imediatamente anterior. Reconsulte a agenda e continue aquela tarefa usando a opção escolhida. Não trate isso como uma nova pergunta financeira, não peça o código novamente e não mostre IDs ou códigos internos.`
+}
+
 export async function authenticateFinancialRequest(req) {
   const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL
   const supabaseAnonKey = process.env.VITE_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY

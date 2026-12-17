@@ -27,6 +27,8 @@ import {
   saveAssistantExchange,
   saoPauloDate,
   validateAssistantPayload,
+  buildContinuationQuestion,
+  sanitizeAssistantAnswer,
 } from './_lib/financialAssistant.js'
 import { deriveMetrics } from './_lib/metaInsights.js'
 
@@ -112,10 +114,11 @@ export default async function handler(req, res) {
     await consumeAssistantQuota(supabase, dailyLimit)
     model = (process.env.OPENAI_MODEL || 'gpt-5.2').trim()
 
+    const modelQuestion = buildContinuationQuestion(question, history)
     const input = [
       { role:'system', content:buildSystemPrompt(saoPauloDate()) },
-      ...removeDuplicatedCurrentQuestion(history, question),
-      { role:'user', content:question },
+      ...removeDuplicatedCurrentQuestion(history, modelQuestion),
+      { role:'user', content:modelQuestion },
     ]
     const deadline = startedAt + REQUEST_TIMEOUT_MS
     let response = await callOpenAI(apiKey, {
@@ -174,7 +177,7 @@ export default async function handler(req, res) {
       throw new AssistantError(502, 'TOOL_LOOP_LIMIT', 'A análise exigiu consultas demais. Reformule a pergunta.')
     }
 
-    const answer = extractResponseText(response)
+    const answer = sanitizeAssistantAnswer(extractResponseText(response))
     if (!answer) throw new AssistantError(502, 'EMPTY_AI_RESPONSE', 'O assistente não gerou uma resposta válida.')
 
     const mode = usedTools.length > 0 ? 'tool_assisted' : 'conversational'

@@ -56,6 +56,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Copiloto: respostas de seleção por letra retomam a lista de compromissos anterior e deixam de exibir códigos internos de consultas ou cirurgias.
+
 - Agenda: corrigida a constraint de cidade das consultas e cirurgias, que rejeitava Porto Alegre, São Paulo, Rio de Janeiro e Belo Horizonte apesar de essas opções aparecerem no formulário (`supabase/agenda_city_options.sql`).
 
 - Copiloto financeiro: cartões de confirmação não exibem mais IDs internos nem tokens técnicos das ações.

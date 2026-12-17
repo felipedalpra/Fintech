@@ -16,6 +16,8 @@ import {
   sanitizeHistory,
   normalizeAgendaFinancial,
   validateAssistantPayload,
+  buildContinuationQuestion,
+  sanitizeAssistantAnswer,
 } from '../../api/_lib/financialAssistant.js'
 
 function fakeSupabase(initial) {
@@ -474,4 +476,11 @@ test('extrai texto e function calls da Responses API', () => {
   }
   expect(findFunctionCalls(payload)).toHaveLength(1)
   expect(extractResponseText(payload)).toBe('Resposta final')
+})
+
+test('continuação por letra retoma a lista anterior sem expor referências internas', () => {
+  const history = [{ role:'assistant', content:'Escolha uma opção:\n- A) a0cc18bb\n- B) 3a23265e' }]
+  expect(buildContinuationQuestion('A', history)).toContain('opção A')
+  expect(buildContinuationQuestion('qual foi o lucro?', history)).toBe('qual foi o lucro?')
+  expect(sanitizeAssistantAnswer('A) a0cc18bb\nID 11111111-1111-4111-8111-111111111111')).toBe('A) opção A\nID [referência interna]')
 })
