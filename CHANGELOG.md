@@ -46,6 +46,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Copiloto financeiro: cartões de confirmação não exibem mais IDs internos nem tokens técnicos das ações.
+
 - Copiloto financeiro: ações confirmadas recebem token estável por cartão, evitando duplicidade em reenvios, e deixam registro de auditoria quando `audit_logs` está disponível.
 
 - Assistente financeiro: ao registrar um recebimento, a baixa também atualiza a parcela e o status do título no razão financeiro quando o ledger relacional está disponível.
