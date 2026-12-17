@@ -7,6 +7,8 @@ import { reverseReceivableInstallment } from '../../src/lib/receivablePaymentRev
 import { surgeryFromRow, consultationFromRow } from '../../src/lib/financeStoreRows.js'
 import { calendarEventConflicts } from '../../src/lib/clinicalCalendar.js'
 import { buildAgendaEvents } from '../../src/lib/crmAgenda.js'
+import { providerAvailable, whatsappProvider } from './whatsappProvider.js'
+import { sendManualWhatsAppReminder } from './whatsappAutomations.js'
 
 const MAX_QUESTION_LENGTH = 2_000
 const MAX_HISTORY_ITEMS = 8
@@ -210,7 +212,7 @@ function agendaActionTools() {
     tool('cancel_appointment', 'Prepara ou confirma o cancelamento de um compromisso. Nunca grava sem confirmation_token.', { appointment_id:{ type:'string' }, reason:{ type:['string', 'null'] }, ...confirmation }, ['appointment_id', 'reason', 'confirmation_token']),
     tool('block_schedule_time', 'Prepara ou confirma o bloqueio de um horário. Nunca grava sem confirmation_token.', { date:dateProperty('Data.'), start_time:{ type:'string' }, duration_minutes:{ type:'integer', minimum:15, maximum:720 }, reason:{ type:'string' }, ...confirmation }, ['date', 'start_time', 'duration_minutes', 'reason', 'confirmation_token']),
     tool('confirm_appointment', 'Prepara ou confirma a confirmação de um compromisso. Nunca grava sem confirmation_token.', { appointment_id:{ type:'string' }, ...confirmation }, ['appointment_id', 'confirmation_token']),
-    tool('send_appointment_reminder', 'Prepara ou confirma o envio de um lembrete. Nunca envia sem confirmation_token.', { appointment_id:{ type:'string' }, channel:{ type:'string', enum:['whatsapp', 'email'] }, ...confirmation }, ['appointment_id', 'channel', 'confirmation_token']),
+    tool('send_appointment_reminder', 'Prepara ou confirma o envio de um lembrete pelo WhatsApp ou email. Informe a mensagem final para o usuário revisar; nunca envia sem confirmation_token.', { appointment_id:{ type:'string' }, channel:{ type:'string', enum:['whatsapp', 'email'] }, message:{ type:'string', description:'Mensagem final que será enviada ao paciente.' }, whatsapp_number_id:{ type:['string', 'null'], description:'Número de WhatsApp da clínica, quando houver mais de um.' }, ...confirmation }, ['appointment_id', 'channel', 'message', 'whatsapp_number_id', 'confirmation_token']),
   ]
 }
 
@@ -566,20 +568,28 @@ function buildReceivableDetails(rows = {}) {
 }
 
 export async function fetchAgendaData(supabase, userId) {
-  const queries = await Promise.all([
-    supabase.from('consultations').select('id,date,start_time,duration_minutes,patient_id,consultation_type,payment_status,patients(full_name)').eq('user_id', userId),
-    supabase.from('surgeries').select('id,date,start_time,duration_minutes,patient_id,procedure_id,payment_status,patients(full_name)').eq('user_id', userId),
+  const queries = [
+    supabase.from('consultations').select('id,date,start_time,duration_minutes,patient_id,consultation_type,payment_status,confirmation_status,confirmed_at,patients(full_name)').eq('user_id', userId),
+    supabase.from('surgeries').select('id,date,start_time,duration_minutes,patient_id,procedure_id,payment_status,confirmation_status,confirmed_at,patients(full_name)').eq('user_id', userId),
     supabase.from('tasks').select('id,title,due_date,due_time,task_type,status,assigned_user_id,patient_id,opportunity_id,patients(full_name),opportunities(title,patient_id)').eq('user_id', userId),
     supabase.from('opportunities').select('id,title,next_action,next_action_due,status,stage,patient_id,responsible_user_id,patients(full_name)').eq('user_id', userId),
     supabase.from('procedures').select('id,name').eq('user_id', userId),
-  ])
-  const failed = queries.find(result => result.error)
+  ]
+  let results = await Promise.all(queries)
+  if (results.slice(0, 2).some(result => ['42703', 'PGRST204', 'PGRST205'].includes(String(result.error?.code || '')))) {
+    results = await Promise.all([
+      supabase.from('consultations').select('id,date,start_time,duration_minutes,patient_id,consultation_type,payment_status,patients(full_name)').eq('user_id', userId),
+      supabase.from('surgeries').select('id,date,start_time,duration_minutes,patient_id,procedure_id,payment_status,patients(full_name)').eq('user_id', userId),
+      ...queries.slice(2),
+    ])
+  }
+  const failed = results.find(result => result.error)
   if (failed) throw new AssistantError(503, 'AGENDA_DATA_UNAVAILABLE', 'Não foi possível consultar a agenda da clínica.')
-  const [consultations, surgeries, tasks, opportunities, procedures] = queries.map(result => result.data || [])
+  const [consultations, surgeries, tasks, opportunities, procedures] = results.map(result => result.data || [])
   const person = row => row?.patients?.full_name || ''
   return {
-    consultations:consultations.map(row => ({ ...row, patient:person(row), patientId:row.patient_id, startTime:String(row.start_time || '').slice(0, 5), durationMinutes:Number(row.duration_minutes) || 60 })),
-    surgeries:surgeries.map(row => ({ ...row, patient:person(row), patientId:row.patient_id, startTime:String(row.start_time || '').slice(0, 5), durationMinutes:Number(row.duration_minutes) || 180 })),
+    consultations:consultations.map(row => ({ ...row, patient:person(row), patientId:row.patient_id, startTime:String(row.start_time || '').slice(0, 5), durationMinutes:Number(row.duration_minutes) || 60, confirmationStatus:row.confirmation_status || 'pendente', confirmedAt:row.confirmed_at || null })),
+    surgeries:surgeries.map(row => ({ ...row, patient:person(row), patientId:row.patient_id, startTime:String(row.start_time || '').slice(0, 5), durationMinutes:Number(row.duration_minutes) || 180, confirmationStatus:row.confirmation_status || 'pendente', confirmedAt:row.confirmed_at || null })),
     tasks:tasks.map(row => ({ ...row, patients:undefined, patient:person(row), patientId:row.patient_id, due_time:String(row.due_time || '').slice(0, 5) })),
     opps:opportunities.map(row => ({ ...row, patient:person(row), patientId:row.patient_id })),
     procedures,
@@ -637,7 +647,7 @@ export async function executeAgendaAction(supabase, userId, action, details = {}
   if (!AGENDA_TOOL_NAMES.has(name) || !name.includes('_') || name.startsWith('get_')) {
     throw new AssistantError(400, 'INVALID_AGENDA_ACTION', 'Ação de agenda inválida.')
   }
-  if (['block_schedule_time', 'confirm_appointment', 'send_appointment_reminder'].includes(name)) {
+  if (name === 'block_schedule_time') {
     throw new AssistantError(409, 'AGENDA_ACTION_UNAVAILABLE', 'Essa ação ainda depende da tabela ou integração correspondente da agenda.')
   }
   if (!userId) throw new AssistantError(401, 'SESSION_REQUIRED', 'Sessão obrigatória.')
@@ -649,6 +659,8 @@ export async function executeAgendaAction(supabase, userId, action, details = {}
   if (name === 'cancel_expense') return cancelExpense(supabase, userId, details)
   if (name === 'move_opportunity_stage') return moveOpportunityStage(supabase, userId, details)
   if (name === 'create_followup_task') return createFollowupTask(supabase, userId, details)
+  if (name === 'confirm_appointment') return confirmAppointment(supabase, userId, details)
+  if (name === 'send_appointment_reminder') return sendAppointmentReminder(supabase, userId, details)
 
   const parsed = parseAppointmentId(details.appointment_id)
   if (!parsed) throw new AssistantError(400, 'INVALID_APPOINTMENT', 'Compromisso inválido.')
@@ -984,6 +996,63 @@ async function createFollowupTask(supabase, userId, details) {
   return { executed:true, action:'create_followup_task', recordId:task.id, opportunityId, dueDate }
 }
 
+async function confirmAppointment(supabase, userId, details) {
+  const parsed = parseAppointmentId(details.appointment_id)
+  if (!parsed) throw new AssistantError(400, 'INVALID_APPOINTMENT', 'Compromisso inválido.')
+  const table = parsed.type === 'surgery' ? 'surgeries' : 'consultations'
+  const patch = { confirmation_status:'confirmado', confirmed_at:new Date().toISOString(), confirmed_by:userId }
+  const { data, error } = await supabase.from(table).update(patch).eq('id', parsed.id).eq('user_id', userId).select('id,date,confirmation_status,confirmed_at').maybeSingle()
+  if (error) {
+    if (['42703', 'PGRST204', 'PGRST205'].includes(String(error.code || ''))) throw new AssistantError(409, 'APPOINTMENT_CONFIRMATION_UNAVAILABLE', 'A confirmação de consultas exige a migration de confirmação de agenda.')
+    throw new AssistantError(503, 'APPOINTMENT_CONFIRMATION_FAILED', 'Não foi possível confirmar o compromisso.')
+  }
+  if (!data) throw new AssistantError(404, 'APPOINTMENT_NOT_FOUND', 'Compromisso não encontrado.')
+  return { executed:true, action:'confirm_appointment', appointmentId:details.appointment_id, recordId:data.id, confirmationStatus:data.confirmation_status, confirmedAt:data.confirmed_at }
+}
+
+function serverAdminClient() {
+  const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY
+  if (!url || !key) throw new AssistantError(503, 'WHATSAPP_NOT_CONFIGURED', 'O envio pelo WhatsApp não está configurado no servidor.')
+  return createClient(url, key, { auth:{ persistSession:false, autoRefreshToken:false } })
+}
+
+async function sendAppointmentReminder(supabase, userId, details) {
+  const parsed = parseAppointmentId(details.appointment_id)
+  if (!parsed) throw new AssistantError(400, 'INVALID_APPOINTMENT', 'Compromisso inválido.')
+  if (details.channel !== 'whatsapp') throw new AssistantError(409, 'REMINDER_CHANNEL_UNAVAILABLE', 'Nesta etapa, os lembretes estão disponíveis somente pelo WhatsApp Evolution.')
+  const message = String(details.message || '').trim()
+  if (!message || message.length > 2000) throw new AssistantError(400, 'INVALID_REMINDER_MESSAGE', 'Informe uma mensagem de lembrete válida.')
+  const table = parsed.type === 'surgery' ? 'surgeries' : 'consultations'
+  const { data:appointment, error:appointmentError } = await supabase.from(table)
+    .select('id,date,start_time,patient_id,patients(full_name,phone)')
+    .eq('id', parsed.id)
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (appointmentError) throw new AssistantError(503, 'APPOINTMENT_LOOKUP_FAILED', 'Não foi possível localizar o compromisso.')
+  if (!appointment) throw new AssistantError(404, 'APPOINTMENT_NOT_FOUND', 'Compromisso não encontrado.')
+  const patient = Array.isArray(appointment.patients) ? appointment.patients[0] : appointment.patients
+  const phone = String(patient?.phone || '').trim()
+  if (!phone) throw new AssistantError(409, 'PATIENT_PHONE_REQUIRED', 'Esse paciente não possui telefone cadastrado para receber o lembrete.')
+
+  const admin = serverAdminClient()
+  let numberQuery = admin.from('whatsapp_numbers').select('id,active,archived_at,connection_state,provider,provider_instance_name,instance_url,api_token').eq('user_id', userId).eq('active', true).is('archived_at', null)
+  if (details.whatsapp_number_id) numberQuery = numberQuery.eq('id', details.whatsapp_number_id)
+  const { data:numbers, error:numberError } = await numberQuery.limit(10)
+  if (numberError) throw new AssistantError(503, 'WHATSAPP_NUMBER_LOOKUP_FAILED', 'Não foi possível localizar o número de WhatsApp da clínica.')
+  const number = (numbers || []).find(providerAvailable)
+  if (!number) throw new AssistantError(409, 'WHATSAPP_DISCONNECTED', 'Nenhum número de WhatsApp Evolution conectado está disponível para envio.')
+  const targetDate = String(appointment.date || '')
+  const result = await sendManualWhatsAppReminder(admin, {
+    userId,
+    number,
+    targetDate,
+    item:{ ref_type:parsed.type, ref_id:parsed.id, patient_id:appointment.patient_id || null, phone, message, whatsapp_number_id:number.id, provider:whatsappProvider(number) },
+  })
+  if (result.failed) throw new AssistantError(502, 'WHATSAPP_SEND_FAILED', 'A Evolution não confirmou o envio do lembrete.')
+  return { executed:true, action:'send_appointment_reminder', appointmentId:details.appointment_id, recordId:parsed.id, channel:'whatsapp', patientName:patient?.full_name || null, reused:result.skipped > 0, sent:result.sent > 0 }
+}
+
 async function createAgendaAppointment(supabase, userId, details) {
   const patientName = String(details.patient_name || '').trim()
   if (!patientName) throw new AssistantError(400, 'PATIENT_REQUIRED', 'Informe o paciente do compromisso.')
@@ -1065,7 +1134,7 @@ function agendaEvents(data, today) {
 }
 
 function publicAgendaEvent(event) {
-  return { id:event.id, type:event.type, date:event.date, startTime:event.startTime || null, durationMinutes:event.durationMinutes, title:event.title, subtitle:event.subtitle, patientName:event.patientName || null, status:event.status, source:event.source }
+  return { id:event.id, type:event.type, date:event.date, startTime:event.startTime || null, durationMinutes:event.durationMinutes, title:event.title, subtitle:event.subtitle, patientName:event.patientName || null, status:event.status, confirmationStatus:event.record?.confirmationStatus || event.record?.confirmation_status || null, source:event.source }
 }
 
 function findAvailableAgendaSlots(data, args, today) {

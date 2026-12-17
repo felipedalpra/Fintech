@@ -220,6 +220,14 @@ test('move oportunidade e cria follow-up no CRM após confirmação', async () =
   expect(supabase.tables.tasks[0]).toMatchObject({ opportunity_id:opportunityId, patient_id:'patient-1', status:'pendente' })
 })
 
+test('confirma consulta somente na ação confirmada', async () => {
+  const appointmentId = '9f8c7b6a-1234-4abc-8def-1234567890ab'
+  const supabase = fakeSupabase({ consultations:[{ id:appointmentId, user_id:'user-1', date:'2026-12-18', confirmation_status:'pendente' }] })
+  const result = await executeAgendaAction(supabase, 'user-1', 'confirm_appointment', { appointment_id:`consultation:${appointmentId}` })
+  expect(result).toMatchObject({ executed:true, action:'confirm_appointment', appointmentId:`consultation:${appointmentId}` })
+  expect(supabase.tables.consultations[0].confirmation_status).toBe('confirmado')
+})
+
 test('localiza despesas por descrição e período', () => {
   const result = executeFinancialTool('get_expense_candidates', {
     description_query:'material', category:null, status:'aberto', start_date:'2026-12-01', end_date:'2026-12-31', limit:20,

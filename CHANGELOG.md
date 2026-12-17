@@ -13,6 +13,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Added
 
+- Adicionadas confirmação de consultas/cirurgias e envio manual de lembretes pelo WhatsApp Evolution, com texto revisável, confirmação explícita, guard-log idempotente e histórico de envio.
+
 - Adicionadas as tools de CRM `get_crm_opportunities`, `move_opportunity_stage` e `create_followup_task`, com histórico de etapa, vínculo ao paciente e confirmação explícita.
 
 - Adicionadas as tools `get_receivable_details` e `reverse_receipt`, com localização de parcelas pagas, confirmação explícita, validação de motivo e estorno transacional sincronizado com o título financeiro.

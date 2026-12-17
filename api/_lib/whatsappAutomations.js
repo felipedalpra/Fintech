@@ -261,6 +261,14 @@ async function dispatchOne(admin, { userId, number, item, automationType, target
   summary.sent += 1
 }
 
+// Reaproveita o mesmo guard-log e o mesmo checkpoint do cron para envios
+// disparados manualmente pelo assistente.
+export async function sendManualWhatsAppReminder(admin, { userId, number, item, targetDate }) {
+  const summary = { sent:0, skipped:0, failed:0 }
+  await dispatchOne(admin, { userId, number, item, automationType:'manual_reminder', targetDate, }, summary)
+  return summary
+}
+
 async function retryAutomationBacklog(admin, userId, summary) {
   const result = await admin.from('whatsapp_automation_log')
     .select('ref_type,ref_id,target_date,automation_type,patient_id,phone,message_body,whatsapp_number_id,provider,status,attempts,last_attempt_at,created_at,provider_message_id')
