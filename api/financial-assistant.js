@@ -51,7 +51,20 @@ export default async function handler(req, res) {
         return res.status(400).json({ error:'Confirmação explícita obrigatória.', code:'CONFIRMATION_REQUIRED' })
       }
       const auth = await authenticateFinancialRequest(req)
-      const result = await executeAgendaAction(auth.supabase, auth.user.id, req.body?.agendaAction, req.body?.details)
+      const agendaAction = String(req.body?.agendaAction || '')
+      const details = req.body?.details && typeof req.body.details === 'object' ? req.body.details : {}
+      const confirmationToken = String(details.confirmation_token || '').trim()
+      if (confirmationToken) {
+        const { data:previous, error:previousError } = await auth.supabase.from('audit_logs')
+          .select('details')
+          .eq('user_id', auth.user.id)
+          .eq('action', 'ai_financial_action')
+          .contains('details', { confirmation_token:confirmationToken })
+          .maybeSingle()
+        if (!previousError && previous?.details?.result) return res.status(200).json(previous.details.result)
+      }
+      const result = await executeAgendaAction(auth.supabase, auth.user.id, agendaAction, details)
+      await persistFinancialActionAudit(auth.supabase, auth.user.id, agendaAction, confirmationToken, result)
       return res.status(200).json(result)
     } catch (error) {
       const normalized = normalizeError(error)
@@ -574,6 +587,21 @@ function dedupeEvidence(items) {
 function normalizeError(error) {
   if (error instanceof AssistantError) return error
   return new AssistantError(500, 'ASSISTANT_INTERNAL_ERROR', 'Não foi possível concluir a análise agora.')
+}
+
+async function persistFinancialActionAudit(supabase, userId, action, confirmationToken, result) {
+  try {
+    await supabase.from('audit_logs').insert({
+      user_id:userId,
+      actor_id:userId,
+      action:'ai_financial_action',
+      entity_type:action,
+      entity_id:/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(result?.recordId || '')) ? result.recordId : null,
+      details:{ confirmation_token:confirmationToken || null, result },
+    })
+  } catch {
+    // A auditoria é secundária: não desfaz uma ação financeira já confirmada.
+  }
 }
 
 function parseDailyLimit(value) {

@@ -130,7 +130,8 @@ export function CopilotWidget({ data, onAgendaChanged }) {
     const messageId = message.id || message.meta?.messageId || message.content
     setActionBusyId(messageId)
     try {
-      const result = await executeAgendaAction(action.action, action.details)
+      const confirmationToken = `copilot:${String(messageId)}`
+      const result = await executeAgendaAction(action.action, { ...action.details, confirmation_token:confirmationToken })
       let refreshError = ''
       try { await onAgendaChanged?.() } catch (error) { refreshError = error.message || 'A Agenda será atualizada ao recarregar a página.' }
       const suffix = refreshError ? `\n\n✅ Ação executada com sucesso. ⚠️ ${refreshError}` : '\n\n✅ Ação executada com sucesso.'
