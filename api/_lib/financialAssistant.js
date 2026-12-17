@@ -81,6 +81,20 @@ export const FINANCIAL_ASSISTANT_TOOLS = [
     ['kind', 'start_date', 'end_date', 'overdue_only', 'limit'],
   ),
   tool(
+    'get_open_receivables',
+    'Lista contas a receber em aberto para identificar exatamente o paciente, a origem, a parcela, o vencimento e o valor antes de preparar um recebimento.',
+    {
+      patient_name:{ type:['string', 'null'], description:'Nome ou parte do nome do paciente.' },
+      source_type:{ type:'string', enum:['all', 'surgery', 'consultation'], description:'Origem do recebível.' },
+      description_query:{ type:['string', 'null'], description:'Procedimento, tipo de consulta ou descrição mencionada pelo usuário.' },
+      amount:{ type:['number', 'null'], minimum:0, description:'Valor da parcela mencionada, se houver.' },
+      due_start:{ type:['string', 'null'], description:'Vencimento inicial YYYY-MM-DD, se houver.' },
+      due_end:{ type:['string', 'null'], description:'Vencimento final YYYY-MM-DD, se houver.' },
+      limit:{ type:'integer', minimum:1, maximum:50, description:'Máximo de recebíveis.' },
+    },
+    ['patient_name', 'source_type', 'description_query', 'amount', 'due_start', 'due_end', 'limit'],
+  ),
+  tool(
     'get_goal_progress',
     'Obtém o progresso das metas financeiras para um período.',
     {
@@ -156,7 +170,7 @@ function agendaActionTools() {
   const confirmation = { confirmation_token:{ type:['string', 'null'], description:'Token de confirmação emitido pela interface; null apenas prepara a ação.' } }
   return [
     tool('create_appointment', 'Prepara ou confirma a criação de um compromisso e seus dados financeiros. Para cirurgia, informe procedure_name; o servidor localiza o ID no catálogo. Se não existir, só use create_procedure_if_missing depois de perguntar e obter confirmação do usuário. Nunca grava sem confirmation_token.', { appointment_type:{ type:'string', enum:['consultation', 'surgery'] }, date:dateProperty('Data.'), start_time:{ type:'string', description:'Horário HH:MM.' }, duration_minutes:{ type:'integer', minimum:15, maximum:720 }, patient_name:{ type:'string' }, consultation_type:{ type:['string', 'null'] }, procedure_id:{ type:['string', 'null'], description:'ID do procedimento quando já conhecido.' }, procedure_name:{ type:['string', 'null'], description:'Nome do procedimento do catálogo, por exemplo Mastopexia.' }, create_procedure_if_missing:{ type:'boolean', description:'Cria o procedimento com confirmação explícita quando não há correspondência no catálogo.' }, notes:{ type:['string', 'null'] }, financial:agendaFinancialSchema(), ...confirmation }, ['appointment_type', 'date', 'start_time', 'duration_minutes', 'patient_name', 'consultation_type', 'procedure_id', 'procedure_name', 'create_procedure_if_missing', 'notes', 'financial', 'confirmation_token']),
-    tool('register_receipt', 'Prepara o registro de um recebimento total ou parcial em uma conta a receber. Localiza por paciente e data da consulta quando source_id não for informado e nunca grava sem confirmação explícita.', { patient_name:{ type:['string', 'null'] }, source_type:{ type:['string', 'null'], enum:['surgery', 'consultation', 'product_sale', 'extra_revenue', null] }, source_id:{ type:['string', 'null'] }, reference_date:{ type:['string', 'null'], description:'Data da cirurgia ou consulta usada para diferenciar contas.' }, installment_number:{ type:['integer', 'null'], minimum:1 }, amount:{ type:'number', minimum:0 }, received_date:dateProperty('Data real do recebimento.'), payment_method:{ type:'string', enum:['pix', 'cartao', 'dinheiro', 'boleto', 'transferencia'] }, fees_amount:{ type:'number', minimum:0 }, interest_amount:{ type:'number', minimum:0 }, discount_amount:{ type:'number', minimum:0 }, ...confirmation }, ['patient_name', 'source_type', 'source_id', 'reference_date', 'installment_number', 'amount', 'received_date', 'payment_method', 'fees_amount', 'interest_amount', 'discount_amount', 'confirmation_token']),
+    tool('register_receipt', 'Prepara o registro de um recebimento total ou parcial em uma conta a receber. Primeiro use get_open_receivables para localizar o título; depois informe source_id, a parcela e o valor. Nunca grava sem confirmação explícita.', { patient_name:{ type:['string', 'null'] }, source_type:{ type:['string', 'null'], enum:['surgery', 'consultation', 'product_sale', 'extra_revenue', null] }, source_id:{ type:['string', 'null'] }, reference_date:{ type:['string', 'null'], description:'Data da cirurgia ou consulta usada como filtro adicional.' }, installment_number:{ type:['integer', 'null'], minimum:1 }, amount:{ type:'number', minimum:0 }, received_date:dateProperty('Data real do recebimento.'), payment_method:{ type:'string', enum:['pix', 'cartao', 'dinheiro', 'boleto', 'transferencia'] }, fees_amount:{ type:'number', minimum:0 }, interest_amount:{ type:'number', minimum:0 }, discount_amount:{ type:'number', minimum:0 }, ...confirmation }, ['patient_name', 'source_type', 'source_id', 'reference_date', 'installment_number', 'amount', 'received_date', 'payment_method', 'fees_amount', 'interest_amount', 'discount_amount', 'confirmation_token']),
     tool('reschedule_appointment', 'Prepara ou confirma o reagendamento de um compromisso. Nunca grava sem confirmation_token.', { appointment_id:{ type:'string' }, date:dateProperty('Nova data.'), start_time:{ type:'string' }, duration_minutes:{ type:['integer', 'null'], minimum:15, maximum:720 }, ...confirmation }, ['appointment_id', 'date', 'start_time', 'duration_minutes', 'confirmation_token']),
     tool('cancel_appointment', 'Prepara ou confirma o cancelamento de um compromisso. Nunca grava sem confirmation_token.', { appointment_id:{ type:'string' }, reason:{ type:['string', 'null'] }, ...confirmation }, ['appointment_id', 'reason', 'confirmation_token']),
     tool('block_schedule_time', 'Prepara ou confirma o bloqueio de um horário. Nunca grava sem confirmation_token.', { date:dateProperty('Data.'), start_time:{ type:'string' }, duration_minutes:{ type:'integer', minimum:15, maximum:720 }, reason:{ type:'string' }, ...confirmation }, ['date', 'start_time', 'duration_minutes', 'reason', 'confirmation_token']),
@@ -422,8 +436,8 @@ export async function fetchFinancialData(supabase, userId) {
   const queries = [
     ['procedures', 'id,name,price,duration_hours,archived_at'],
     ['products', 'id,name,category,purchase_price,sale_price,opening_stock,active,archived_at'],
-    ['surgeries', 'id,procedure_id,total_value,date,competence_date,due_date,payment_method,payment_status,payment_date,hospital_cost,anesthesia_cost,material_cost,instrumentation_cost,prosthesis_cost,other_costs,invoice_issuance_percent,invoice_tax_rate,invoice_tax_amount,cost_settlements,archived_at'],
-    ['consultations', 'id,date,competence_date,due_date,consultation_type,value,payment_type,payment_method,invoice_issuance_percent,invoice_tax_rate,invoice_tax_amount,insurance,payment_status,forecast_payment_date,payment_date,cost_settlements,archived_at'],
+    ['surgeries', 'id,patient,patient_id,procedure_id,total_value,date,competence_date,due_date,payment_method,payment_status,payment_date,signal_amount,signal_date,signal_payment_method,receipt_settlements,hospital_cost,anesthesia_cost,material_cost,instrumentation_cost,prosthesis_cost,other_costs,invoice_issuance_percent,invoice_tax_rate,invoice_tax_amount,cost_settlements,archived_at'],
+    ['consultations', 'id,patient,patient_id,date,competence_date,due_date,consultation_type,value,payment_type,payment_method,invoice_issuance_percent,invoice_tax_rate,invoice_tax_amount,insurance,payment_status,forecast_payment_date,payment_date,receipt_settlements,cost_settlements,archived_at'],
     ['product_sales', 'id,product_id,quantity,unit_value,total_value,sale_date,competence_date,due_date,received_date,payment_method,status,archived_at'],
     ['product_purchases', 'id,product_id,quantity,total_value,purchase_date,archived_at'],
     ['extra_revenues', 'id,category,value,date,archived_at'],
@@ -465,7 +479,38 @@ export async function fetchFinancialData(supabase, userId) {
   const expenseLinks = new Map((expenseLinksResult.data || []).map(item => [item.id, item.chart_account_id]))
   rows.extra_revenues = rows.extra_revenues.map(item => ({ ...item, chart_account_id:revenueLinks.get(item.id) || null }))
   rows.expenses = rows.expenses.map(item => ({ ...item, chart_account_id:expenseLinks.get(item.id) || null }))
-  return mapFinancialRows(rows)
+  return { ...mapFinancialRows(rows), receivables:buildOpenReceivables(rows) }
+}
+
+function buildOpenReceivables(rows = {}) {
+  const procedures = new Map((rows.procedures || []).map(item => [item.id, item.name || '']))
+  const sources = [
+    { table:'surgeries', sourceType:'surgery', totalField:'total_value', normalize:surgeryFromRow },
+    { table:'consultations', sourceType:'consultation', totalField:'value', normalize:consultationFromRow },
+  ]
+  return sources.flatMap(source => (rows[source.table] || []).flatMap(row => {
+    const record = source.normalize(row)
+    const total = Number(record[source.totalField === 'total_value' ? 'totalValue' : 'value'] || 0)
+    const flow = paymentScheduleFlow(total, record)
+    const paidCount = (flow.paidInstallments || []).length
+    const openCount = (flow.openInstallments || []).length
+    const installmentsTotal = paidCount + openCount
+    const description = source.sourceType === 'surgery'
+      ? (procedures.get(record.procedureId) || record.customProcedureName || 'Cirurgia')
+      : (record.consultationType || 'Consulta')
+    return (flow.openInstallments || []).map(item => ({
+      sourceType:source.sourceType,
+      sourceId:row.id,
+      patientName:record.patient || '',
+      description,
+      serviceDate:record.date || null,
+      referenceDate:record.date || null,
+      installmentNumber:item.index + 1,
+      installmentsTotal,
+      dueDate:item.dueDate || item.date || null,
+      amount:Number(item.amount || 0),
+    }))
+  }))
 }
 
 export async function fetchAgendaData(supabase, userId) {
@@ -582,14 +627,32 @@ async function registerReceipt(supabase, userId, details) {
     candidates.push(...(data || []).map(row => ({ table, row })))
   }
   if (!candidates.length) throw new AssistantError(404, 'RECEIVABLE_NOT_FOUND', 'Não encontrei uma conta a receber correspondente.')
-  if (candidates.length > 1) throw new AssistantError(409, 'RECEIVABLE_AMBIGUOUS', 'Encontrei mais de uma conta a receber. Informe a cirurgia/consulta ou a data para diferenciar.')
-  const { table, row } = candidates[0]
+  const requestedNumber = Number(details.installment_number || 0)
+  const requestedAmount = Number(details.amount)
+  const candidatesWithOpen = candidates.map(candidate => {
+    const record = candidate.table === 'surgeries' ? surgeryFromRow(candidate.row) : consultationFromRow(candidate.row)
+    const total = candidate.table === 'surgeries' ? record.totalValue : record.value
+    return { ...candidate, open:paymentScheduleFlow(total, record).openInstallments || [] }
+  })
+  const matchingCandidates = candidatesWithOpen.filter(candidate => {
+    const byInstallment = requestedNumber > 0 ? candidate.open.some(item => item.index + 1 === requestedNumber) : true
+    const byAmount = Number.isFinite(requestedAmount) && requestedAmount > 0
+      ? candidate.open.some(item => Math.abs(Number(item.amount || 0) - requestedAmount) <= 0.01)
+      : true
+    return byInstallment && byAmount
+  })
+  const partialCandidates = matchingCandidates.length ? matchingCandidates : candidatesWithOpen.filter(candidate => {
+    const byInstallment = requestedNumber > 0 ? candidate.open.some(item => item.index + 1 === requestedNumber) : true
+    return Number.isFinite(requestedAmount) && requestedAmount > 0 && candidate.open.some(item => requestedAmount < Number(item.amount || 0) + 0.01) && byInstallment
+  })
+  const resolvedCandidates = matchingCandidates.length ? matchingCandidates : (partialCandidates.length ? partialCandidates : candidatesWithOpen)
+  if (resolvedCandidates.length > 1) throw new AssistantError(409, 'RECEIVABLE_AMBIGUOUS', 'Encontrei mais de uma conta a receber. Informe o paciente, a parcela, o valor ou a descrição da conta.')
+  const { table, row } = resolvedCandidates[0]
   const record = table === 'surgeries' ? surgeryFromRow(row) : consultationFromRow(row)
   const total = table === 'surgeries' ? record.totalValue : record.value
   const flow = paymentScheduleFlow(total, record)
   const open = (flow.openInstallments || []).filter(item => item.amount > 0)
   if (!open.length) throw new AssistantError(409, 'RECEIVABLE_ALREADY_PAID', 'Essa conta a receber já está quitada.')
-  const requestedNumber = Number(details.installment_number || 0)
   const installment = requestedNumber
     ? open.find(item => item.index + 1 === requestedNumber)
     : open[0]
@@ -909,6 +972,8 @@ export function executeFinancialTool(name, rawArgs, data, currentDate = saoPaulo
       return getProductPerformance(data, args)
     case 'get_open_obligations':
       return getOpenObligations(data, args, currentDate)
+    case 'get_open_receivables':
+      return getOpenReceivables(data, args)
     case 'get_goal_progress':
       return getGoalProgress(data, args)
     case 'get_forecast':
@@ -1102,6 +1167,32 @@ function getOpenObligations(data, args, currentDate) {
     total:money(items.reduce((sum, item) => sum + item.value, 0)),
     items:items.slice(0, limit),
     recordCount:items.length,
+  }
+}
+
+function getOpenReceivables(data, args) {
+  const patient = foldAgendaText(args.patient_name)
+  const description = foldAgendaText(args.description_query)
+  const sourceType = args.source_type === 'surgery' || args.source_type === 'consultation' ? args.source_type : 'all'
+  const amount = args.amount == null ? null : Number(args.amount)
+  const dueStart = args.due_start ? String(args.due_start) : null
+  const dueEnd = args.due_end ? String(args.due_end) : null
+  if (dueStart && !DATE_PATTERN.test(dueStart)) throw new AssistantError(400, 'INVALID_DUE_START', 'O vencimento inicial precisa estar no formato YYYY-MM-DD.')
+  if (dueEnd && !DATE_PATTERN.test(dueEnd)) throw new AssistantError(400, 'INVALID_DUE_END', 'O vencimento final precisa estar no formato YYYY-MM-DD.')
+  if (amount != null && (!Number.isFinite(amount) || amount < 0)) throw new AssistantError(400, 'INVALID_RECEIVABLE_AMOUNT', 'O valor informado precisa ser válido.')
+  const filtered = (data.receivables || [])
+    .filter(item => sourceType === 'all' || item.sourceType === sourceType)
+    .filter(item => !patient || foldAgendaText(item.patientName).includes(patient))
+    .filter(item => !description || foldAgendaText(item.description).includes(description))
+    .filter(item => amount == null || Math.abs(Number(item.amount || 0) - amount) <= 0.01)
+    .filter(item => !dueStart || String(item.dueDate || '') >= dueStart)
+    .filter(item => !dueEnd || String(item.dueDate || '') <= dueEnd)
+    .sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || '')))
+  const limit = boundedInteger(args.limit, 20, 1, 50)
+  return {
+    items:filtered.slice(0, limit),
+    total:money(filtered.reduce((sum, item) => sum + Number(item.amount || 0), 0)),
+    recordCount:filtered.length,
   }
 }
 

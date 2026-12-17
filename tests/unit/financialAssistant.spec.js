@@ -91,6 +91,20 @@ test('registro de recebimento exige confirmação e preserva o valor informado',
   expect(result.details.amount).toBe(5000)
 })
 
+test('lista recebíveis em aberto por paciente, descrição e valor da parcela', () => {
+  const result = executeFinancialTool('get_open_receivables', {
+    patient_name:'Alice', source_type:'consultation', description_query:'avaliacao', amount:66.66,
+    due_start:null, due_end:null, limit:20,
+  }, {
+    receivables:[
+      { sourceType:'consultation', sourceId:'c1', patientName:'Alice Mucenic', description:'avaliacao', serviceDate:'2026-11-13', referenceDate:'2026-11-13', installmentNumber:2, installmentsTotal:3, dueDate:'2026-12-13', amount:66.66 },
+      { sourceType:'consultation', sourceId:'c2', patientName:'Alice Mucenic', description:'retorno', serviceDate:'2026-12-01', referenceDate:'2026-12-01', installmentNumber:1, installmentsTotal:1, dueDate:'2026-12-20', amount:200 },
+    ],
+  })
+  expect(result.recordCount).toBe(1)
+  expect(result.items[0]).toMatchObject({ sourceId:'c1', installmentNumber:2, amount:66.66, dueDate:'2026-12-13' })
+})
+
 test('financeiro da agenda calcula sinal, saldo, misto e parcelas', () => {
   const surgery = normalizeAgendaFinancial({
     total_value:10000, signal_amount:2000, signal_date:'2026-12-10', signal_payment_method:'pix',
