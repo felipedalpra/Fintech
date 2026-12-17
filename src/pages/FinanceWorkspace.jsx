@@ -715,7 +715,7 @@ export function FinanceWorkspace() {
   const { user, signOut } = useAuth()
   const { mode, toggleTheme } = useTheme()
   const { presentationMode, togglePresentationMode } = useFinancialPrivacy()
-  const { canAccess, clinicName, ownerId, role, loading: roleLoading, scopeError } = useUserRole()
+  const { canAccess, clinicName, ownerId, role, isOwner, loading: roleLoading, scopeError } = useUserRole()
   const canSeeFinancialIndicators = role === 'admin' || role === 'gestao'
   const isLightMode = mode === 'light'
   const [data, setRaw] = useState(createEmptyData)
@@ -1102,6 +1102,30 @@ export function FinanceWorkspace() {
   const visibleSections = (activeArea?.sections ?? [])
     .map(section => ({ ...section, items: section.items.filter(item => canAccess(item.id)) }))
     .filter(section => section.items.length > 0)
+  const settingsSubnavItems = page === 'settings'
+    ? (isOwner || role === 'admin' || role === 'gestao'
+      ? [
+        { id:'perfil', label:'Perfil', icon:'settings' },
+        ...(role === 'admin' ? [
+          { id:'equipe', label:'Equipe', icon:'patients' },
+          { id:'exportacao', label:'Exportação', icon:'reports' },
+          { id:'integracoes', label:'Integrações', icon:'reports' },
+          { id:'cobrancas', label:'Cobranças', icon:'finance' },
+        ] : []),
+        { id:'whatsapp', label:'WhatsApp', icon:'whatsapp' },
+        { id:'memed', label:'Prescrições', icon:'clinical' },
+        ...(role === 'admin' ? [
+          { id:'meta', label:'Meta Ads', icon:'meta' },
+          { id:'automacoes', label:'Automações', icon:'recurrences' },
+          { id:'logs-automacoes', label:'Histórico de envios', icon:'reports' },
+          { id:'followup', label:'Régua de follow-up', icon:'tasks' },
+        ] : []),
+      ]
+      : [{ id:'whatsapp', label:'WhatsApp', icon:'whatsapp' }])
+    : []
+  const settingsQueryTab = page === 'settings'
+    ? (new URLSearchParams(location.search).get('tab') || (new URLSearchParams(location.search).has('meta') ? 'meta' : (isOwner || role === 'admin' || role === 'gestao' ? 'perfil' : 'whatsapp')))
+    : ''
   // Busca rápida varre todas as áreas acessíveis (não só a ativa).
   const searchSections = accessibleAreas
     .map(a => ({ items: a.sections.flatMap(s => s.items).filter(i => canAccess(i.id)) }))
@@ -1360,6 +1384,32 @@ export function FinanceWorkspace() {
               </div>
             </div>
           ))}
+          {settingsSubnavItems.length > 0 && (
+            <div data-testid="settings-sub-nav" style={{ marginTop:4, paddingTop:10, borderTop:`1px solid ${C.border}` }}>
+              <div style={{ padding:isMobile ? '0 10px 8px' : (ultraCompactDesktop ? '0 6px 4px' : '0 8px 6px'), fontSize:10, color:C.textDim, textTransform:'uppercase', letterSpacing:'0.12em', fontWeight:700 }}>Configurações</div>
+              <div style={{ display:'flex', flexDirection:'column', gap:isMobile ? 4 : (ultraCompactDesktop ? 2 : 3) }}>
+                {settingsSubnavItems.map(item => {
+                  const active = settingsQueryTab === item.id
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => { navigate(`/app/settings?tab=${item.id}`); if (isMobile) setMobileNavOpen(false) }}
+                      style={{
+                        display:'grid', gridTemplateColumns:isMobile ? '20px 1fr' : '16px 1fr', gap:isMobile ? 12 : (ultraCompactDesktop ? 7 : 9), alignItems:'start',
+                        padding:isMobile ? '12px 14px' : (ultraCompactDesktop ? '6px 8px' : '8px 10px'), borderRadius:isMobile ? 12 : 10,
+                        cursor:'pointer', fontFamily:'inherit', background:active ? C.accent+'16' : 'transparent', color:active ? C.text : C.textSub,
+                        fontSize:isMobile ? 14 : (ultraCompactDesktop ? 12 : 13), width:'100%', textAlign:'left', border:active ? `1px solid ${C.accent}40` : '1px solid transparent',
+                      }}
+                    >
+                      <span style={{ display:'flex', alignItems:'center', justifyContent:'center', opacity:active ? 1 : 0.5, marginTop:1 }}><NavIcon name={item.icon} size={isMobile ? 16 : (ultraCompactDesktop ? 13 : 15)} /></span>
+                      <span style={{ display:'block', fontWeight:active ? 700 : 600 }}>{item.label}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         <div style={{ padding:isMobile ? '12px 10px 14px' : (ultraCompactDesktop ? '6px' : '8px'), borderTop:`1px solid ${C.border}` }}>

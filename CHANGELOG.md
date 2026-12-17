@@ -44,6 +44,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Changed
 
+- Configurações: as abas internas foram movidas para a navegação lateral, abaixo de Assinatura, com acesso vertical a Perfil, WhatsApp, Automações, Histórico de envios e demais preferências.
+
 - Configurações: removidos os blocos inferiores de ajuda da plataforma e recuperação/importação de dados do navegador para deixar a tela mais objetiva.
 
 - Configurações: a conexão do profissional responsável pelas prescrições Memed foi separada em uma aba própria, com instruções mais claras e linguagem simplificada; o cadastro geral do médico e da clínica não exibe mais o fluxo de prescrição (`src/components/Settings.jsx`, `src/components/MemedIntegrationSettings.jsx`).

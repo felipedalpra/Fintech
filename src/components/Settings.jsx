@@ -68,6 +68,12 @@ export function Settings({ google, data }) {
   const [message, setMessage] = useState('')
 
   useEffect(() => {
+    const params = new URLSearchParams(location.search)
+    const requestedTab = params.get('tab') || (params.has('meta') ? 'meta' : '')
+    if (requestedTab) setTab(requestedTab)
+  }, [location.search])
+
+  useEffect(() => {
     let active = true
 
     async function loadProfile() {
@@ -175,42 +181,9 @@ export function Settings({ google, data }) {
     updateField('clinic', 'logoDataUrl', dataUrl)
   }
 
-  const tabs = canManageAllWhatsApp
-    ? [
-      { id:'perfil', label:'Perfil' },
-      ...(role === 'admin' ? [{ id:'equipe', label:'Equipe' }, { id:'exportacao', label:'Exportação' }, { id:'integracoes', label:'Integrações' }, { id:'cobrancas', label:'Cobranças' }] : []),
-      { id:'whatsapp', label:'WhatsApp' },
-      { id:'memed', label:'Prescrições' },
-      ...(role === 'admin' ? [{ id:'meta', label:'Meta Ads' }, { id:'automacoes', label:'Automações' }, { id:'logs-automacoes', label:'Histórico de envios' }, { id:'followup', label:'Régua de follow-up' }] : []),
-    ]
-    : [{ id:'whatsapp', label:'WhatsApp' }]
-
   return (
     <div style={{ display:'flex', flexDirection:'column', gap:24 }}>
       <Card style={{ maxWidth:920 }}>
-        <div style={{ display:'flex', gap:0, marginBottom:24, borderBottom:`1px solid ${C.border}`, overflowX:'auto' }}>
-          {tabs.map(t => (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
-              style={{
-                padding:'10px 18px',
-                border:'none',
-                borderBottom: tab === t.id ? `2px solid ${C.accent}` : '2px solid transparent',
-                background:'none',
-                color: tab === t.id ? C.accent : C.textSub,
-                fontWeight: tab === t.id ? 700 : 500,
-                fontSize:14,
-                cursor:'pointer',
-                fontFamily:'inherit',
-                marginBottom:-1,
-                flexShrink:0,
-                whiteSpace:'nowrap',
-              }}
-            >{t.label}</button>
-          ))}
-        </div>
-
         {tab === 'perfil' && (
           <>
             <div style={{ display:'flex', justifyContent:'space-between', gap:16, alignItems:'flex-start', flexWrap:'wrap' }}>
