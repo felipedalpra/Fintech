@@ -13,6 +13,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Added
 
+- Automações WhatsApp: processamento horário transferido para GitHub Actions, mantendo lembretes, follow-ups e cobranças disponíveis no plano Hobby da Vercel.
+
 - Histórico de envios WhatsApp em Configurações, reunindo mensagens, lembretes, follow-ups, cobranças e falhas, além de execução manual autenticada das automações para teste imediato.
 
 - Configuração de lembretes automáticos em Configurações → Automações com ativação/desativação, antecedências de 1 hora a 1 semana, mensagem personalizada, número de envio e processamento horário dedicado.

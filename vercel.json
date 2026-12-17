@@ -15,10 +15,6 @@
     {
       "path": "/api/whatsapp?action=process-media-queue",
       "schedule": "0 12 * * *"
-    },
-    {
-      "path": "/api/whatsapp?action=process-automations",
-      "schedule": "0 * * * *"
     }
   ],
   "headers": [
