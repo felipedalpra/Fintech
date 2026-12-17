@@ -153,7 +153,6 @@ export function WhatsAppAutomations() {
     desc: { fontSize: 11.5, color: C.textSub, marginTop: 2, lineHeight: 1.4 },
     body: { marginTop: 14, display: 'flex', flexDirection: 'column', gap: 12 },
     label: { fontSize: 11, fontWeight: 600, color: C.textSub, marginBottom: 4, display: 'block' },
-    select: { boxSizing: 'border-box', background: C.bg, border: `1px solid ${C.border}`, borderRadius: 8, color: C.text, padding: '9px 11px', fontSize: 12.5, fontFamily: 'inherit' },
     textarea: { width: '100%', boxSizing: 'border-box', background: C.bg, border: `1px solid ${C.border}`, borderRadius: 8, color: C.text, padding: '9px 11px', fontSize: 12.5, fontFamily: 'inherit', resize: 'vertical', lineHeight: 1.4 },
     vars: { fontSize: 10.5, color: C.textDim, marginTop: 4 },
     foot: { display: 'flex', alignItems: 'center', gap: 12, marginTop: 4 },
@@ -170,11 +169,21 @@ export function WhatsAppAutomations() {
   const MultiSelect = ({ label, value, onChange }) => (
     <div>
       <label style={s.label}>{label}</label>
-      <select multiple aria-label={label} value={value.map(String)} onChange={event => onChange([...event.target.selectedOptions].map(option => Number(option.value)))}
-        style={{ ...s.select, minHeight: 112, width:'100%' }}>
-        {REMINDER_OPTIONS.map(option => <option key={option.v} value={option.v}>{option.l}</option>)}
-      </select>
-      <div style={s.vars}>Segure Command/Ctrl para selecionar mais de uma frequência.</div>
+      <div style={{ ...s.vars, marginTop:0, marginBottom:8 }}>Selecione uma ou mais opções:</div>
+      <div role="group" aria-label={label} style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(180px, 1fr))', gap:8 }}>
+        {REMINDER_OPTIONS.map(option => {
+          const checked = value.includes(option.v)
+          return <label key={option.v} style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:10, minHeight:46, boxSizing:'border-box', padding:'10px 12px', border:`1px solid ${checked ? C.accent : C.border}`, borderRadius:9, background:checked ? `${C.accent}16` : C.bg, color:C.text, cursor:'pointer', transition:'border-color 0.15s, background 0.15s' }}>
+            <span style={{ display:'flex', alignItems:'center', gap:9, fontSize:13, fontWeight:checked ? 700 : 500 }}>
+              <input type="checkbox" checked={checked} onChange={() => onChange(checked ? value.filter(minutes => minutes !== option.v) : [...value, option.v].sort((a, b) => a - b))}
+                style={{ width:18, height:18, accentColor:C.accent, cursor:'pointer' }} />
+              {option.l}
+            </span>
+            {checked && <span aria-hidden="true" style={{ color:C.accent, fontWeight:800, fontSize:16 }}>✓</span>}
+          </label>
+        })}
+      </div>
+      <div style={{ ...s.vars, marginTop:8 }}>Selecionado: {value.map(minutes => REMINDER_OPTIONS.find(option => option.v === minutes)?.l).filter(Boolean).join(' + ') || 'nenhuma frequência'}</div>
     </div>
   )
 
