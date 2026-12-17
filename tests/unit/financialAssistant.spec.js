@@ -3,6 +3,7 @@ import {
   AssistantError,
   FINANCIAL_ASSISTANT_TOOLS,
   executeAgendaTool,
+  executeAgendaAction,
   executeFinancialTool,
   extractResponseText,
   findFunctionCalls,
@@ -16,6 +17,35 @@ import {
   normalizeAgendaFinancial,
   validateAssistantPayload,
 } from '../../api/_lib/financialAssistant.js'
+
+function fakeSupabase(initial) {
+  const tables = Object.fromEntries(Object.entries(initial).map(([key, rows]) => [key, rows.map(row => ({ ...row }))]))
+  const from = table => {
+    const state = { table, mode:'select', patch:null, filters:[] }
+    const builder = {
+      select() { if (state.mode !== 'update') state.mode = 'select'; return builder },
+      update(patch) { state.mode = 'update'; state.patch = patch; return builder },
+      eq(column, value) { state.filters.push(row => String(row[column]) === String(value)); return builder },
+      is(column, value) { state.filters.push(row => value === null ? row[column] == null : row[column] === value); return builder },
+      ilike(column, value) { const needle = String(value).toLowerCase().replace(/^%|%$/g, ''); state.filters.push(row => String(row[column] || '').toLowerCase().includes(needle)); return builder },
+      limit() { return builder },
+      single() { state.single = true; return resolve() },
+      maybeSingle() { state.single = true; return resolve() },
+      then(resolvePromise, rejectPromise) { return resolve().then(resolvePromise, rejectPromise) },
+    }
+    const resolve = async () => {
+      const rows = tables[table] || []
+      const matching = rows.filter(row => state.filters.every(filter => filter(row)))
+      if (state.mode === 'update') {
+        matching.forEach(row => Object.assign(row, state.patch))
+        return { data:matching.length ? { id:matching[0].id } : null, error:null }
+      }
+      return { data:state.single ? (matching[0] || null) : matching, error:null }
+    }
+    return builder
+  }
+  return { from, tables }
+}
 
 const data = {
   procedures:[{ id:'p1', name:'Rinoplastia', price:10_000 }],
@@ -112,6 +142,21 @@ test('ações financeiras de despesa exigem confirmação antes de gravar', () =
   }, {}, '2026-12-17')
   expect(result).toMatchObject({ action:'create_expense', confirmationRequired:true, status:'pending_confirmation' })
   expect(result.details.amount).toBe(1200)
+})
+
+test('baixa confirmada atualiza origem, parcela e título financeiro e bloqueia repetição', async () => {
+  const supabase = fakeSupabase({
+    consultations:[{ id:'c-receipt', user_id:'user-1', patient:'Alice Mucenic', date:'2026-11-13', value:66.66, payment_status:'pendente', payment_method:'pix', consultation_type:'avaliacao', receipt_settlements:{} }],
+    financial_entries:[{ id:'entry-1', user_id:'user-1', source_type:'consultation', source_id:'c-receipt', source_component:'revenue', status:'pending', archived_at:null }],
+    financial_installments:[{ id:'installment-1', user_id:'user-1', financial_entry_id:'entry-1', installment_number:1, source_installment_number:1, amount:66.66, paid_amount:0, status:'pending', archived_at:null }],
+  })
+  const details = { patient_name:'Alice Mucenic', source_type:'consultation', source_id:'c-receipt', reference_date:'2026-11-13', installment_number:1, amount:66.66, received_date:'2026-12-17', payment_method:'pix', fees_amount:0, interest_amount:0, discount_amount:0 }
+  const result = await executeAgendaAction(supabase, 'user-1', 'mark_installment_paid', details)
+  expect(result).toMatchObject({ executed:true, action:'mark_installment_paid', installmentNumber:1, amount:66.66 })
+  expect(supabase.tables.consultations[0]).toMatchObject({ payment_status:'pago', payment_date:'2026-12-17' })
+  expect(supabase.tables.financial_installments[0]).toMatchObject({ paid_amount:66.66, settlement_date:'2026-12-17', status:'paid' })
+  expect(supabase.tables.financial_entries[0].status).toBe('paid')
+  await expect(executeAgendaAction(supabase, 'user-1', 'mark_installment_paid', details)).rejects.toMatchObject({ code:'RECEIVABLE_ALREADY_PAID' })
 })
 
 test('localiza despesas por descrição e período', () => {
