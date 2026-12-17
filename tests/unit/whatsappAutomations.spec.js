@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import {
-  addDays, formatBR, renderTemplate, planReminders, planFollowups, reminderTarget, isReminderDue,
+  addDays, formatBR, renderTemplate, planReminders, planFollowups, reminderTarget, isReminderDue, normalizeReminderOffsets,
   formatBRL, receivableDueDate, planPayments, planAnamnese, automationRetryAction, automationRetryNumber,
 } from '../../api/_lib/whatsappAutomations.js'
 
@@ -23,6 +23,13 @@ test('lembrete respeita antecedência em horas e tolerância do cron horário', 
   expect(reminderTarget(now, 60)).toEqual({ date:'2026-12-18', time:'09:00' })
   expect(isReminderDue({ date:'2026-12-18', start_time:'09:30:00' }, now, 60)).toBe(true)
   expect(isReminderDue({ date:'2026-12-18', start_time:'10:30:00' }, now, 60)).toBe(false)
+})
+
+test('normalizeReminderOffsets aceita várias frequências e remove duplicadas', () => {
+  expect(normalizeReminderOffsets([1440, 60, 1440])).toEqual([60, 1440])
+  expect(normalizeReminderOffsets(1440)).toEqual([1440])
+  expect(normalizeReminderOffsets([999])).toEqual([1440])
+  expect(normalizeReminderOffsets([], 43200)).toEqual([1440])
 })
 
 test('renderTemplate: substitui variáveis; faltantes/desconhecidas viram vazio', () => {

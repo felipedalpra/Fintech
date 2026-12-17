@@ -1762,4 +1762,5 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ## Changed
 
+- Automações de WhatsApp: lembretes de consulta/cirurgia agora aceitam várias frequências, como 1 dia e 1 hora antes, com deduplicação independente para cada disparo.
 - Histórico de envios: a tela de Configurações agora lista somente lembretes, follow-ups, cobranças e outras automações registradas, sem misturar mensagens comuns enviadas pelo WhatsApp.

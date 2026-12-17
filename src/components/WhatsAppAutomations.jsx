@@ -12,6 +12,7 @@ const DEFAULTS = {
   whatsapp_number_id: '',
   reminder_enabled: false,
   reminder_offset_minutes: 1440,
+  reminder_offsets_minutes: [1440],
   reminder_days_before: 1,
   reminder_template: 'Olá {patient_name}! Passando para lembrar do seu atendimento no dia {date}. Qualquer dúvida, é só chamar por aqui. 😊',
   followup_enabled: false,
@@ -24,6 +25,24 @@ const DEFAULTS = {
   anamnese_days_before: 2,
   anamnese_link: '',
   anamnese_template: 'Olá {patient_name}! Antes da sua consulta no dia {date}, por favor preencha sua ficha de anamnese: {link}',
+}
+
+const REMINDER_OPTIONS = [
+  { v:60, l:'1 hora antes' }, { v:120, l:'2 horas antes' }, { v:180, l:'3 horas antes' },
+  { v:360, l:'6 horas antes' }, { v:720, l:'12 horas antes' }, { v:1440, l:'1 dia antes' },
+  { v:2880, l:'2 dias antes' }, { v:10080, l:'1 semana antes' },
+]
+
+function normalizeReminderOffsets(value, fallback = 1440) {
+  const values = Array.isArray(value) ? value : [value]
+  const allowed = new Set(REMINDER_OPTIONS.map(option => option.v))
+  const normalized = [...new Set(values.map(Number).filter(minutes => allowed.has(minutes)))].sort((a, b) => a - b)
+  const safeFallback = allowed.has(Number(fallback)) ? Number(fallback) : 1440
+  return normalized.length ? normalized : [safeFallback]
+}
+
+function isMissingColumnError(error) {
+  return ['PGRST204', 'PGRST205', '42703'].includes(error?.code)
 }
 
 export function WhatsAppAutomations() {
@@ -43,16 +62,20 @@ export function WhatsAppAutomations() {
 
   async function load() {
     setLoading(true); setError(null)
-    const [aRes, nRes] = await Promise.all([
-      supabase.from('whatsapp_automations')
+    let aRes = await supabase.from('whatsapp_automations')
+      .select('whatsapp_number_id, reminder_enabled, reminder_offset_minutes, reminder_offsets_minutes, reminder_days_before, reminder_template, followup_enabled, followup_days_after, followup_template, payment_enabled, payment_offset_days, payment_template, anamnese_enabled, anamnese_days_before, anamnese_link, anamnese_template')
+      .maybeSingle()
+    if (isMissingColumnError(aRes.error)) {
+      aRes = await supabase.from('whatsapp_automations')
         .select('whatsapp_number_id, reminder_enabled, reminder_offset_minutes, reminder_days_before, reminder_template, followup_enabled, followup_days_after, followup_template, payment_enabled, payment_offset_days, payment_template, anamnese_enabled, anamnese_days_before, anamnese_link, anamnese_template')
-        .maybeSingle(),
-      supabase.from('whatsapp_numbers').select('id, label, phone, active, provider, connection_state, archived_at').order('created_at', { ascending: true }),
-    ])
+        .maybeSingle()
+    }
+    const nRes = await supabase.from('whatsapp_numbers').select('id, label, phone, active, provider, connection_state, archived_at').order('created_at', { ascending: true })
     if (aRes.error || nRes.error) { setError(aRes.error?.message || nRes.error.message); setLoading(false); return }
     const selection = resolveWhatsAppNumberSelection(aRes.data?.whatsapp_number_id, nRes.data)
     setUnavailableNumber(selection.configuredNumber && !selection.configuredAvailable ? selection.configuredNumber : null)
-    setCfg({ ...DEFAULTS, ...(aRes.data || {}), whatsapp_number_id:selection.selectedId })
+    const legacyOffset = Number(aRes.data?.reminder_offset_minutes) || 1440
+    setCfg({ ...DEFAULTS, ...(aRes.data || {}), reminder_offsets_minutes:normalizeReminderOffsets(aRes.data?.reminder_offsets_minutes, legacyOffset), whatsapp_number_id:selection.selectedId })
     setNumbers(selection.availableNumbers)
     setLoading(false)
   }
@@ -67,11 +90,12 @@ export function WhatsAppAutomations() {
   async function save() {
     if (saving) return
     setSaving(true); setError(null)
-    const { error: err } = await supabase.from('whatsapp_automations').upsert({
+    const payload = {
       user_id: effectiveUserId,
       whatsapp_number_id: cfg.whatsapp_number_id || null,
       reminder_enabled: !!cfg.reminder_enabled,
-      reminder_offset_minutes: Math.max(60, Number(cfg.reminder_offset_minutes) || 1440),
+      reminder_offset_minutes: normalizeReminderOffsets(cfg.reminder_offsets_minutes, Number(cfg.reminder_offset_minutes) || 1440)[0],
+      reminder_offsets_minutes: normalizeReminderOffsets(cfg.reminder_offsets_minutes, Number(cfg.reminder_offset_minutes) || 1440),
       reminder_days_before: Number(cfg.reminder_days_before) || 0,
       reminder_template: cfg.reminder_template,
       followup_enabled: !!cfg.followup_enabled,
@@ -85,7 +109,13 @@ export function WhatsAppAutomations() {
       anamnese_link: (cfg.anamnese_link || '').trim(),
       anamnese_template: cfg.anamnese_template,
       updated_at: new Date().toISOString(),
-    }, { onConflict: 'user_id' })
+    }
+    let { error: err } = await supabase.from('whatsapp_automations').upsert(payload, { onConflict: 'user_id' })
+    if (isMissingColumnError(err)) {
+      const { reminder_offsets_minutes, ...legacyPayload } = payload
+      ;({ error: err } = await supabase.from('whatsapp_automations').upsert(legacyPayload, { onConflict: 'user_id' }))
+      if (!err) setError('A seleção múltipla foi preparada, mas o banco ainda precisa da migration de frequências para salvar todas as opções.')
+    }
     setSaving(false)
     if (err) { setError(err.message); return }
     setSavedAt(Date.now())
@@ -123,6 +153,7 @@ export function WhatsAppAutomations() {
     desc: { fontSize: 11.5, color: C.textSub, marginTop: 2, lineHeight: 1.4 },
     body: { marginTop: 14, display: 'flex', flexDirection: 'column', gap: 12 },
     label: { fontSize: 11, fontWeight: 600, color: C.textSub, marginBottom: 4, display: 'block' },
+    select: { boxSizing: 'border-box', background: C.bg, border: `1px solid ${C.border}`, borderRadius: 8, color: C.text, padding: '9px 11px', fontSize: 12.5, fontFamily: 'inherit' },
     textarea: { width: '100%', boxSizing: 'border-box', background: C.bg, border: `1px solid ${C.border}`, borderRadius: 8, color: C.text, padding: '9px 11px', fontSize: 12.5, fontFamily: 'inherit', resize: 'vertical', lineHeight: 1.4 },
     vars: { fontSize: 10.5, color: C.textDim, marginTop: 4 },
     foot: { display: 'flex', alignItems: 'center', gap: 12, marginTop: 4 },
@@ -134,6 +165,17 @@ export function WhatsAppAutomations() {
       <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)}
         style={{ width: 18, height: 18, accentColor: C.accent, cursor: 'pointer' }} />
     </label>
+  )
+
+  const MultiSelect = ({ label, value, onChange }) => (
+    <div>
+      <label style={s.label}>{label}</label>
+      <select multiple aria-label={label} value={value.map(String)} onChange={event => onChange([...event.target.selectedOptions].map(option => Number(option.value)))}
+        style={{ ...s.select, minHeight: 112, width:'100%' }}>
+        {REMINDER_OPTIONS.map(option => <option key={option.v} value={option.v}>{option.l}</option>)}
+      </select>
+      <div style={s.vars}>Segure Command/Ctrl para selecionar mais de uma frequência.</div>
+    </div>
   )
 
   return (
@@ -168,9 +210,8 @@ export function WhatsAppAutomations() {
         </div>
         {cfg.reminder_enabled && (
           <div style={s.body}>
-            <div style={{ maxWidth: 220 }}>
-              <FInput label="Quando enviar" value={String(cfg.reminder_offset_minutes)} onChange={v => set('reminder_offset_minutes', Number(v))}
-                options={[{ v:'60', l:'1 hora antes' }, { v:'120', l:'2 horas antes' }, { v:'180', l:'3 horas antes' }, { v:'360', l:'6 horas antes' }, { v:'720', l:'12 horas antes' }, { v:'1440', l:'1 dia antes' }, { v:'2880', l:'2 dias antes' }, { v:'10080', l:'1 semana antes' }]} />
+            <div style={{ maxWidth: 300 }}>
+              <MultiSelect label="Quando enviar" value={normalizeReminderOffsets(cfg.reminder_offsets_minutes, Number(cfg.reminder_offset_minutes) || 1440)} onChange={v => set('reminder_offsets_minutes', v)} />
             </div>
             <div>
               <label style={s.label}>Mensagem</label>

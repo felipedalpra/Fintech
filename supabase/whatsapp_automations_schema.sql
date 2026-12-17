@@ -34,6 +34,13 @@ alter table public.whatsapp_automations
 alter table public.whatsapp_automations
   add constraint whatsapp_automations_reminder_offset_check
   check (reminder_offset_minutes between 60 and 43200);
+alter table public.whatsapp_automations
+  add column if not exists reminder_offsets_minutes integer[] not null default array[1440];
+alter table public.whatsapp_automations
+  drop constraint if exists whatsapp_automations_reminder_offsets_check;
+alter table public.whatsapp_automations
+  add constraint whatsapp_automations_reminder_offsets_check
+  check (cardinality(reminder_offsets_minutes) between 1 and 8 and reminder_offsets_minutes <@ array[60,120,180,360,720,1440,2880,10080]);
 
 -- Cobrança no vencimento (4b-2). Alters idempotentes: valem para base nova ou já existente.
 alter table public.whatsapp_automations
@@ -73,6 +80,7 @@ create table if not exists public.whatsapp_automation_log (
   ref_type        text not null,                 -- 'consultation' | 'surgery'
   ref_id          uuid not null,
   target_date     date not null,                 -- data-alvo (evento) que gerou o envio
+  trigger_offset_minutes integer not null default 0, -- antecedência que disparou o envio
   phone           text,
   patient_id      uuid references public.patients(id) on delete set null,
   whatsapp_number_id uuid references public.whatsapp_numbers(id) on delete set null,
@@ -96,6 +104,7 @@ alter table public.whatsapp_automation_log add column if not exists last_attempt
 alter table public.whatsapp_automation_log add column if not exists provider_message_id text;
 alter table public.whatsapp_automation_log add column if not exists provider_accepted_at timestamptz;
 alter table public.whatsapp_automation_log add column if not exists error_message text;
+alter table public.whatsapp_automation_log add column if not exists trigger_offset_minutes integer not null default 0;
 
 alter table public.whatsapp_automation_log enable row level security;
 do $$ begin
@@ -108,8 +117,9 @@ do $$ begin
 end $$;
 
 -- Garante envio ÚNICO por evento/tipo/dia mesmo com re-execução do cron (guard-log antes de enviar).
+drop index if exists public.idx_wa_automation_log_dedup;
 create unique index if not exists idx_wa_automation_log_dedup
-  on public.whatsapp_automation_log(user_id, automation_type, ref_id, target_date);
+  on public.whatsapp_automation_log(user_id, automation_type, ref_id, target_date, trigger_offset_minutes);
 create index if not exists idx_wa_automation_log_retry
   on public.whatsapp_automation_log(user_id, status, last_attempt_at)
   where status in ('failed', 'accepted');

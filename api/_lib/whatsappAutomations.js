@@ -43,6 +43,14 @@ export function isReminderDue(event, now, offsetMinutes) {
   return Math.abs(difference - Number(offsetMinutes || 0)) <= 60
 }
 
+export function normalizeReminderOffsets(value, fallback = 1440) {
+  const allowed = new Set([60, 120, 180, 360, 720, 1440, 2880, 10080])
+  const values = Array.isArray(value) ? value : [value]
+  const normalized = [...new Set(values.map(Number).filter(minutes => allowed.has(minutes)))].sort((a, b) => a - b)
+  const safeFallback = allowed.has(Number(fallback)) ? Number(fallback) : 1440
+  return normalized.length ? normalized : [safeFallback]
+}
+
 // 'YYYY-MM-DD' -> 'DD/MM/YYYY'.
 export function formatBR(iso) {
   const [y, m, d] = String(iso).split('-')
@@ -202,8 +210,8 @@ async function fetchReceivables(admin, userId) {
 // Guard-log + envio de uma mensagem. Falhas conhecidas de provider voltam para
 // a fila com backoff; provider_message_id significa “aceito externamente” e
 // permite reparar só o histórico sem risco de reenvio.
-async function dispatchOne(admin, { userId, number, item, automationType, targetDate }, summary) {
-  const match = { user_id: userId, automation_type: automationType, ref_id: item.ref_id, target_date: targetDate }
+async function dispatchOne(admin, { userId, number, item, automationType, targetDate, triggerOffsetMinutes = 0 }, summary) {
+  const match = { user_id: userId, automation_type: automationType, ref_id: item.ref_id, target_date: targetDate, trigger_offset_minutes: Number(triggerOffsetMinutes) || 0 }
   const now = new Date().toISOString()
 
   // 1) Guarda o log ANTES de enviar.
@@ -299,7 +307,7 @@ export async function sendManualWhatsAppReminder(admin, { userId, number, item, 
 
 async function retryAutomationBacklog(admin, userId, summary) {
   const result = await admin.from('whatsapp_automation_log')
-    .select('ref_type,ref_id,target_date,automation_type,patient_id,phone,message_body,whatsapp_number_id,provider,status,attempts,last_attempt_at,created_at,provider_message_id')
+    .select('ref_type,ref_id,target_date,trigger_offset_minutes,automation_type,patient_id,phone,message_body,whatsapp_number_id,provider,status,attempts,last_attempt_at,created_at,provider_message_id')
     .eq('user_id', userId)
     .in('status', ['failed', 'accepted'])
     .not('message_body', 'is', null)
@@ -333,6 +341,7 @@ async function retryAutomationBacklog(admin, userId, summary) {
       number:originalNumber,
       automationType:log.automation_type,
       targetDate:log.target_date,
+      triggerOffsetMinutes:log.trigger_offset_minutes,
       item:{
         ref_type:log.ref_type,
         ref_id:log.ref_id,
@@ -368,12 +377,14 @@ async function runForOwner(admin, auto, todayISO, summary, now = new Date()) {
 
   // LEMBRETE: eventos de (hoje + days_before).
   if (auto.reminder_enabled) {
-    const offsetMinutes = Math.max(60, Number(auto.reminder_offset_minutes || (Number(auto.reminder_days_before || 1) * 1440)))
-    const targetDate = reminderTarget(now, offsetMinutes).date
-    const events = await fetchEvents(admin, auto.user_id, targetDate)
-    const planned = planReminders({ events:events.filter(event => isReminderDue(event, now, offsetMinutes)), template: auto.reminder_template, targetDate })
-    for (const item of planned) {
-      await dispatchOne(admin, { userId: auto.user_id, number, item, automationType: 'reminder', targetDate }, summary)
+    const offsets = normalizeReminderOffsets(auto.reminder_offsets_minutes, Number(auto.reminder_offset_minutes || (Number(auto.reminder_days_before || 1) * 1440)))
+    for (const offsetMinutes of offsets) {
+      const targetDate = reminderTarget(now, offsetMinutes).date
+      const events = await fetchEvents(admin, auto.user_id, targetDate)
+      const planned = planReminders({ events:events.filter(event => isReminderDue(event, now, offsetMinutes)), template: auto.reminder_template, targetDate })
+      for (const item of planned) {
+        await dispatchOne(admin, { userId: auto.user_id, number, item, automationType: 'reminder', targetDate, triggerOffsetMinutes:offsetMinutes }, summary)
+      }
     }
   }
 
