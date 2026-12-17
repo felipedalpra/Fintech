@@ -13,6 +13,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Added
 
+- Adicionadas as tools `get_receivable_details` e `reverse_receipt`, com localização de parcelas pagas, confirmação explícita, validação de motivo e estorno transacional sincronizado com o título financeiro.
+
 - Teste controlado do Supabase: baixa confirmada atualiza origem, parcela e título financeiro e rejeita repetição.
 
 - Assistente financeiro: ação explícita `mark_installment_paid` para marcar uma parcela identificada como paga, com a mesma confirmação e sincronização do recebimento.

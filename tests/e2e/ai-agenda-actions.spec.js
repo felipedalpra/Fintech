@@ -12,13 +12,14 @@ function todayIso() {
 async function mockCopilotAgenda(page, options = {}) {
   const date = todayIso()
   const receiptScenario = options.scenario === 'receipt'
+  const reversalScenario = options.scenario === 'receipt-reversal'
   const expenseScenario = options.scenario === 'expense'
   const expenseUpdateScenario = options.scenario === 'expense-update'
   const expenseCancelScenario = options.scenario === 'expense-cancel'
   const hasExpenseScenario = expenseScenario || expenseUpdateScenario || expenseCancelScenario
   let payload = {
     procedures:[], products:[], productSales:[], productPurchases:[], extraRevenues:[], expenses:hasExpenseScenario ? [{ id:'66666666-6666-4666-8666-666666666666', description:'Material cirúrgico', category:'materiais', value:expenseScenario ? 0 : 1200, dueDate:date, competenceDate:date, paymentDate:'', paymentMethod:'pix', status:'aberto' }] : [], assets:[], liabilities:[], goals:[], chartAccounts:[], surgeries:[],
-    consultations:[{ id:CONSULTATION_ID, patient:'Ana Costa', patientId:PATIENT_ID, date, competenceDate:date, dueDate:date, startTime:'09:00', durationMinutes:60, consultationType:'avaliacao', value:receiptScenario ? 1000 : 0, paymentStatus:'pendente', paymentMethod:'pix', paymentType:'particular', receiptSettlements:{} }],
+    consultations:[{ id:CONSULTATION_ID, patient:'Ana Costa', patientId:PATIENT_ID, date, competenceDate:date, dueDate:date, startTime:'09:00', durationMinutes:60, consultationType:'avaliacao', value:(receiptScenario || reversalScenario) ? 1000 : 0, paymentStatus:reversalScenario ? 'pago' : 'pendente', paymentMethod:'pix', paymentType:'particular', paymentDate:reversalScenario ? date : '', receiptSettlements:reversalScenario ? { '1':{ receivedDate:date, amount:1000, method:'pix', status:'received' } } : {} }],
   }
   let executeCalls = 0
   let executeRequest = null
@@ -46,6 +47,10 @@ async function mockCopilotAgenda(page, options = {}) {
         payload = { ...payload, consultations:payload.consultations.map(item => item.id === CONSULTATION_ID ? { ...item, paymentStatus:'pago', paymentDate:body.details.received_date, receiptSettlements:{ '1':{ receivedDate:body.details.received_date, amount:body.details.amount, method:body.details.payment_method, status:'received' } } } : item) }
         return route.fulfill({ json:{ executed:true, action:body.agendaAction, recordId:CONSULTATION_ID, amount:body.details.amount } })
       }
+      if (reversalScenario) {
+        payload = { ...payload, consultations:payload.consultations.map(item => item.id === CONSULTATION_ID ? { ...item, paymentStatus:'pendente', paymentDate:'', receiptSettlements:{ '1':{ receivedDate:date, amount:1000, method:'pix', status:'reversed' } } } : item) }
+        return route.fulfill({ json:{ executed:true, action:body.agendaAction, recordId:CONSULTATION_ID, installmentNumber:1, paymentStatus:'pendente' } })
+      }
       if (expenseUpdateScenario) {
         payload = { ...payload, expenses:payload.expenses.map(item => item.id === '66666666-6666-4666-8666-666666666666' ? { ...item, description:body.details.description, value:body.details.amount, status:body.details.status } : item) }
         return route.fulfill({ json:{ executed:true, action:body.agendaAction, recordId:'66666666-6666-4666-8666-666666666666', amount:body.details.amount } })
@@ -62,10 +67,13 @@ async function mockCopilotAgenda(page, options = {}) {
       return route.fulfill({ json:{ executed:true, action:body.agendaAction, recordId:'55555555-5555-4555-8555-555555555555' } })
     }
     if (body.question) return route.fulfill({ json:{
-      answer:receiptScenario ? 'Encontrei uma conta a receber da Ana Costa. Confira o recebimento e confirme.' : hasExpenseScenario ? 'Preparei a despesa. Confira os dados e confirme.' : 'Encontrei o horário das 15:00. Confirme para criar a consulta.', source:'openai', mode:'tool_assisted', evidence:[], conversationId:'99999999-9999-4999-8999-999999999999', assistantMessageId:'77777777-7777-4777-8777-777777777777',
+      answer:(receiptScenario || reversalScenario) ? 'Encontrei a conta da Ana Costa. Confira a ação e confirme.' : hasExpenseScenario ? 'Preparei a despesa. Confira os dados e confirme.' : 'Encontrei o horário das 15:00. Confirme para criar a consulta.', source:'openai', mode:'tool_assisted', evidence:[], conversationId:'99999999-9999-4999-8999-999999999999', assistantMessageId:'77777777-7777-4777-8777-777777777777',
       pendingAction:receiptScenario ? {
         action:'register_receipt', available:true, confirmationRequired:true, status:'pending_confirmation',
         details:{ patient_name:'Ana Costa', source_type:'consultation', source_id:CONSULTATION_ID, installment_number:1, amount:1000, received_date:date, payment_method:'pix', fees_amount:0, interest_amount:0, discount_amount:0 },
+      } : reversalScenario ? {
+        action:'reverse_receipt', available:true, confirmationRequired:true, status:'pending_confirmation',
+        details:{ patient_name:'Ana Costa', source_type:'consultation', source_id:CONSULTATION_ID, installment_number:1, reason:'recebimento lançado em duplicidade' },
       } : expenseScenario ? {
         action:'create_expense', available:true, confirmationRequired:true, status:'pending_confirmation',
         details:{ description:'Material cirúrgico', category:'materiais', amount:1200, due_date:date, competence_date:date, payment_date:null, payment_method:'pix', status:'aberto', supplier_name:null, financial_account_id:null },
@@ -133,6 +141,24 @@ test('registra recebimento somente após confirmação e atualiza a conta', asyn
   await expect.poll(() => store.getExecuteCalls()).toBe(1)
   expect(store.getExecuteRequest()).toMatchObject({ confirmed:true, agendaAction:'register_receipt', details:{ amount:1000, payment_method:'pix', source_id:CONSULTATION_ID } })
   expect(store.getPayload().consultations[0]).toMatchObject({ paymentStatus:'pago', paymentDate:date })
+})
+
+test('estorna recebimento somente após confirmação e reabre a parcela', async ({ page }) => {
+  const store = await mockCopilotAgenda(page, { scenario:'receipt-reversal' })
+  await page.goto('/app/calendar')
+  await page.getByTitle('Abrir copiloto').click()
+  await page.getByPlaceholder('Pergunte ao copiloto').fill('Estorna o recebimento da parcela da Ana Costa lançado em duplicidade')
+  await page.getByRole('button', { name:'Enviar', exact:true }).click()
+
+  await expect(page.getByRole('button', { name:'Confirmar ação' })).toBeVisible()
+  expect(store.getExecuteCalls()).toBe(0)
+  expect(store.getPayload().consultations[0].paymentStatus).toBe('pago')
+
+  await page.getByRole('button', { name:'Confirmar ação' }).click()
+  await expect(page.getByText('Ação executada com sucesso.', { exact:false })).toBeVisible()
+  await expect.poll(() => store.getExecuteCalls()).toBe(1)
+  expect(store.getExecuteRequest()).toMatchObject({ confirmed:true, agendaAction:'reverse_receipt', details:{ installment_number:1, source_id:CONSULTATION_ID } })
+  expect(store.getPayload().consultations[0]).toMatchObject({ paymentStatus:'pendente', receiptSettlements:{ '1':{ status:'reversed' } } })
 })
 
 test('cria despesa somente após confirmação explícita', async ({ page }) => {

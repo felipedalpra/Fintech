@@ -20,6 +20,7 @@ import {
 
 function fakeSupabase(initial) {
   const tables = Object.fromEntries(Object.entries(initial).map(([key, rows]) => [key, rows.map(row => ({ ...row }))]))
+  const rpcCalls = []
   const from = table => {
     const state = { table, mode:'select', patch:null, filters:[] }
     const builder = {
@@ -44,7 +45,15 @@ function fakeSupabase(initial) {
     }
     return builder
   }
-  return { from, tables }
+  return {
+    from,
+    tables,
+    rpc(name, args) {
+      rpcCalls.push({ name, args })
+      return Promise.resolve({ data:{ paymentStatus:'pendente', receiptSettlements:args.p_next_receipt_settlements, receiptDate:null }, error:null })
+    },
+    rpcCalls,
+  }
 }
 
 const data = {
@@ -135,6 +144,22 @@ test('lista recebíveis em aberto por paciente, descrição e valor da parcela',
   expect(result.items[0]).toMatchObject({ sourceId:'c1', installmentNumber:2, amount:66.66, dueDate:'2026-12-13' })
 })
 
+test('detalha parcelas pagas e abertas para localizar um estorno', () => {
+  const result = executeFinancialTool('get_receivable_details', {
+    patient_name:'Alice', source_type:'consultation', description_query:'avaliacao', reference_date:'2026-11-13', installment_number:2, limit:10,
+  }, {
+    receivableDetails:[{
+      sourceType:'consultation', sourceId:'c1', patientName:'Alice Mucenic', description:'avaliacao', referenceDate:'2026-11-13', paymentStatus:'pago', paymentDate:'2026-12-17', totalAmount:200,
+      installments:[
+        { installmentNumber:1, amount:100, dueDate:'2026-11-13', settlementDate:'2026-11-13', paymentMethod:'pix', status:'paid' },
+        { installmentNumber:2, amount:100, dueDate:'2026-12-13', settlementDate:'2026-12-17', paymentMethod:'pix', status:'paid' },
+      ],
+    }],
+  })
+  expect(result.recordCount).toBe(1)
+  expect(result.items[0].installments).toEqual([{ installmentNumber:2, amount:100, dueDate:'2026-12-13', settlementDate:'2026-12-17', paymentMethod:'pix', status:'paid' }])
+})
+
 test('ações financeiras de despesa exigem confirmação antes de gravar', () => {
   const result = executeAgendaTool('create_expense', {
     description:'Material cirúrgico', category:'materiais', amount:1200, due_date:'2026-12-20', competence_date:'2026-12-17',
@@ -157,6 +182,19 @@ test('baixa confirmada atualiza origem, parcela e título financeiro e bloqueia 
   expect(supabase.tables.financial_installments[0]).toMatchObject({ paid_amount:66.66, settlement_date:'2026-12-17', status:'paid' })
   expect(supabase.tables.financial_entries[0].status).toBe('paid')
   await expect(executeAgendaAction(supabase, 'user-1', 'mark_installment_paid', details)).rejects.toMatchObject({ code:'RECEIVABLE_ALREADY_PAID' })
+})
+
+test('estorno confirmado usa a parcela localizada e chama a reversão transacional', async () => {
+  const sourceId = '9f8c7b6a-1234-4abc-8def-1234567890ab'
+  const supabase = fakeSupabase({
+    consultations:[{ id:sourceId, user_id:'user-1', patient:'Alice Mucenic', date:'2026-11-13', value:66.66, payment_status:'pago', payment_date:'2026-12-17', payment_method:'pix', consultation_type:'avaliacao', receipt_settlements:{ '1':{ receivedDate:'2026-12-17', amount:66.66, method:'pix', status:'received' } } }],
+    financial_entries:[{ id:'entry-1', user_id:'user-1', source_type:'consultation', source_id:sourceId, source_component:'revenue', status:'paid', archived_at:null }],
+    financial_installments:[{ id:'installment-1', user_id:'user-1', financial_entry_id:'entry-1', installment_number:1, source_installment_number:1, amount:66.66, paid_amount:66.66, status:'paid', archived_at:null }],
+  })
+  const result = await executeAgendaAction(supabase, 'user-1', 'reverse_receipt', { source_type:'consultation', source_id:sourceId, installment_number:1, reason:'Recebimento lançado em duplicidade' })
+  expect(result).toMatchObject({ executed:true, action:'reverse_receipt', recordId:sourceId, installmentNumber:1, paymentStatus:'pendente' })
+  expect(supabase.rpcCalls).toHaveLength(1)
+  expect(supabase.rpcCalls[0]).toMatchObject({ name:'reverse_receivable_installment', args:{ p_source_type:'consultation', p_source_id:sourceId, p_source_installment_number:1, p_ledger_installment_number:1, p_expected_payment_status:'pago' } })
 })
 
 test('localiza despesas por descrição e período', () => {

@@ -3,6 +3,7 @@ import { normalizeData } from '../../src/dataModel.js'
 import { buildMetrics } from '../../src/financialMetrics.js'
 import { encodePaymentMethod } from '../../src/lib/paymentMethodCodec.js'
 import { paymentScheduleFlow } from '../../src/lib/paymentScheduleFlow.js'
+import { reverseReceivableInstallment } from '../../src/lib/receivablePaymentReversal.js'
 import { surgeryFromRow, consultationFromRow } from '../../src/lib/financeStoreRows.js'
 import { calendarEventConflicts } from '../../src/lib/clinicalCalendar.js'
 import { buildAgendaEvents } from '../../src/lib/crmAgenda.js'
@@ -16,9 +17,9 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const AGENDA_TOOL_NAMES = new Set([
   'get_schedule', 'get_available_slots', 'get_upcoming_appointments', 'get_schedule_conflicts', 'get_patient_schedule', 'search_procedures',
-  'create_appointment', 'reschedule_appointment', 'cancel_appointment', 'register_receipt', 'mark_installment_paid', 'create_expense', 'update_expense', 'cancel_expense', 'block_schedule_time', 'confirm_appointment', 'send_appointment_reminder',
+  'create_appointment', 'reschedule_appointment', 'cancel_appointment', 'register_receipt', 'mark_installment_paid', 'reverse_receipt', 'create_expense', 'update_expense', 'cancel_expense', 'block_schedule_time', 'confirm_appointment', 'send_appointment_reminder',
 ])
-const AGENDA_WRITABLE_ACTIONS = new Set(['create_appointment', 'reschedule_appointment', 'cancel_appointment', 'register_receipt', 'mark_installment_paid', 'create_expense', 'update_expense', 'cancel_expense'])
+const AGENDA_WRITABLE_ACTIONS = new Set(['create_appointment', 'reschedule_appointment', 'cancel_appointment', 'register_receipt', 'mark_installment_paid', 'reverse_receipt', 'create_expense', 'update_expense', 'cancel_expense'])
 
 export const FINANCIAL_ASSISTANT_TOOLS = [
   ...agendaTools(),
@@ -93,6 +94,19 @@ export const FINANCIAL_ASSISTANT_TOOLS = [
       limit:{ type:'integer', minimum:1, maximum:50, description:'Máximo de recebíveis.' },
     },
     ['patient_name', 'source_type', 'description_query', 'amount', 'due_start', 'due_end', 'limit'],
+  ),
+  tool(
+    'get_receivable_details',
+    'Mostra um recebível e suas parcelas pagas ou abertas para confirmar uma correção ou estorno.',
+    {
+      patient_name:{ type:['string', 'null'], description:'Nome ou parte do nome do paciente.' },
+      source_type:{ type:'string', enum:['all', 'surgery', 'consultation'] },
+      description_query:{ type:['string', 'null'], description:'Procedimento ou tipo de consulta.' },
+      reference_date:{ type:['string', 'null'], description:'Data da cirurgia ou consulta YYYY-MM-DD.' },
+      installment_number:{ type:['integer', 'null'], minimum:1 },
+      limit:{ type:'integer', minimum:1, maximum:20 },
+    },
+    ['patient_name', 'source_type', 'description_query', 'reference_date', 'installment_number', 'limit'],
   ),
   tool(
     'get_expense_candidates',
@@ -185,6 +199,7 @@ function agendaActionTools() {
     tool('create_appointment', 'Prepara ou confirma a criação de um compromisso e seus dados financeiros. Para cirurgia, informe procedure_name; o servidor localiza o ID no catálogo. Se não existir, só use create_procedure_if_missing depois de perguntar e obter confirmação do usuário. Nunca grava sem confirmation_token.', { appointment_type:{ type:'string', enum:['consultation', 'surgery'] }, date:dateProperty('Data.'), start_time:{ type:'string', description:'Horário HH:MM.' }, duration_minutes:{ type:'integer', minimum:15, maximum:720 }, patient_name:{ type:'string' }, consultation_type:{ type:['string', 'null'] }, procedure_id:{ type:['string', 'null'], description:'ID do procedimento quando já conhecido.' }, procedure_name:{ type:['string', 'null'], description:'Nome do procedimento do catálogo, por exemplo Mastopexia.' }, create_procedure_if_missing:{ type:'boolean', description:'Cria o procedimento com confirmação explícita quando não há correspondência no catálogo.' }, notes:{ type:['string', 'null'] }, financial:agendaFinancialSchema(), ...confirmation }, ['appointment_type', 'date', 'start_time', 'duration_minutes', 'patient_name', 'consultation_type', 'procedure_id', 'procedure_name', 'create_procedure_if_missing', 'notes', 'financial', 'confirmation_token']),
     tool('register_receipt', 'Prepara o registro de um recebimento total ou parcial em uma conta a receber. Primeiro use get_open_receivables para localizar o título; depois informe source_id, a parcela e o valor. Nunca grava sem confirmação explícita.', { patient_name:{ type:['string', 'null'] }, source_type:{ type:['string', 'null'], enum:['surgery', 'consultation', 'product_sale', 'extra_revenue', null] }, source_id:{ type:['string', 'null'] }, reference_date:{ type:['string', 'null'], description:'Data da cirurgia ou consulta usada como filtro adicional.' }, installment_number:{ type:['integer', 'null'], minimum:1 }, amount:{ type:'number', minimum:0 }, received_date:dateProperty('Data real do recebimento.'), payment_method:{ type:'string', enum:['pix', 'cartao', 'dinheiro', 'boleto', 'transferencia'] }, fees_amount:{ type:'number', minimum:0 }, interest_amount:{ type:'number', minimum:0 }, discount_amount:{ type:'number', minimum:0 }, ...confirmation }, ['patient_name', 'source_type', 'source_id', 'reference_date', 'installment_number', 'amount', 'received_date', 'payment_method', 'fees_amount', 'interest_amount', 'discount_amount', 'confirmation_token']),
     tool('mark_installment_paid', 'Prepara ou confirma a marcação de uma parcela específica como paga. Use get_open_receivables antes para identificar source_id e installment_number. Nunca grava sem confirmação explícita.', { patient_name:{ type:['string', 'null'] }, source_type:{ type:['string', 'null'], enum:['surgery', 'consultation', 'product_sale', 'extra_revenue', null] }, source_id:{ type:['string', 'null'] }, reference_date:{ type:['string', 'null'], description:'Data da cirurgia ou consulta usada como filtro adicional.' }, installment_number:{ type:['integer', 'null'], minimum:1 }, amount:{ type:'number', minimum:0 }, received_date:dateProperty('Data real do recebimento.'), payment_method:{ type:'string', enum:['pix', 'cartao', 'dinheiro', 'boleto', 'transferencia'] }, fees_amount:{ type:'number', minimum:0 }, interest_amount:{ type:'number', minimum:0 }, discount_amount:{ type:'number', minimum:0 }, ...confirmation }, ['patient_name', 'source_type', 'source_id', 'reference_date', 'installment_number', 'amount', 'received_date', 'payment_method', 'fees_amount', 'interest_amount', 'discount_amount', 'confirmation_token']),
+    tool('reverse_receipt', 'Prepara ou confirma o estorno de um recebimento existente. Use get_receivable_details para confirmar a parcela e nunca estorne cobrança bancária por este fluxo.', { patient_name:{ type:['string', 'null'] }, source_type:{ type:'string', enum:['surgery', 'consultation'] }, source_id:{ type:'string' }, installment_number:{ type:'integer', minimum:1 }, reason:{ type:'string', description:'Motivo do estorno.' }, confirmation_token:confirmation.confirmation_token }, ['patient_name', 'source_type', 'source_id', 'installment_number', 'reason', 'confirmation_token']),
     tool('create_expense', 'Prepara ou confirma a criação de uma despesa. Nunca grava sem confirmação explícita.', { description:{ type:'string' }, category:{ type:'string' }, amount:{ type:'number', minimum:0.01 }, due_date:dateProperty('Vencimento.'), competence_date:dateProperty('Competência.'), payment_date:{ type:['string', 'null'], description:'Data do pagamento YYYY-MM-DD.' }, payment_method:{ type:['string', 'null'], enum:['pix', 'cartao', 'dinheiro', 'boleto', 'transferencia', null] }, status:{ type:'string', enum:['aberto', 'pago'] }, supplier_name:{ type:['string', 'null'] }, financial_account_id:{ type:['string', 'null'] }, confirmation_token:confirmation.confirmation_token }, ['description', 'category', 'amount', 'due_date', 'competence_date', 'payment_date', 'payment_method', 'status', 'supplier_name', 'financial_account_id', 'confirmation_token']),
     tool('update_expense', 'Prepara ou confirma a correção de uma despesa existente. Primeiro use get_expense_candidates quando o ID não estiver claro. Nunca grava sem confirmação explícita.', { expense_id:{ type:'string' }, description:{ type:['string', 'null'] }, category:{ type:['string', 'null'] }, amount:{ type:['number', 'null'], minimum:0.01 }, due_date:{ type:['string', 'null'] }, competence_date:{ type:['string', 'null'] }, payment_date:{ type:['string', 'null'] }, payment_method:{ type:['string', 'null'], enum:['pix', 'cartao', 'dinheiro', 'boleto', 'transferencia', null] }, status:{ type:['string', 'null'], enum:['aberto', 'pago', 'cancelado', null] }, supplier_name:{ type:['string', 'null'] }, confirmation_token:confirmation.confirmation_token }, ['expense_id', 'description', 'category', 'amount', 'due_date', 'competence_date', 'payment_date', 'payment_method', 'status', 'supplier_name', 'confirmation_token']),
     tool('cancel_expense', 'Prepara ou confirma o cancelamento reversível de uma despesa. Nunca apaga fisicamente nem grava sem confirmação explícita.', { expense_id:{ type:'string' }, reason:{ type:['string', 'null'] }, confirmation_token:confirmation.confirmation_token }, ['expense_id', 'reason', 'confirmation_token']),
@@ -496,7 +511,7 @@ export async function fetchFinancialData(supabase, userId) {
   const expenseLinks = new Map((expenseLinksResult.data || []).map(item => [item.id, item.chart_account_id]))
   rows.extra_revenues = rows.extra_revenues.map(item => ({ ...item, chart_account_id:revenueLinks.get(item.id) || null }))
   rows.expenses = rows.expenses.map(item => ({ ...item, chart_account_id:expenseLinks.get(item.id) || null }))
-  return { ...mapFinancialRows(rows), receivables:buildOpenReceivables(rows) }
+  return { ...mapFinancialRows(rows), receivables:buildOpenReceivables(rows), receivableDetails:buildReceivableDetails(rows) }
 }
 
 function buildOpenReceivables(rows = {}) {
@@ -527,6 +542,23 @@ function buildOpenReceivables(rows = {}) {
       dueDate:item.dueDate || item.date || null,
       amount:Number(item.amount || 0),
     }))
+  }))
+}
+
+function buildReceivableDetails(rows = {}) {
+  const procedures = new Map((rows.procedures || []).map(item => [item.id, item.name || '']))
+  const sources = [
+    { table:'surgeries', sourceType:'surgery', normalize:surgeryFromRow },
+    { table:'consultations', sourceType:'consultation', normalize:consultationFromRow },
+  ]
+  return sources.flatMap(source => (rows[source.table] || []).map(row => {
+    const record = source.normalize(row)
+    const total = source.sourceType === 'surgery' ? record.totalValue : record.value
+    const flow = paymentScheduleFlow(total, record)
+    const description = source.sourceType === 'surgery' ? (procedures.get(record.procedureId) || record.customProcedureName || 'Cirurgia') : (record.consultationType || 'Consulta')
+    const paid = (flow.paidInstallments || []).map(item => ({ installmentNumber:item.index + 1, amount:Number(item.amount || 0), dueDate:item.dueDate || item.date || null, settlementDate:item.settlementDate || null, paymentMethod:item.method || '', status:'paid' }))
+    const open = (flow.openInstallments || []).map(item => ({ installmentNumber:item.index + 1, amount:Number(item.amount || 0), dueDate:item.dueDate || item.date || null, settlementDate:null, paymentMethod:item.method || '', status:'pending' }))
+    return { sourceType:source.sourceType, sourceId:row.id, patientName:record.patient || '', description, referenceDate:record.date || null, paymentStatus:record.paymentStatus || 'pendente', paymentDate:record.paymentDate || null, totalAmount:Number(total || 0), installments:[...paid, ...open].sort((a, b) => a.installmentNumber - b.installmentNumber) }
   }))
 }
 
@@ -607,6 +639,7 @@ export async function executeAgendaAction(supabase, userId, action, details = {}
   if (!userId) throw new AssistantError(401, 'SESSION_REQUIRED', 'Sessão obrigatória.')
   if (name === 'create_appointment') return createAgendaAppointment(supabase, userId, details)
   if (name === 'register_receipt' || name === 'mark_installment_paid') return registerReceipt(supabase, userId, details, name)
+  if (name === 'reverse_receipt') return reverseReceipt(supabase, userId, details)
   if (name === 'create_expense') return createExpense(supabase, userId, details)
   if (name === 'update_expense') return updateExpense(supabase, userId, details)
   if (name === 'cancel_expense') return cancelExpense(supabase, userId, details)
@@ -693,6 +726,87 @@ async function registerReceipt(supabase, userId, details, actionName = 'register
   if (updateError || !updated) throw new AssistantError(503, 'RECEIPT_WRITE_FAILED', 'Não foi possível registrar o recebimento.')
   await syncReceiptLedger(supabase, userId, table === 'surgeries' ? 'surgery' : 'consultation', row.id, installment, amount, receivedDate, method, Number(details.fees_amount || 0), Number(details.interest_amount || 0), Number(details.discount_amount || 0))
   return { executed:true, action:actionName, recordId:row.id, sourceType:table === 'surgeries' ? 'surgery' : 'consultation', installmentNumber:installment.index + 1, amount, receivedDate, paymentMethod:method, fullyPaid }
+}
+
+async function reverseReceipt(supabase, userId, details) {
+  const sourceType = details.source_type === 'surgery' || details.source_type === 'consultation' ? details.source_type : null
+  const sourceId = String(details.source_id || '').trim()
+  const installmentNumber = Number(details.installment_number)
+  const reason = String(details.reason || '').trim()
+  if (!sourceType || !UUID_PATTERN.test(sourceId)) throw new AssistantError(400, 'INVALID_RECEIVABLE_REFERENCE', 'Informe uma conta a receber válida para o estorno.')
+  if (!Number.isInteger(installmentNumber) || installmentNumber < 1) throw new AssistantError(400, 'INVALID_INSTALLMENT_NUMBER', 'Informe uma parcela válida para o estorno.')
+  if (!reason) throw new AssistantError(400, 'REVERSAL_REASON_REQUIRED', 'Informe o motivo do estorno.')
+
+  const table = sourceType === 'surgery' ? 'surgeries' : 'consultations'
+  const { data:row, error:sourceError } = await supabase.from(table).select('*').eq('id', sourceId).eq('user_id', userId).maybeSingle()
+  if (sourceError) throw new AssistantError(503, 'RECEIVABLE_LOOKUP_FAILED', 'Não foi possível consultar a conta a receber para estorno.')
+  if (!row) throw new AssistantError(404, 'RECEIVABLE_NOT_FOUND', 'Não encontrei a conta a receber informada.')
+
+  const record = sourceType === 'surgery' ? surgeryFromRow(row) : consultationFromRow(row)
+  const totalValue = sourceType === 'surgery' ? Number(record.totalValue || 0) : Number(record.value || 0)
+  let nextRecord
+  try {
+    nextRecord = reverseReceivableInstallment(record, {
+      totalValue,
+      installmentNumber,
+      reason,
+      reversedByRole:'financial_assistant',
+      paidStatus:'pago',
+      pendingStatus:'pendente',
+    })
+  } catch (error) {
+    throw new AssistantError(409, 'RECEIPT_REVERSAL_NOT_ALLOWED', error.message || 'Este recebimento não pode ser estornado.')
+  }
+
+  const { data:entry, error:entryError } = await supabase.from('financial_entries')
+    .select('id')
+    .eq('user_id', userId)
+    .eq('source_type', sourceType)
+    .eq('source_id', sourceId)
+    .eq('source_component', 'revenue')
+    .is('archived_at', null)
+    .maybeSingle()
+  if (entryError) {
+    if (isOptionalLedgerSchemaError(entryError)) throw new AssistantError(409, 'RECEIPT_REVERSAL_UNAVAILABLE', 'O estorno exige a estrutura financeira atualizada. Aplique a migração de parcelas financeiras antes de usar esta ação.')
+    throw new AssistantError(503, 'RECEIPT_LEDGER_LOOKUP_FAILED', 'Não foi possível localizar o título financeiro para estorno.')
+  }
+  if (!entry) throw new AssistantError(409, 'RECEIPT_LEDGER_NOT_FOUND', 'A conta a receber não possui título financeiro sincronizado para estorno.')
+
+  const { data:installments, error:installmentError } = await supabase.from('financial_installments')
+    .select('id,installment_number,source_installment_number,status')
+    .eq('user_id', userId)
+    .eq('financial_entry_id', entry.id)
+    .is('archived_at', null)
+  if (installmentError) {
+    if (isOptionalLedgerSchemaError(installmentError)) throw new AssistantError(409, 'RECEIPT_REVERSAL_UNAVAILABLE', 'O estorno exige a estrutura financeira atualizada. Aplique a migração de parcelas financeiras antes de usar esta ação.')
+    throw new AssistantError(503, 'RECEIPT_LEDGER_LOOKUP_FAILED', 'Não foi possível consultar a parcela financeira para estorno.')
+  }
+  const ledgerInstallment = (installments || []).find(item => Number(item.source_installment_number || item.installment_number) === installmentNumber)
+  if (!ledgerInstallment) throw new AssistantError(409, 'RECEIPT_LEDGER_INSTALLMENT_NOT_FOUND', 'A parcela informada não está sincronizada no título financeiro.')
+
+  const { data:confirmed, error:rpcError } = await supabase.rpc('reverse_receivable_installment', {
+    p_source_type:sourceType,
+    p_source_id:sourceId,
+    p_source_installment_number:installmentNumber,
+    p_ledger_installment_number:Number(ledgerInstallment.installment_number),
+    p_expected_receipt_settlements:record.receiptSettlements || {},
+    p_expected_payment_status:record.paymentStatus || null,
+    p_expected_receipt_date:record.paymentDate || null,
+    p_next_receipt_settlements:nextRecord.receiptSettlements || {},
+  })
+  if (rpcError) {
+    if (['42883', 'PGRST202'].includes(String(rpcError.code || ''))) throw new AssistantError(409, 'RECEIPT_REVERSAL_UNAVAILABLE', 'O estorno exige a migração financeira atualizada. Aplique a migration de reversão de recebimentos antes de usar esta ação.')
+    throw new AssistantError(409, 'RECEIPT_REVERSAL_FAILED', rpcError.message || 'Não foi possível concluir o estorno com segurança.')
+  }
+  return {
+    executed:true,
+    action:'reverse_receipt',
+    recordId:sourceId,
+    sourceType,
+    installmentNumber,
+    reason,
+    paymentStatus:confirmed?.paymentStatus || nextRecord.paymentStatus,
+  }
 }
 
 async function syncReceiptLedger(supabase, userId, sourceType, sourceId, installment, amount, receivedDate, method, feesAmount, interestAmount, discountAmount) {
@@ -1142,6 +1256,8 @@ export function executeFinancialTool(name, rawArgs, data, currentDate = saoPaulo
       return getOpenObligations(data, args, currentDate)
     case 'get_open_receivables':
       return getOpenReceivables(data, args)
+    case 'get_receivable_details':
+      return getReceivableDetails(data, args)
     case 'get_expense_candidates':
       return getExpenseCandidates(data, args)
     case 'get_goal_progress':
@@ -1364,6 +1480,25 @@ function getOpenReceivables(data, args) {
     total:money(filtered.reduce((sum, item) => sum + Number(item.amount || 0), 0)),
     recordCount:filtered.length,
   }
+}
+
+function getReceivableDetails(data, args) {
+  const patient = foldAgendaText(args.patient_name)
+  const description = foldAgendaText(args.description_query)
+  const sourceType = args.source_type === 'surgery' || args.source_type === 'consultation' ? args.source_type : 'all'
+  const referenceDate = args.reference_date ? String(args.reference_date) : null
+  const installmentNumber = args.installment_number == null ? null : Number(args.installment_number)
+  if (referenceDate && !DATE_PATTERN.test(referenceDate)) throw new AssistantError(400, 'INVALID_REFERENCE_DATE', 'A data de referência precisa estar no formato YYYY-MM-DD.')
+  if (installmentNumber != null && (!Number.isInteger(installmentNumber) || installmentNumber < 1)) throw new AssistantError(400, 'INVALID_INSTALLMENT_NUMBER', 'A parcela informada precisa ser um número inteiro positivo.')
+  const filtered = (data.receivableDetails || [])
+    .filter(item => sourceType === 'all' || item.sourceType === sourceType)
+    .filter(item => !patient || foldAgendaText(item.patientName).includes(patient))
+    .filter(item => !description || foldAgendaText(item.description).includes(description))
+    .filter(item => !referenceDate || item.referenceDate === referenceDate)
+    .map(item => installmentNumber == null ? item : { ...item, installments:item.installments.filter(installment => installment.installmentNumber === installmentNumber) })
+    .filter(item => installmentNumber == null || item.installments.length > 0)
+  const limit = boundedInteger(args.limit, 10, 1, 20)
+  return { items:filtered.slice(0, limit), recordCount:filtered.length }
 }
 
 function getExpenseCandidates(data, args) {
