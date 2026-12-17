@@ -6,7 +6,7 @@ import { useUserRole } from '../context/UserRoleContext.jsx'
 import { Btn } from './UI.jsx'
 
 const TYPE_LABELS = {
-  reminder:'Lembrete', followup:'Follow-up', payment:'Cobrança', anamnese:'Anamnese', manual_reminder:'Lembrete manual', message:'Mensagem',
+  reminder:'Lembrete', followup:'Follow-up', payment:'Cobrança', anamnese:'Anamnese', manual_reminder:'Lembrete manual',
 }
 const STATUS_LABELS = { sent:'Enviado', accepted:'Aceito pelo WhatsApp', pending:'Pendente', failed:'Falhou' }
 
@@ -27,24 +27,19 @@ export function WhatsAppAutomationLogs() {
   async function load() {
     if (!effectiveUserId) return
     setLoading(true); setError('')
-    const [automationResult, messageResult] = await Promise.all([
-      supabase.from('whatsapp_automation_log')
-        // Não embutir whatsapp_numbers aqui: a base pode ter mais de uma FK
-        // histórica entre as tabelas e o PostgREST rejeita a relação ambígua.
-        .select('id, automation_type, ref_type, ref_id, target_date, phone, message_body, status, attempts, last_attempt_at, provider_message_id, error_message, created_at, patient_id, whatsapp_number_id, patients(full_name)')
-        .eq('user_id', effectiveUserId).order('created_at', { ascending:false }).limit(200),
-      supabase.from('whatsapp_messages')
-        .select('id, direction, phone, body, status, provider_message_id, created_at, patient_id, whatsapp_number_id, patients(full_name)')
-        .eq('user_id', effectiveUserId).eq('direction', 'outbound').order('created_at', { ascending:false }).limit(200),
-    ])
-    if (automationResult.error && messageResult.error) {
-      setError(automationResult.error.message || messageResult.error.message); setLoading(false); return
+    const automationResult = await supabase.from('whatsapp_automation_log')
+      // Não embutir whatsapp_numbers aqui: a base pode ter mais de uma FK
+      // histórica entre as tabelas e o PostgREST rejeita a relação ambígua.
+      .select('id, automation_type, ref_type, ref_id, target_date, phone, message_body, status, attempts, last_attempt_at, provider_message_id, error_message, created_at, patient_id, whatsapp_number_id, patients(full_name)')
+      .eq('user_id', effectiveUserId).order('created_at', { ascending:false }).limit(200)
+    if (automationResult.error) {
+      setError(automationResult.error.message); setLoading(false); return
     }
-    const numberIds = [...new Set([...(automationResult.data || []), ...(messageResult.data || [])].map(row => row.whatsapp_number_id).filter(Boolean))]
+    const numberIds = [...new Set((automationResult.data || []).map(row => row.whatsapp_number_id).filter(Boolean))]
     const numbersResult = numberIds.length
       ? await supabase.from('whatsapp_numbers').select('id, label, phone').eq('user_id', effectiveUserId).in('id', numberIds)
       : { data:[], error:null }
-    if (numbersResult.error && !automationResult.error && !messageResult.error) {
+    if (numbersResult.error) {
       setError(numbersResult.error.message); setLoading(false); return
     }
     const numbersById = new Map((numbersResult.data || []).map(number => [number.id, number]))
@@ -52,12 +47,7 @@ export function WhatsAppAutomationLogs() {
       ...row, kind:'automation', type:row.automation_type, body:row.message_body, patient:row.patients?.full_name || 'Paciente',
       number:numbersById.get(row.whatsapp_number_id)?.label || numbersById.get(row.whatsapp_number_id)?.phone || '—',
     }))
-    const knownProviderIds = new Set(automation.map(row => row.provider_message_id).filter(Boolean))
-    const messages = (messageResult.data || []).filter(row => !knownProviderIds.has(row.provider_message_id)).map(row => ({
-      ...row, kind:'message', type:'message', target_date:null, attempts:1, last_attempt_at:row.created_at, body:row.body,
-      patient:row.patients?.full_name || 'Contato', number:numbersById.get(row.whatsapp_number_id)?.label || numbersById.get(row.whatsapp_number_id)?.phone || '—',
-    }))
-    setRows([...automation, ...messages].sort((a, b) => Date.parse(b.created_at || 0) - Date.parse(a.created_at || 0)))
+    setRows(automation.sort((a, b) => Date.parse(b.created_at || 0) - Date.parse(a.created_at || 0)))
     setLoading(false)
   }
 
@@ -76,7 +66,7 @@ export function WhatsAppAutomationLogs() {
     <div style={{ marginBottom:16 }}>
       <div style={{ fontSize:11, color:C.textSub, fontWeight:700, textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:8 }}>Operação WhatsApp</div>
       <h3 style={{ margin:'0 0 8px', fontSize:22, color:C.text }}>Histórico de envios</h3>
-      <p style={{ margin:0, ...s.muted }}>Acompanhe mensagens automáticas, lembretes, follow-ups, cobranças e mensagens enviadas manualmente.</p>
+      <p style={{ margin:0, ...s.muted }}>Acompanhe lembretes, follow-ups, cobranças e outras automações enviadas pelo sistema.</p>
     </div>
     <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))', gap:10, marginBottom:14 }}>
       {[['Total', counts.total], ['Enviados', counts.sent], ['Pendentes', counts.pending], ['Falhas', counts.failed]].map(([label, value]) => <div key={label} style={s.card}><div style={s.muted}>{label}</div><strong style={{ color:C.text, fontSize:22 }}>{value}</strong></div>)}
@@ -90,7 +80,7 @@ export function WhatsAppAutomationLogs() {
       <span style={{ ...s.muted, marginLeft:'auto' }}>Últimos 200 registros</span>
     </div>
     {error && <div style={{ ...s.card, color:C.red }}>{error}</div>}
-    {loading ? <div style={s.muted}>Carregando histórico…</div> : !filtered.length ? <div style={{ ...s.card, ...s.muted }}>Nenhum envio registrado ainda. Use “Executar automações agora” na aba Automações para testar o processamento.</div> : <div style={{ display:'grid', gap:10 }}>
+    {loading ? <div style={s.muted}>Carregando histórico…</div> : !filtered.length ? <div style={{ ...s.card, ...s.muted }}>Nenhuma automação registrada ainda. Use “Executar automações agora” na aba Automações para testar o processamento.</div> : <div style={{ display:'grid', gap:10 }}>
       {filtered.map(row => <div key={`${row.kind}-${row.id}`} style={{ ...s.card, marginBottom:0 }}>
         <div style={{ display:'flex', justifyContent:'space-between', gap:12, flexWrap:'wrap' }}>
           <div><strong style={{ color:C.text }}>{TYPE_LABELS[row.type] || 'Envio WhatsApp'}</strong><div style={s.muted}>{row.patient} · {row.phone || 'sem telefone'} · {row.number}</div></div>

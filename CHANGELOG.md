@@ -1759,3 +1759,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 - Confirmação visual e execução autenticada de criação, reagendamento e cancelamento de compromissos pelo Copiloto; ações que ainda dependem de integração ou schema adicional ficam sinalizadas como indisponíveis.
 - Atualização automática da Agenda após ações do Copiloto e testes E2E com Supabase/API mockados para impedir execução sem confirmação explícita.
 - Preenchimento de informações financeiras de consultas e cirurgias a partir do pedido em linguagem natural, com resumo estruturado antes da confirmação e persistência no mesmo atendimento.
+
+## Changed
+
+- Histórico de envios: a tela de Configurações agora lista somente lembretes, follow-ups, cobranças e outras automações registradas, sem misturar mensagens comuns enviadas pelo WhatsApp.
