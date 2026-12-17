@@ -7,10 +7,11 @@ import { Btn, FInput } from './UI.jsx'
 import { resolveWhatsAppNumberSelection } from '../lib/whatsappNumberAvailability.js'
 
 // Config (admin) das automações de saída de WhatsApp: lembrete e follow-up.
-// O disparo roda no servidor (cron diário); aqui só administramos toggles, templates e timing.
+// O disparo roda no servidor (cron horário); aqui só administramos toggles, templates e timing.
 const DEFAULTS = {
   whatsapp_number_id: '',
   reminder_enabled: false,
+  reminder_offset_minutes: 1440,
   reminder_days_before: 1,
   reminder_template: 'Olá {patient_name}! Passando para lembrar do seu atendimento no dia {date}. Qualquer dúvida, é só chamar por aqui. 😊',
   followup_enabled: false,
@@ -42,7 +43,7 @@ export function WhatsAppAutomations() {
     setLoading(true); setError(null)
     const [aRes, nRes] = await Promise.all([
       supabase.from('whatsapp_automations')
-        .select('whatsapp_number_id, reminder_enabled, reminder_days_before, reminder_template, followup_enabled, followup_days_after, followup_template, payment_enabled, payment_offset_days, payment_template, anamnese_enabled, anamnese_days_before, anamnese_link, anamnese_template')
+        .select('whatsapp_number_id, reminder_enabled, reminder_offset_minutes, reminder_days_before, reminder_template, followup_enabled, followup_days_after, followup_template, payment_enabled, payment_offset_days, payment_template, anamnese_enabled, anamnese_days_before, anamnese_link, anamnese_template')
         .maybeSingle(),
       supabase.from('whatsapp_numbers').select('id, label, phone, active, provider, connection_state, archived_at').order('created_at', { ascending: true }),
     ])
@@ -68,6 +69,7 @@ export function WhatsAppAutomations() {
       user_id: effectiveUserId,
       whatsapp_number_id: cfg.whatsapp_number_id || null,
       reminder_enabled: !!cfg.reminder_enabled,
+      reminder_offset_minutes: Math.max(60, Number(cfg.reminder_offset_minutes) || 1440),
       reminder_days_before: Number(cfg.reminder_days_before) || 0,
       reminder_template: cfg.reminder_template,
       followup_enabled: !!cfg.followup_enabled,
@@ -144,15 +146,15 @@ export function WhatsAppAutomations() {
         <div style={s.head}>
           <div>
             <div style={s.name}>Lembrete de consulta/cirurgia</div>
-            <div style={s.desc}>Enviado alguns dias antes do atendimento (consultas e cirurgias).</div>
+            <div style={s.desc}>Enviado automaticamente antes do atendimento (consultas e cirurgias).</div>
           </div>
           <Toggle checked={cfg.reminder_enabled} onChange={v => set('reminder_enabled', v)} />
         </div>
         {cfg.reminder_enabled && (
           <div style={s.body}>
             <div style={{ maxWidth: 220 }}>
-              <FInput label="Enviar quantos dias antes" type="number"
-                value={cfg.reminder_days_before} onChange={v => set('reminder_days_before', v)} />
+              <FInput label="Quando enviar" value={String(cfg.reminder_offset_minutes)} onChange={v => set('reminder_offset_minutes', Number(v))}
+                options={[{ v:'60', l:'1 hora antes' }, { v:'120', l:'2 horas antes' }, { v:'180', l:'3 horas antes' }, { v:'360', l:'6 horas antes' }, { v:'720', l:'12 horas antes' }, { v:'1440', l:'1 dia antes' }, { v:'2880', l:'2 dias antes' }, { v:'10080', l:'1 semana antes' }]} />
             </div>
             <div>
               <label style={s.label}>Mensagem</label>

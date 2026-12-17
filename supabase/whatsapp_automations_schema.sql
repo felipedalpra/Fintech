@@ -26,6 +26,15 @@ create table if not exists public.whatsapp_automations (
   updated_at           timestamptz not null default timezone('utc', now())
 );
 
+-- Antecedência exata do lembrete. O campo antigo em dias permanece para compatibilidade.
+alter table public.whatsapp_automations
+  add column if not exists reminder_offset_minutes integer not null default 1440;
+alter table public.whatsapp_automations
+  drop constraint if exists whatsapp_automations_reminder_offset_check;
+alter table public.whatsapp_automations
+  add constraint whatsapp_automations_reminder_offset_check
+  check (reminder_offset_minutes between 60 and 43200);
+
 -- Cobrança no vencimento (4b-2). Alters idempotentes: valem para base nova ou já existente.
 alter table public.whatsapp_automations
   add column if not exists payment_enabled     boolean not null default false;

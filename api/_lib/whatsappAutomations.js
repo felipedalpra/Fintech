@@ -15,6 +15,34 @@ export function addDays(iso, n) {
   return dt.toISOString().slice(0, 10)
 }
 
+function clinicParts(now = new Date()) {
+  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', {
+    timeZone:'America/Sao_Paulo', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hourCycle:'h23',
+  }).formatToParts(now).map(part => [part.type, part.value]))
+  return { date:`${parts.year}-${parts.month}-${parts.day}`, time:`${parts.hour}:${parts.minute}` }
+}
+
+function localMinute(date, time = '00:00') {
+  const [year, month, day] = String(date).split('-').map(Number)
+  const [hour, minute] = String(time).slice(0, 5).split(':').map(Number)
+  return Date.UTC(year, (month || 1) - 1, day || 1, hour || 0, minute || 0) / 60000
+}
+
+export function reminderTarget(now, offsetMinutes) {
+  const current = clinicParts(now)
+  const target = new Date(localMinute(current.date, current.time) * 60000 + Number(offsetMinutes || 0) * 60000)
+  return { date:target.toISOString().slice(0, 10), time:target.toISOString().slice(11, 16) }
+}
+
+export function isReminderDue(event, now, offsetMinutes) {
+  if (!event?.start_time) return true
+  const current = clinicParts(now)
+  const appointment = localMinute(event.date, event.start_time)
+  const currentMinute = localMinute(current.date, current.time)
+  const difference = appointment - currentMinute
+  return Math.abs(difference - Number(offsetMinutes || 0)) <= 60
+}
+
 // 'YYYY-MM-DD' -> 'DD/MM/YYYY'.
 export function formatBR(iso) {
   const [y, m, d] = String(iso).split('-')
@@ -318,7 +346,7 @@ async function retryAutomationBacklog(admin, userId, summary) {
   }
 }
 
-async function runForOwner(admin, auto, todayISO, summary) {
+async function runForOwner(admin, auto, todayISO, summary, now = new Date()) {
   await retryAutomationBacklog(admin, auto.user_id, summary)
   // Sem número de envio configurado → pronto-pra-credencial: não envia nada (skip silencioso).
   if (!auto.whatsapp_number_id) return
@@ -340,9 +368,10 @@ async function runForOwner(admin, auto, todayISO, summary) {
 
   // LEMBRETE: eventos de (hoje + days_before).
   if (auto.reminder_enabled) {
-    const targetDate = addDays(todayISO, auto.reminder_days_before)
+    const offsetMinutes = Math.max(60, Number(auto.reminder_offset_minutes || (Number(auto.reminder_days_before || 1) * 1440)))
+    const targetDate = reminderTarget(now, offsetMinutes).date
     const events = await fetchEvents(admin, auto.user_id, targetDate)
-    const planned = planReminders({ events, template: auto.reminder_template, targetDate })
+    const planned = planReminders({ events:events.filter(event => isReminderDue(event, now, offsetMinutes)), template: auto.reminder_template, targetDate })
     for (const item of planned) {
       await dispatchOne(admin, { userId: auto.user_id, number, item, automationType: 'reminder', targetDate }, summary)
     }
@@ -381,7 +410,7 @@ async function runForOwner(admin, auto, todayISO, summary) {
 }
 
 // Ponto de entrada do cron/dispatch. Nunca lança: erro de um dono não afeta os outros nem o cron.
-export async function runWhatsAppAutomations(admin, { todayISO, ownerId = null } = {}) {
+export async function runWhatsAppAutomations(admin, { todayISO, ownerId = null, now = new Date() } = {}) {
   const today = todayISO || todayInBRT()
   const summary = { owners: 0, sent: 0, skipped: 0, failed: 0 }
 
@@ -393,7 +422,7 @@ export async function runWhatsAppAutomations(admin, { todayISO, ownerId = null }
   for (const auto of autos || []) {
     summary.owners += 1
     try {
-      await runForOwner(admin, auto, today, summary)
+      await runForOwner(admin, auto, today, summary, now)
     } catch (e) {
       console.error('whatsapp automation owner error', auto.user_id, e?.message)
     }

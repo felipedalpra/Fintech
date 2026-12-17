@@ -54,6 +54,7 @@ import {
 } from './_lib/metaOAuth.js'
 import { clearMetaDataCache, shouldClearMetaCache, syncMetaInsights, validateMetaSyncRange } from './_lib/metaInsights.js'
 import { enforceRateLimit, rateLimitResponse, recordSecurityEvent } from './_lib/securityControls.js'
+import { runWhatsAppAutomations, todayInBRT } from './_lib/whatsappAutomations.js'
 
 export const config = {
   api: {
@@ -618,6 +619,7 @@ export default async function handler(req, res) {
   if (action === 'list-numbers') return handleListNumbers(req, res)
   if (action === 'replay-webhook') return handleReplayWebhook(req, res)
   if (action === 'process-media-queue') return handleProcessMediaQueue(req, res)
+  if (action === 'process-automations') return handleProcessAutomations(req, res)
   if (action === 'media-url') return handleMediaUrl(req, res)
   if (action === 'sync-chat-identities') return handleSyncChatIdentities(req, res)
   if (action === 'sync-today') return handleSyncToday(req, res)
@@ -1576,6 +1578,21 @@ async function handleProcessMediaQueue(req, res) {
   } catch (error) {
     console.error('whatsapp media queue error:', error?.message)
     return res.status(500).json({ error:'WhatsApp media queue failed' })
+  }
+}
+
+async function handleProcessAutomations(req, res) {
+  if (req.method !== 'GET') return res.status(405).json({ error:'Method not allowed' })
+  const secret = process.env.CRON_SECRET || process.env.VERCEL_CRON_SECRET
+  const headerSecret = req.headers['x-cron-secret'] || req.headers['X-Cron-Secret'] || ''
+  const bearer = (req.headers.authorization || '').startsWith('Bearer ') ? req.headers.authorization.slice(7) : ''
+  if (!secret || (headerSecret !== secret && bearer !== secret)) return res.status(401).json({ error:'Invalid cron secret' })
+  try {
+    const summary = await runWhatsAppAutomations(adminSupabase(), { todayISO:todayInBRT(), now:new Date() })
+    return res.status(200).json({ ok:true, ...summary })
+  } catch (error) {
+    console.error('whatsapp automation process error:', error?.message)
+    return res.status(500).json({ error:'WhatsApp automation process failed' })
   }
 }
 

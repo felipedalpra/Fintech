@@ -13,6 +13,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Added
 
+- Configuração de lembretes automáticos em Configurações → Automações com ativação/desativação, antecedências de 1 hora a 1 semana, mensagem personalizada, número de envio e processamento horário dedicado.
+
 - Adicionadas confirmação de consultas/cirurgias e envio manual de lembretes pelo WhatsApp Evolution, com texto revisável, confirmação explícita, guard-log idempotente e histórico de envio.
 
 - Adicionadas as tools de CRM `get_crm_opportunities`, `move_opportunity_stage` e `create_followup_task`, com histórico de etapa, vínculo ao paciente e confirmação explícita.
