@@ -1586,10 +1586,16 @@ async function handleProcessAutomations(req, res) {
   const secret = process.env.CRON_SECRET || process.env.VERCEL_CRON_SECRET
   const headerSecret = req.headers['x-cron-secret'] || req.headers['X-Cron-Secret'] || ''
   const bearer = (req.headers.authorization || '').startsWith('Bearer ') ? req.headers.authorization.slice(7) : ''
-  if (!secret || (headerSecret !== secret && bearer !== secret)) return res.status(401).json({ error:'Invalid cron secret' })
+  const isCron = Boolean(secret && (headerSecret === secret || bearer === secret))
+  let ownerId = null
+  if (!isCron) {
+    const auth = await authenticatedAdmin(req)
+    if (auth.error) return res.status(auth.error.status).json({ error:auth.error.message })
+    ownerId = auth.ownerId
+  }
   try {
-    const summary = await runWhatsAppAutomations(adminSupabase(), { todayISO:todayInBRT(), now:new Date() })
-    return res.status(200).json({ ok:true, ...summary })
+    const summary = await runWhatsAppAutomations(adminSupabase(), { todayISO:todayInBRT(), ownerId, now:new Date() })
+    return res.status(200).json({ ok:true, manual:!isCron, ...summary })
   } catch (error) {
     console.error('whatsapp automation process error:', error?.message)
     return res.status(500).json({ error:'WhatsApp automation process failed' })

@@ -38,6 +38,8 @@ export function WhatsAppAutomations() {
   const [error, setError] = useState(null)
   const [savedAt, setSavedAt] = useState(null)
   const [unavailableNumber, setUnavailableNumber] = useState(null)
+  const [runningNow, setRunningNow] = useState(false)
+  const [runResult, setRunResult] = useState(null)
 
   async function load() {
     setLoading(true); setError(null)
@@ -87,6 +89,20 @@ export function WhatsAppAutomations() {
     setSaving(false)
     if (err) { setError(err.message); return }
     setSavedAt(Date.now())
+  }
+
+  async function runNow() {
+    if (runningNow) return
+    setRunningNow(true); setRunResult(null); setError(null)
+    try {
+      const session = (await supabase.auth.getSession()).data?.session
+      const response = await fetch('/api/whatsapp?action=process-automations', { headers:{ Authorization:`Bearer ${session?.access_token || ''}` } })
+      const payload = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(payload.error || 'Não foi possível executar as automações.')
+      setRunResult(payload)
+    } catch (nextError) {
+      setError(nextError.message || 'Não foi possível executar as automações.')
+    } finally { setRunningNow(false) }
   }
 
   if (loading) return <div style={{ color: C.textSub, fontSize: 13, padding: 20 }}>Carregando automações…</div>
@@ -250,7 +266,9 @@ export function WhatsAppAutomations() {
 
       <div style={s.foot}>
         <Btn onClick={save} disabled={saving}>{saving ? 'Salvando…' : 'Salvar automações'}</Btn>
+        <Btn variant="ghost" onClick={runNow} disabled={runningNow}>{runningNow ? 'Processando…' : 'Executar automações agora'}</Btn>
         {savedAt && <span style={s.saved}>Salvo ✓</span>}
+        {runResult && <span style={s.saved}>{runResult.sent || 0} enviado(s), {runResult.failed || 0} falha(s).</span>}
       </div>
     </div>
   )

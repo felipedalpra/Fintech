@@ -10,6 +10,7 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { forceImportBrowserData } from '../lib/financeStore.js'
 import { WhatsAppNumbers } from './WhatsAppNumbers.jsx'
 import { WhatsAppAutomations } from './WhatsAppAutomations.jsx'
+import { WhatsAppAutomationLogs } from './WhatsAppAutomationLogs.jsx'
 import { useMask } from '../lib/useMask.js'
 import { MetaConnection } from './MetaConnection.jsx'
 import { FollowupRules } from './FollowupRules.jsx'
@@ -183,7 +184,7 @@ export function Settings({ google, data }) {
       ...(role === 'admin' ? [{ id:'equipe', label:'Equipe' }, { id:'exportacao', label:'Exportação' }, { id:'integracoes', label:'Integrações' }, { id:'cobrancas', label:'Cobranças' }] : []),
       { id:'whatsapp', label:'WhatsApp' },
       { id:'memed', label:'Prescrições' },
-      ...(role === 'admin' ? [{ id:'meta', label:'Meta Ads' }, { id:'automacoes', label:'Automações' }, { id:'followup', label:'Régua de follow-up' }] : []),
+      ...(role === 'admin' ? [{ id:'meta', label:'Meta Ads' }, { id:'automacoes', label:'Automações' }, { id:'logs-automacoes', label:'Histórico de envios' }, { id:'followup', label:'Régua de follow-up' }] : []),
     ]
     : [{ id:'whatsapp', label:'WhatsApp' }]
 
@@ -336,6 +337,9 @@ export function Settings({ google, data }) {
         )}
         {tab === 'automacoes' && role === 'admin' && (
           <WhatsAppAutomations />
+        )}
+        {tab === 'logs-automacoes' && role === 'admin' && (
+          <WhatsAppAutomationLogs />
         )}
         {tab === 'followup' && role === 'admin' && (
           <FollowupRules />

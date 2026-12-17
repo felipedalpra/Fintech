@@ -13,6 +13,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Added
 
+- Histórico de envios WhatsApp em Configurações, reunindo mensagens, lembretes, follow-ups, cobranças e falhas, além de execução manual autenticada das automações para teste imediato.
+
 - Configuração de lembretes automáticos em Configurações → Automações com ativação/desativação, antecedências de 1 hora a 1 semana, mensagem personalizada, número de envio e processamento horário dedicado.
 
 - Adicionadas confirmação de consultas/cirurgias e envio manual de lembretes pelo WhatsApp Evolution, com texto revisável, confirmação explícita, guard-log idempotente e histórico de envio.
