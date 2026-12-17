@@ -16,10 +16,10 @@ const MAX_SAVED_MESSAGES = 100
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const AGENDA_TOOL_NAMES = new Set([
-  'get_schedule', 'get_available_slots', 'get_upcoming_appointments', 'get_schedule_conflicts', 'get_patient_schedule', 'search_procedures',
-  'create_appointment', 'reschedule_appointment', 'cancel_appointment', 'register_receipt', 'mark_installment_paid', 'reverse_receipt', 'create_expense', 'update_expense', 'cancel_expense', 'block_schedule_time', 'confirm_appointment', 'send_appointment_reminder',
+  'get_schedule', 'get_available_slots', 'get_upcoming_appointments', 'get_schedule_conflicts', 'get_patient_schedule', 'search_procedures', 'get_crm_opportunities',
+  'create_appointment', 'reschedule_appointment', 'cancel_appointment', 'register_receipt', 'mark_installment_paid', 'reverse_receipt', 'create_expense', 'update_expense', 'cancel_expense', 'move_opportunity_stage', 'create_followup_task', 'block_schedule_time', 'confirm_appointment', 'send_appointment_reminder',
 ])
-const AGENDA_WRITABLE_ACTIONS = new Set(['create_appointment', 'reschedule_appointment', 'cancel_appointment', 'register_receipt', 'mark_installment_paid', 'reverse_receipt', 'create_expense', 'update_expense', 'cancel_expense'])
+const AGENDA_WRITABLE_ACTIONS = new Set(['create_appointment', 'reschedule_appointment', 'cancel_appointment', 'register_receipt', 'mark_installment_paid', 'reverse_receipt', 'create_expense', 'update_expense', 'cancel_expense', 'move_opportunity_stage', 'create_followup_task'])
 
 export const FINANCIAL_ASSISTANT_TOOLS = [
   ...agendaTools(),
@@ -189,6 +189,7 @@ function agendaTools() {
     tool('get_schedule_conflicts', 'Detecta sobreposições de horários entre compromissos da agenda.', { ...range, limit:{ type:'integer', minimum:1, maximum:50 } }, ['start_date', 'end_date', 'limit']),
     tool('get_patient_schedule', 'Lista o histórico e os próximos compromissos de um paciente autorizado.', { patient_name:{ type:'string', description:'Nome parcial do paciente.' }, limit:{ type:'integer', minimum:1, maximum:50 } }, ['patient_name', 'limit']),
     tool('search_procedures', 'Busca procedimentos do catálogo por nome para uma cirurgia. Mostre os resultados antes de criar ou peça confirmação para cadastrar um novo.', { name:{ type:'string', description:'Nome informado ou parte do nome do procedimento.' }, limit:{ type:'integer', minimum:1, maximum:10 } }, ['name', 'limit']),
+    tool('get_crm_opportunities', 'Consulta oportunidades abertas do CRM por paciente, etapa ou status para planejar o próximo contato.', { patient_name:{ type:['string', 'null'] }, stage:{ type:['string', 'null'] }, status:{ type:'string', enum:['all', 'aberto', 'ganho', 'perdido', 'arquivado'] }, limit:{ type:'integer', minimum:1, maximum:50 } }, ['patient_name', 'stage', 'status', 'limit']),
     ...agendaActionTools(),
   ]
 }
@@ -203,6 +204,8 @@ function agendaActionTools() {
     tool('create_expense', 'Prepara ou confirma a criação de uma despesa. Nunca grava sem confirmação explícita.', { description:{ type:'string' }, category:{ type:'string' }, amount:{ type:'number', minimum:0.01 }, due_date:dateProperty('Vencimento.'), competence_date:dateProperty('Competência.'), payment_date:{ type:['string', 'null'], description:'Data do pagamento YYYY-MM-DD.' }, payment_method:{ type:['string', 'null'], enum:['pix', 'cartao', 'dinheiro', 'boleto', 'transferencia', null] }, status:{ type:'string', enum:['aberto', 'pago'] }, supplier_name:{ type:['string', 'null'] }, financial_account_id:{ type:['string', 'null'] }, confirmation_token:confirmation.confirmation_token }, ['description', 'category', 'amount', 'due_date', 'competence_date', 'payment_date', 'payment_method', 'status', 'supplier_name', 'financial_account_id', 'confirmation_token']),
     tool('update_expense', 'Prepara ou confirma a correção de uma despesa existente. Primeiro use get_expense_candidates quando o ID não estiver claro. Nunca grava sem confirmação explícita.', { expense_id:{ type:'string' }, description:{ type:['string', 'null'] }, category:{ type:['string', 'null'] }, amount:{ type:['number', 'null'], minimum:0.01 }, due_date:{ type:['string', 'null'] }, competence_date:{ type:['string', 'null'] }, payment_date:{ type:['string', 'null'] }, payment_method:{ type:['string', 'null'], enum:['pix', 'cartao', 'dinheiro', 'boleto', 'transferencia', null] }, status:{ type:['string', 'null'], enum:['aberto', 'pago', 'cancelado', null] }, supplier_name:{ type:['string', 'null'] }, confirmation_token:confirmation.confirmation_token }, ['expense_id', 'description', 'category', 'amount', 'due_date', 'competence_date', 'payment_date', 'payment_method', 'status', 'supplier_name', 'confirmation_token']),
     tool('cancel_expense', 'Prepara ou confirma o cancelamento reversível de uma despesa. Nunca apaga fisicamente nem grava sem confirmação explícita.', { expense_id:{ type:'string' }, reason:{ type:['string', 'null'] }, confirmation_token:confirmation.confirmation_token }, ['expense_id', 'reason', 'confirmation_token']),
+    tool('move_opportunity_stage', 'Prepara ou confirma a movimentação de uma oportunidade no kanban do CRM. Use get_crm_opportunities quando o ID não estiver claro e nunca mova sem confirmação explícita.', { opportunity_id:{ type:'string' }, stage:{ type:'string', description:'Nova etapa do kanban.' }, confirmation_token:confirmation.confirmation_token }, ['opportunity_id', 'stage', 'confirmation_token']),
+    tool('create_followup_task', 'Prepara ou confirma a criação de um follow-up no CRM vinculado a uma oportunidade. Nunca cria sem confirmação explícita.', { opportunity_id:{ type:'string' }, title:{ type:'string' }, due_date:{ type:['string', 'null'] }, confirmation_token:confirmation.confirmation_token }, ['opportunity_id', 'title', 'due_date', 'confirmation_token']),
     tool('reschedule_appointment', 'Prepara ou confirma o reagendamento de um compromisso. Nunca grava sem confirmation_token.', { appointment_id:{ type:'string' }, date:dateProperty('Nova data.'), start_time:{ type:'string' }, duration_minutes:{ type:['integer', 'null'], minimum:15, maximum:720 }, ...confirmation }, ['appointment_id', 'date', 'start_time', 'duration_minutes', 'confirmation_token']),
     tool('cancel_appointment', 'Prepara ou confirma o cancelamento de um compromisso. Nunca grava sem confirmation_token.', { appointment_id:{ type:'string' }, reason:{ type:['string', 'null'] }, ...confirmation }, ['appointment_id', 'reason', 'confirmation_token']),
     tool('block_schedule_time', 'Prepara ou confirma o bloqueio de um horário. Nunca grava sem confirmation_token.', { date:dateProperty('Data.'), start_time:{ type:'string' }, duration_minutes:{ type:'integer', minimum:15, maximum:720 }, reason:{ type:'string' }, ...confirmation }, ['date', 'start_time', 'duration_minutes', 'reason', 'confirmation_token']),
@@ -622,6 +625,7 @@ export function executeAgendaTool(name, rawArgs, data, currentDate = saoPauloDat
       .map(item => ({ id:item.id, name:item.name, price:Number(item.price) || 0, durationHours:Number(item.durationHours) || 0 }))
     return { query:args.name, procedures, recordCount:procedures.length }
   }
+  if (name === 'get_crm_opportunities') return getCrmOpportunities(data, args)
   if (name === 'get_available_slots') return findAvailableAgendaSlots(data, args, currentDate)
   return prepareAgendaAction(name, args)
 }
@@ -643,6 +647,8 @@ export async function executeAgendaAction(supabase, userId, action, details = {}
   if (name === 'create_expense') return createExpense(supabase, userId, details)
   if (name === 'update_expense') return updateExpense(supabase, userId, details)
   if (name === 'cancel_expense') return cancelExpense(supabase, userId, details)
+  if (name === 'move_opportunity_stage') return moveOpportunityStage(supabase, userId, details)
+  if (name === 'create_followup_task') return createFollowupTask(supabase, userId, details)
 
   const parsed = parseAppointmentId(details.appointment_id)
   if (!parsed) throw new AssistantError(400, 'INVALID_APPOINTMENT', 'Compromisso inválido.')
@@ -943,6 +949,41 @@ async function cancelExpense(supabase, userId, details) {
   return { executed:true, action:'cancel_expense', recordId:data.id, status:'cancelado' }
 }
 
+async function moveOpportunityStage(supabase, userId, details) {
+  const opportunityId = String(details.opportunity_id || '').trim()
+  const stage = String(details.stage || '').trim()
+  if (!UUID_PATTERN.test(opportunityId)) throw new AssistantError(400, 'INVALID_OPPORTUNITY_ID', 'Oportunidade inválida.')
+  if (!/^[a-z0-9_]{2,80}$/.test(stage)) throw new AssistantError(400, 'INVALID_OPPORTUNITY_STAGE', 'Informe uma etapa válida do kanban.')
+  const { data:opportunity, error:lookupError } = await supabase.from('opportunities').select('id,stage').eq('id', opportunityId).eq('user_id', userId).maybeSingle()
+  if (lookupError) throw new AssistantError(503, 'CRM_LOOKUP_FAILED', 'Não foi possível localizar a oportunidade.')
+  if (!opportunity) throw new AssistantError(404, 'OPPORTUNITY_NOT_FOUND', 'Oportunidade não encontrada.')
+  if (opportunity.stage === stage) throw new AssistantError(409, 'OPPORTUNITY_ALREADY_IN_STAGE', 'A oportunidade já está nessa etapa.')
+  const { data:moved, error:moveError } = await supabase.rpc('move_opportunity', { opp_id:opportunityId, new_stage:stage, move_source:'manual' })
+  if (moveError || !moved) {
+    if (String(moveError?.code || '') === '42883') throw new AssistantError(409, 'CRM_STAGE_MOVE_UNAVAILABLE', 'A movimentação do kanban exige a migration de histórico de oportunidades.')
+    throw new AssistantError(503, 'CRM_STAGE_MOVE_FAILED', moveError?.message || 'Não foi possível mover a oportunidade.')
+  }
+  return { executed:true, action:'move_opportunity_stage', recordId:opportunityId, previousStage:opportunity.stage, stage:moved.stage || stage }
+}
+
+async function createFollowupTask(supabase, userId, details) {
+  const opportunityId = String(details.opportunity_id || '').trim()
+  const title = String(details.title || '').trim()
+  const dueDate = details.due_date == null || details.due_date === '' ? null : String(details.due_date).trim()
+  if (!UUID_PATTERN.test(opportunityId)) throw new AssistantError(400, 'INVALID_OPPORTUNITY_ID', 'Oportunidade inválida.')
+  if (!title) throw new AssistantError(400, 'FOLLOWUP_TITLE_REQUIRED', 'Informe o que precisa ser feito no follow-up.')
+  if (dueDate && !DATE_PATTERN.test(dueDate)) throw new AssistantError(400, 'INVALID_FOLLOWUP_DATE', 'O prazo do follow-up precisa estar no formato YYYY-MM-DD.')
+  const { data:opportunity, error:lookupError } = await supabase.from('opportunities').select('id,patient_id').eq('id', opportunityId).eq('user_id', userId).maybeSingle()
+  if (lookupError) throw new AssistantError(503, 'CRM_LOOKUP_FAILED', 'Não foi possível localizar a oportunidade.')
+  if (!opportunity) throw new AssistantError(404, 'OPPORTUNITY_NOT_FOUND', 'Oportunidade não encontrada.')
+  const { data:task, error } = await supabase.from('tasks').insert({ user_id:userId, opportunity_id:opportunityId, patient_id:opportunity.patient_id || null, title, due_date:dueDate, status:'pendente', created_by:userId }).select('id').single()
+  if (error || !task) {
+    if (isOptionalLedgerSchemaError(error)) throw new AssistantError(409, 'CRM_TASK_UNAVAILABLE', 'A criação de follow-up exige a migration de tarefas do CRM.')
+    throw new AssistantError(503, 'CRM_TASK_WRITE_FAILED', 'Não foi possível criar o follow-up.')
+  }
+  return { executed:true, action:'create_followup_task', recordId:task.id, opportunityId, dueDate }
+}
+
 async function createAgendaAppointment(supabase, userId, details) {
   const patientName = String(details.patient_name || '').trim()
   if (!patientName) throw new AssistantError(400, 'PATIENT_REQUIRED', 'Informe o paciente do compromisso.')
@@ -1057,6 +1098,22 @@ function prepareAgendaAction(name, args) {
   delete action.details.confirmation_token
   if (args.confirmation_token) return { ...action, confirmationToken:String(args.confirmation_token), status:'confirmation_token_received', message:'A execução depende da confirmação validada pela interface da agenda.' }
   return { ...action, message:available ? 'Ação preparada. Mostre os detalhes ao usuário e solicite confirmação explícita antes de executar.' : 'Essa ação ainda não está disponível porque depende de uma integração ou tabela adicional.' }
+}
+
+function getCrmOpportunities(data, args) {
+  const patient = foldAgendaText(args.patient_name)
+  const stage = String(args.stage || '').trim()
+  const status = ['aberto', 'ganho', 'perdido', 'arquivado'].includes(args.status) ? args.status : 'all'
+  const filtered = (data.opps || [])
+    .filter(item => status === 'all' || item.status === status)
+    .filter(item => !stage || item.stage === stage)
+    .filter(item => !patient || foldAgendaText(`${item.title} ${item.patient}`).includes(patient))
+    .sort((a, b) => String(a.nextActionDue || '').localeCompare(String(b.nextActionDue || '')))
+  const limit = boundedInteger(args.limit, 20, 1, 50)
+  return {
+    opportunities:filtered.slice(0, limit).map(item => ({ id:item.id, title:item.title, patientName:item.patient || null, stage:item.stage, status:item.status, value:Number(item.value || 0), nextAction:item.nextAction || null, nextActionDue:item.nextActionDue || null })),
+    recordCount:filtered.length,
+  }
 }
 
 function foldAgendaText(value) { return String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR').trim() }

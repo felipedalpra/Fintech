@@ -13,6 +13,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Added
 
+- Adicionadas as tools de CRM `get_crm_opportunities`, `move_opportunity_stage` e `create_followup_task`, com histórico de etapa, vínculo ao paciente e confirmação explícita.
+
 - Adicionadas as tools `get_receivable_details` e `reverse_receipt`, com localização de parcelas pagas, confirmação explícita, validação de motivo e estorno transacional sincronizado com o título financeiro.
 
 - Teste controlado do Supabase: baixa confirmada atualiza origem, parcela e título financeiro e rejeita repetição.

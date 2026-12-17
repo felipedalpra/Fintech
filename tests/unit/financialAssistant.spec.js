@@ -22,10 +22,11 @@ function fakeSupabase(initial) {
   const tables = Object.fromEntries(Object.entries(initial).map(([key, rows]) => [key, rows.map(row => ({ ...row }))]))
   const rpcCalls = []
   const from = table => {
-    const state = { table, mode:'select', patch:null, filters:[] }
+    const state = { table, mode:'select', patch:null, insertRow:null, filters:[] }
     const builder = {
-      select() { if (state.mode !== 'update') state.mode = 'select'; return builder },
+      select() { if (state.mode !== 'update' && state.mode !== 'insert') state.mode = 'select'; return builder },
       update(patch) { state.mode = 'update'; state.patch = patch; return builder },
+      insert(row) { state.mode = 'insert'; state.insertRow = { ...row, id:row.id || 'generated-task-id' }; return builder },
       eq(column, value) { state.filters.push(row => String(row[column]) === String(value)); return builder },
       is(column, value) { state.filters.push(row => value === null ? row[column] == null : row[column] === value); return builder },
       ilike(column, value) { const needle = String(value).toLowerCase().replace(/^%|%$/g, ''); state.filters.push(row => String(row[column] || '').toLowerCase().includes(needle)); return builder },
@@ -36,6 +37,10 @@ function fakeSupabase(initial) {
     }
     const resolve = async () => {
       const rows = tables[table] || []
+      if (state.mode === 'insert') {
+        tables[table] = [...rows, state.insertRow]
+        return { data:{ id:state.insertRow.id }, error:null }
+      }
       const matching = rows.filter(row => state.filters.every(filter => filter(row)))
       if (state.mode === 'update') {
         matching.forEach(row => Object.assign(row, state.patch))
@@ -160,6 +165,14 @@ test('detalha parcelas pagas e abertas para localizar um estorno', () => {
   expect(result.items[0].installments).toEqual([{ installmentNumber:2, amount:100, dueDate:'2026-12-13', settlementDate:'2026-12-17', paymentMethod:'pix', status:'paid' }])
 })
 
+test('consulta oportunidades do CRM e exige confirmação para ações', () => {
+  const data = { opps:[{ id:'opp-1', title:'Mastopexia', patient:'Alice', stage:'orcamento', status:'aberto', value:20000, nextAction:'Enviar orçamento', nextActionDue:'2026-12-20' }, { id:'opp-2', title:'Rinoplastia', patient:'Bruno', stage:'consulta', status:'aberto', value:15000 }] }
+  const result = executeAgendaTool('get_crm_opportunities', { patient_name:'Alice', stage:null, status:'aberto', limit:10 }, data, '2026-12-17')
+  expect(result).toMatchObject({ recordCount:1, opportunities:[{ id:'opp-1', patientName:'Alice', stage:'orcamento' }] })
+  const action = executeAgendaTool('move_opportunity_stage', { opportunity_id:'opp-1', stage:'exs_solicitados', confirmation_token:null }, data, '2026-12-17')
+  expect(action).toMatchObject({ action:'move_opportunity_stage', confirmationRequired:true, status:'pending_confirmation' })
+})
+
 test('ações financeiras de despesa exigem confirmação antes de gravar', () => {
   const result = executeAgendaTool('create_expense', {
     description:'Material cirúrgico', category:'materiais', amount:1200, due_date:'2026-12-20', competence_date:'2026-12-17',
@@ -195,6 +208,16 @@ test('estorno confirmado usa a parcela localizada e chama a reversão transacion
   expect(result).toMatchObject({ executed:true, action:'reverse_receipt', recordId:sourceId, installmentNumber:1, paymentStatus:'pendente' })
   expect(supabase.rpcCalls).toHaveLength(1)
   expect(supabase.rpcCalls[0]).toMatchObject({ name:'reverse_receivable_installment', args:{ p_source_type:'consultation', p_source_id:sourceId, p_source_installment_number:1, p_ledger_installment_number:1, p_expected_payment_status:'pago' } })
+})
+
+test('move oportunidade e cria follow-up no CRM após confirmação', async () => {
+  const opportunityId = '9f8c7b6a-1234-4abc-8def-1234567890ab'
+  const supabase = fakeSupabase({ opportunities:[{ id:opportunityId, user_id:'user-1', patient_id:'patient-1', stage:'orcamento' }], tasks:[] })
+  const moved = await executeAgendaAction(supabase, 'user-1', 'move_opportunity_stage', { opportunity_id:opportunityId, stage:'exs_solicitados' })
+  expect(moved).toMatchObject({ executed:true, action:'move_opportunity_stage', previousStage:'orcamento', stage:'exs_solicitados' })
+  const task = await executeAgendaAction(supabase, 'user-1', 'create_followup_task', { opportunity_id:opportunityId, title:'Ligar para confirmar exames', due_date:'2026-12-20' })
+  expect(task).toMatchObject({ executed:true, action:'create_followup_task', opportunityId, dueDate:'2026-12-20' })
+  expect(supabase.tables.tasks[0]).toMatchObject({ opportunity_id:opportunityId, patient_id:'patient-1', status:'pendente' })
 })
 
 test('localiza despesas por descrição e período', () => {
