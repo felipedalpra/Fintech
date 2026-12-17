@@ -13,8 +13,11 @@ async function mockCopilotAgenda(page, options = {}) {
   const date = todayIso()
   const receiptScenario = options.scenario === 'receipt'
   const expenseScenario = options.scenario === 'expense'
+  const expenseUpdateScenario = options.scenario === 'expense-update'
+  const expenseCancelScenario = options.scenario === 'expense-cancel'
+  const hasExpenseScenario = expenseScenario || expenseUpdateScenario || expenseCancelScenario
   let payload = {
-    procedures:[], products:[], productSales:[], productPurchases:[], extraRevenues:[], expenses:expenseScenario ? [{ id:'66666666-6666-4666-8666-666666666666', description:'Material cirúrgico', category:'materiais', value:0, dueDate:date, competenceDate:date, paymentDate:'', paymentMethod:'pix', status:'aberto' }] : [], assets:[], liabilities:[], goals:[], chartAccounts:[], surgeries:[],
+    procedures:[], products:[], productSales:[], productPurchases:[], extraRevenues:[], expenses:hasExpenseScenario ? [{ id:'66666666-6666-4666-8666-666666666666', description:'Material cirúrgico', category:'materiais', value:expenseScenario ? 0 : 1200, dueDate:date, competenceDate:date, paymentDate:'', paymentMethod:'pix', status:'aberto' }] : [], assets:[], liabilities:[], goals:[], chartAccounts:[], surgeries:[],
     consultations:[{ id:CONSULTATION_ID, patient:'Ana Costa', patientId:PATIENT_ID, date, competenceDate:date, dueDate:date, startTime:'09:00', durationMinutes:60, consultationType:'avaliacao', value:receiptScenario ? 1000 : 0, paymentStatus:'pendente', paymentMethod:'pix', paymentType:'particular', receiptSettlements:{} }],
   }
   let executeCalls = 0
@@ -43,6 +46,14 @@ async function mockCopilotAgenda(page, options = {}) {
         payload = { ...payload, consultations:payload.consultations.map(item => item.id === CONSULTATION_ID ? { ...item, paymentStatus:'pago', paymentDate:body.details.received_date, receiptSettlements:{ '1':{ receivedDate:body.details.received_date, amount:body.details.amount, method:body.details.payment_method, status:'received' } } } : item) }
         return route.fulfill({ json:{ executed:true, action:body.agendaAction, recordId:CONSULTATION_ID, amount:body.details.amount } })
       }
+      if (expenseUpdateScenario) {
+        payload = { ...payload, expenses:payload.expenses.map(item => item.id === '66666666-6666-4666-8666-666666666666' ? { ...item, description:body.details.description, value:body.details.amount, status:body.details.status } : item) }
+        return route.fulfill({ json:{ executed:true, action:body.agendaAction, recordId:'66666666-6666-4666-8666-666666666666', amount:body.details.amount } })
+      }
+      if (expenseCancelScenario) {
+        payload = { ...payload, expenses:payload.expenses.map(item => item.id === '66666666-6666-4666-8666-666666666666' ? { ...item, status:'cancelado' } : item) }
+        return route.fulfill({ json:{ executed:true, action:body.agendaAction, recordId:'66666666-6666-4666-8666-666666666666' } })
+      }
       if (expenseScenario) {
         payload = { ...payload, expenses:[...payload.expenses, { id:'77777777-7777-4777-8777-777777777777', description:body.details.description, category:body.details.category, value:body.details.amount, dueDate:body.details.due_date, competenceDate:body.details.competence_date, paymentDate:body.details.payment_date || '', paymentMethod:body.details.payment_method || '', status:body.details.status }] }
         return route.fulfill({ json:{ executed:true, action:body.agendaAction, recordId:'77777777-7777-4777-8777-777777777777', amount:body.details.amount } })
@@ -51,13 +62,19 @@ async function mockCopilotAgenda(page, options = {}) {
       return route.fulfill({ json:{ executed:true, action:body.agendaAction, recordId:'55555555-5555-4555-8555-555555555555' } })
     }
     if (body.question) return route.fulfill({ json:{
-      answer:receiptScenario ? 'Encontrei uma conta a receber da Ana Costa. Confira o recebimento e confirme.' : expenseScenario ? 'Preparei a despesa. Confira os dados e confirme.' : 'Encontrei o horário das 15:00. Confirme para criar a consulta.', source:'openai', mode:'tool_assisted', evidence:[], conversationId:'99999999-9999-4999-8999-999999999999', assistantMessageId:'77777777-7777-4777-8777-777777777777',
+      answer:receiptScenario ? 'Encontrei uma conta a receber da Ana Costa. Confira o recebimento e confirme.' : hasExpenseScenario ? 'Preparei a despesa. Confira os dados e confirme.' : 'Encontrei o horário das 15:00. Confirme para criar a consulta.', source:'openai', mode:'tool_assisted', evidence:[], conversationId:'99999999-9999-4999-8999-999999999999', assistantMessageId:'77777777-7777-4777-8777-777777777777',
       pendingAction:receiptScenario ? {
         action:'register_receipt', available:true, confirmationRequired:true, status:'pending_confirmation',
         details:{ patient_name:'Ana Costa', source_type:'consultation', source_id:CONSULTATION_ID, installment_number:1, amount:1000, received_date:date, payment_method:'pix', fees_amount:0, interest_amount:0, discount_amount:0 },
       } : expenseScenario ? {
         action:'create_expense', available:true, confirmationRequired:true, status:'pending_confirmation',
         details:{ description:'Material cirúrgico', category:'materiais', amount:1200, due_date:date, competence_date:date, payment_date:null, payment_method:'pix', status:'aberto', supplier_name:null, financial_account_id:null },
+      } : expenseUpdateScenario ? {
+        action:'update_expense', available:true, confirmationRequired:true, status:'pending_confirmation',
+        details:{ expense_id:'66666666-6666-4666-8666-666666666666', description:'Material cirúrgico corrigido', category:null, amount:1350, due_date:null, competence_date:null, payment_date:null, payment_method:null, status:'aberto', supplier_name:null },
+      } : expenseCancelScenario ? {
+        action:'cancel_expense', available:true, confirmationRequired:true, status:'pending_confirmation',
+        details:{ expense_id:'66666666-6666-4666-8666-666666666666', reason:'lançamento duplicado' },
       } : {
         action:'create_appointment', available:true, confirmationRequired:true, status:'pending_confirmation',
         action:'create_appointment', available:true, confirmationRequired:true, status:'pending_confirmation',
@@ -134,4 +151,32 @@ test('cria despesa somente após confirmação explícita', async ({ page }) => 
   await expect.poll(() => store.getExecuteCalls()).toBe(1)
   expect(store.getExecuteRequest()).toMatchObject({ confirmed:true, agendaAction:'create_expense', details:{ amount:1200, category:'materiais' } })
   expect(store.getPayload().expenses).toHaveLength(2)
+})
+
+test('corrige uma despesa somente após confirmação explícita', async ({ page }) => {
+  const store = await mockCopilotAgenda(page, { scenario:'expense-update' })
+  await page.goto('/app/calendar')
+  await page.getByTitle('Abrir copiloto').click()
+  await page.getByPlaceholder('Pergunte ao copiloto').fill('Corrige a despesa de material cirúrgico para R$ 1.350')
+  await page.getByRole('button', { name:'Enviar', exact:true }).click()
+  await expect(page.getByRole('button', { name:'Confirmar ação' })).toBeVisible()
+  expect(store.getExecuteCalls()).toBe(0)
+  await page.getByRole('button', { name:'Confirmar ação' }).click()
+  await expect(page.getByText('Ação executada com sucesso.', { exact:false })).toBeVisible()
+  expect(store.getExecuteRequest()).toMatchObject({ confirmed:true, agendaAction:'update_expense', details:{ amount:1350 } })
+  expect(store.getPayload().expenses[0]).toMatchObject({ value:1350, description:'Material cirúrgico corrigido' })
+})
+
+test('cancela uma despesa somente após confirmação explícita', async ({ page }) => {
+  const store = await mockCopilotAgenda(page, { scenario:'expense-cancel' })
+  await page.goto('/app/calendar')
+  await page.getByTitle('Abrir copiloto').click()
+  await page.getByPlaceholder('Pergunte ao copiloto').fill('Cancela a despesa duplicada de material cirúrgico')
+  await page.getByRole('button', { name:'Enviar', exact:true }).click()
+  await expect(page.getByRole('button', { name:'Confirmar ação' })).toBeVisible()
+  expect(store.getExecuteCalls()).toBe(0)
+  await page.getByRole('button', { name:'Confirmar ação' }).click()
+  await expect(page.getByText('Ação executada com sucesso.', { exact:false })).toBeVisible()
+  expect(store.getExecuteRequest()).toMatchObject({ confirmed:true, agendaAction:'cancel_expense', details:{ expense_id:'66666666-6666-4666-8666-666666666666' } })
+  expect(store.getPayload().expenses[0].status).toBe('cancelado')
 })

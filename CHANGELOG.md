@@ -13,6 +13,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Added
 
+- E2E do Copiloto: cobertura para criação, correção e cancelamento de despesas com confirmação explícita.
+
 - Assistente financeiro: novas tools para localizar despesas e preparar criação, correção e cancelamento reversível com confirmação explícita.
 
 - Assistente financeiro: primeira ação de escrita para registrar recebimentos totais ou parciais por paciente, cirurgia/consulta e parcela, sempre com confirmação explícita (`api/_lib/financialAssistant.js`, `api/financial-assistant.js`, `src/components/CopilotWidget.jsx`).
