@@ -13,6 +13,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Added
 
+- Assistente financeiro: ação explícita `mark_installment_paid` para marcar uma parcela identificada como paga, com a mesma confirmação e sincronização do recebimento.
+
 - Teste unitário: busca de despesas por descrição, status e período.
 
 - E2E do Copiloto: cobertura para criação, correção e cancelamento de despesas com confirmação explícita.
