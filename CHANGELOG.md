@@ -56,6 +56,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Agenda: corrigida a constraint de cidade das consultas e cirurgias, que rejeitava Porto Alegre, São Paulo, Rio de Janeiro e Belo Horizonte apesar de essas opções aparecerem no formulário (`supabase/agenda_city_options.sql`).
+
 - Copiloto financeiro: cartões de confirmação não exibem mais IDs internos nem tokens técnicos das ações.
 
 - Copiloto financeiro: ações confirmadas recebem token estável por cartão, evitando duplicidade em reenvios, e deixam registro de auditoria quando `audit_logs` está disponível.
