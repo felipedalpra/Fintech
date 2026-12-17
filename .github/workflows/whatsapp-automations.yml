@@ -17,4 +17,4 @@ jobs:
           test -n "$CRON_SECRET"
           curl --fail-with-body --silent --show-error --location --max-time 50 \
             -H "Authorization: Bearer $CRON_SECRET" \
-            "https://surgimetrics.com.br/api/whatsapp?action=process-automations"
+            "https://www.surgimetrics.com.br/api/whatsapp?action=process-automations"
