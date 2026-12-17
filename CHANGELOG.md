@@ -38,6 +38,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Assistente financeiro: ao registrar um recebimento, a baixa também atualiza a parcela e o status do título no razão financeiro quando o ledger relacional está disponível.
+
 - Assistente financeiro: recebimentos passam a consultar os títulos em aberto e cruzar paciente, descrição, parcela, vencimento e valor antes de preparar a baixa, em vez de depender apenas da data da consulta/cirurgia.
 
 - Assistente financeiro: recebimentos agora podem diferenciar contas do mesmo paciente pela data da consulta ou cirurgia, evitando preparar uma baixa ambígua (`api/_lib/financialAssistant.js`, `api/financial-assistant.js`, `src/components/CopilotWidget.jsx`).

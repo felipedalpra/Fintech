@@ -671,7 +671,58 @@ async function registerReceipt(supabase, userId, details) {
   const patch = { receipt_settlements:receiptSettlements, payment_status:fullyPaid ? 'pago' : 'pendente', payment_date:paidDates.at(-1) || receivedDate }
   const { data:updated, error:updateError } = await supabase.from(table).update(patch).eq('id', row.id).eq('user_id', userId).select('id').single()
   if (updateError || !updated) throw new AssistantError(503, 'RECEIPT_WRITE_FAILED', 'Não foi possível registrar o recebimento.')
+  await syncReceiptLedger(supabase, userId, table === 'surgeries' ? 'surgery' : 'consultation', row.id, installment, amount, receivedDate, method, Number(details.fees_amount || 0), Number(details.interest_amount || 0), Number(details.discount_amount || 0))
   return { executed:true, action:'register_receipt', recordId:row.id, sourceType:table === 'surgeries' ? 'surgery' : 'consultation', installmentNumber:installment.index + 1, amount, receivedDate, paymentMethod:method, fullyPaid }
+}
+
+async function syncReceiptLedger(supabase, userId, sourceType, sourceId, installment, amount, receivedDate, method, feesAmount, interestAmount, discountAmount) {
+  const { data:entry, error:entryError } = await supabase.from('financial_entries')
+    .select('id,total_amount,status')
+    .eq('user_id', userId)
+    .eq('source_type', sourceType)
+    .eq('source_id', sourceId)
+    .eq('source_component', 'revenue')
+    .is('archived_at', null)
+    .maybeSingle()
+  if (entryError) {
+    if (isOptionalLedgerSchemaError(entryError)) return
+    throw new AssistantError(503, 'RECEIPT_LEDGER_LOOKUP_FAILED', 'O recebimento foi salvo, mas não foi possível atualizar o título financeiro.')
+  }
+  if (!entry) return
+  const { data:installments, error:installmentError } = await supabase.from('financial_installments')
+    .select('id,installment_number,source_installment_number,amount,paid_amount,status')
+    .eq('user_id', userId)
+    .eq('financial_entry_id', entry.id)
+    .is('archived_at', null)
+  if (installmentError) {
+    if (isOptionalLedgerSchemaError(installmentError)) return
+    throw new AssistantError(503, 'RECEIPT_LEDGER_LOOKUP_FAILED', 'O recebimento foi salvo, mas não foi possível consultar as parcelas financeiras.')
+  }
+  const sourceNumber = installment.index + 1
+  const target = (installments || []).find(item => Number(item.source_installment_number || item.installment_number) === sourceNumber)
+  if (!target) throw new AssistantError(409, 'RECEIPT_LEDGER_INSTALLMENT_NOT_FOUND', 'A conta foi encontrada, mas a parcela financeira ainda não foi sincronizada.')
+  const originalAmount = Number(target.amount || 0)
+  const paidAmount = Math.min(originalAmount, Number(amount || 0))
+  const settledStatus = paidAmount + 0.01 >= originalAmount ? 'paid' : 'partially_paid'
+  const { error:updateInstallmentError } = await supabase.from('financial_installments').update({
+    paid_amount:paidAmount,
+    settlement_date:receivedDate,
+    payment_method:method,
+    fees_amount:feesAmount,
+    interest_amount:interestAmount,
+    discount_amount:discountAmount,
+    status:settledStatus,
+    updated_at:new Date().toISOString(),
+  }).eq('id', target.id).eq('user_id', userId)
+  if (updateInstallmentError) throw new AssistantError(503, 'RECEIPT_LEDGER_WRITE_FAILED', 'O recebimento foi salvo, mas não foi possível atualizar a parcela financeira.')
+  const nextInstallments = (installments || []).map(item => item.id === target.id ? { ...item, paid_amount:paidAmount, status:settledStatus } : item)
+  const remainingOpen = nextInstallments.reduce((sum, item) => sum + (['paid', 'canceled', 'refunded'].includes(item.status) ? 0 : Math.max(0, Number(item.amount || 0) - Number(item.paid_amount || 0))), 0)
+  const totalPaid = nextInstallments.reduce((sum, item) => sum + Number(item.paid_amount || 0), 0)
+  const { error:updateEntryError } = await supabase.from('financial_entries').update({
+    status:remainingOpen <= 0.01 ? 'paid' : (totalPaid > 0 ? 'partially_paid' : 'pending'),
+    updated_at:new Date().toISOString(),
+  }).eq('id', entry.id).eq('user_id', userId)
+  if (updateEntryError) throw new AssistantError(503, 'RECEIPT_LEDGER_WRITE_FAILED', 'O recebimento foi salvo, mas não foi possível atualizar o status da conta financeira.')
 }
 
 async function createAgendaAppointment(supabase, userId, details) {
@@ -791,6 +842,7 @@ function prepareAgendaAction(name, args) {
 }
 
 function foldAgendaText(value) { return String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLocaleLowerCase('pt-BR').trim() }
+function isOptionalLedgerSchemaError(error) { return ['42P01', '42703', 'PGRST204', 'PGRST205'].includes(String(error?.code || '')) }
 function parseClock(value) { const match = /^(\d{1,2}):(\d{2})$/.exec(String(value || '')); if (!match || Number(match[1]) > 23 || Number(match[2]) > 59) return null; return Number(match[1]) * 60 + Number(match[2]) }
 function clock(minutes) { return `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}` }
 function addAgendaDays(iso, count) { const date = new Date(`${iso}T12:00:00Z`); date.setUTCDate(date.getUTCDate() + count); return date.toISOString().slice(0, 10) }
