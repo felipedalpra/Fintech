@@ -15,6 +15,6 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           test -n "$CRON_SECRET"
-          curl --fail-with-body --silent --show-error --max-time 50 \
+          curl --fail-with-body --silent --show-error --location --max-time 50 \
             -H "Authorization: Bearer $CRON_SECRET" \
             "https://surgimetrics.com.br/api/whatsapp?action=process-automations"
