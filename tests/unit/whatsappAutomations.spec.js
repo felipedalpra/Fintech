@@ -18,11 +18,11 @@ test('formatBR: ISO -> DD/MM/YYYY', () => {
   expect(formatBR('2026-10-12')).toBe('12/10/2026')
 })
 
-test('lembrete respeita antecedência em horas e tolerância do cron horário', () => {
+test('lembrete respeita antecedência em horas e tolerância do processamento a cada 5 minutos', () => {
   const now = new Date('2026-12-18T11:00:00.000Z') // 08:00 no horário da clínica
   expect(reminderTarget(now, 60)).toEqual({ date:'2026-12-18', time:'09:00' })
-  expect(isReminderDue({ date:'2026-12-18', start_time:'09:30:00' }, now, 60)).toBe(true)
-  expect(isReminderDue({ date:'2026-12-18', start_time:'10:30:00' }, now, 60)).toBe(false)
+  expect(isReminderDue({ date:'2026-12-18', start_time:'09:08:00' }, now, 60)).toBe(true)
+  expect(isReminderDue({ date:'2026-12-18', start_time:'09:11:00' }, now, 60)).toBe(false)
 })
 
 test('normalizeReminderOffsets aceita várias frequências e remove duplicadas', () => {

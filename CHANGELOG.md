@@ -1762,6 +1762,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ## Changed
 
+- Automações de WhatsApp: o processamento de lembretes passou a rodar a cada 5 minutos, com janela curta para atrasos do scheduler, evitando perder horários como 1 hora antes de um atendimento às 17:13.
 - Automações de WhatsApp: lembretes de consulta/cirurgia agora aceitam várias frequências, como 1 dia e 1 hora antes, com deduplicação independente para cada disparo.
 - Automações de WhatsApp: a seleção de frequências agora usa cartões com checkboxes grandes e indicação visual das opções escolhidas.
 - Histórico de envios: a tela de Configurações agora lista somente lembretes, follow-ups, cobranças e outras automações registradas, sem misturar mensagens comuns enviadas pelo WhatsApp.

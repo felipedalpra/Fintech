@@ -40,7 +40,9 @@ export function isReminderDue(event, now, offsetMinutes) {
   const appointment = localMinute(event.date, event.start_time)
   const currentMinute = localMinute(current.date, current.time)
   const difference = appointment - currentMinute
-  return Math.abs(difference - Number(offsetMinutes || 0)) <= 60
+  // O GitHub Actions roda a cada 5 minutos. A janela absorve alguns minutos
+  // de atraso do scheduler sem transformar o lembrete em um envio muito tardio.
+  return Math.abs(difference - Number(offsetMinutes || 0)) <= 10
 }
 
 export function normalizeReminderOffsets(value, fallback = 1440) {
