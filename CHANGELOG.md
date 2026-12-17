@@ -38,6 +38,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Assistente financeiro: recebimentos agora podem diferenciar contas do mesmo paciente pela data da consulta ou cirurgia, evitando preparar uma baixa ambígua (`api/_lib/financialAssistant.js`, `api/financial-assistant.js`, `src/components/CopilotWidget.jsx`).
+
 - E2E clínico: o índice de documentos deixou de solicitar a coluna inexistente `source_asset_id`; a referência do PDF Memed permanece em `document_data.pdf_asset_id`. O servidor local dos testes também passou a iniciar com as variáveis Supabase isoladas do ambiente real (`src/lib/clinicalWorkspaceIndexClient.js`, `playwright.config.js`).
 
 - Clínico: corrigida a ordem dos filtros Supabase nas consultas de documentos; os filtros `is(...)` agora são aplicados após `select(...)`, evitando o erro `supabase.from(...).is is not a function` ao abrir prescrições e documentos (`src/components/ClinicalDocuments.jsx`, `src/lib/clinicalWorkspaceIndexClient.js`).

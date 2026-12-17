@@ -86,7 +86,7 @@ test('ações de agenda exigem confirmação e não gravam diretamente', () => {
 })
 
 test('registro de recebimento exige confirmação e preserva o valor informado', () => {
-  const result = executeAgendaTool('register_receipt', { patient_name:'Ana Costa', source_type:'surgery', source_id:null, installment_number:null, amount:5000, received_date:'2026-12-16', payment_method:'pix', fees_amount:0, interest_amount:0, discount_amount:0, confirmation_token:null }, {}, '2026-12-16')
+  const result = executeAgendaTool('register_receipt', { patient_name:'Ana Costa', source_type:'surgery', source_id:null, reference_date:null, installment_number:null, amount:5000, received_date:'2026-12-16', payment_method:'pix', fees_amount:0, interest_amount:0, discount_amount:0, confirmation_token:null }, {}, '2026-12-16')
   expect(result).toMatchObject({ action:'register_receipt', confirmationRequired:true, status:'pending_confirmation' })
   expect(result.details.amount).toBe(5000)
 })
