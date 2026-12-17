@@ -6,8 +6,6 @@ import { fetchSecureProfile, saveSecureProfile } from '../lib/secureProfileClien
 import { supabase } from '../lib/supabase.js'
 import { useUserRole } from '../context/UserRoleContext.jsx'
 import { buildClinicOrgChart, canSeeOrgChart, withClinicOwner } from '../lib/clinicTeamOrgChart.js'
-import { useAuth } from '../context/AuthContext.jsx'
-import { forceImportBrowserData } from '../lib/financeStore.js'
 import { WhatsAppNumbers } from './WhatsAppNumbers.jsx'
 import { WhatsAppAutomations } from './WhatsAppAutomations.jsx'
 import { WhatsAppAutomationLogs } from './WhatsAppAutomationLogs.jsx'
@@ -55,7 +53,6 @@ const EMPTY_PROFILE = {
 }
 
 export function Settings({ google, data }) {
-  const whatsappSupportLink = `https://wa.me/5551991897471?text=${encodeURIComponent('quero falar com o suporte da SurgiMetrics')}`
   const { role, clinicId, clinicName, isOwner } = useUserRole()
   const canManageAllWhatsApp = isOwner || role === 'admin' || role === 'gestao'
   const [tab, setTab] = useState(canManageAllWhatsApp ? 'perfil' : 'whatsapp')
@@ -346,91 +343,7 @@ export function Settings({ google, data }) {
         )}
       </Card>
 
-      <Card style={{ maxWidth:920 }}>
-        <div style={{ display:'flex', justifyContent:'space-between', gap:20, alignItems:'center', flexWrap:'wrap' }}>
-          <div>
-            <div style={{ fontSize:11, color:C.textSub, fontWeight:700, textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:8 }}>Suporte</div>
-            <h3 style={{ margin:'0 0 8px', fontSize:22, color:C.text, letterSpacing:'-0.03em' }}>Ajuda da plataforma</h3>
-            <p style={{ margin:'0 0 10px', color:C.textSub, fontSize:14, lineHeight:1.7, maxWidth:680 }}>
-              Use este canal para tirar dúvidas sobre cadastros, lançamentos financeiros, metas, relatórios e rotinas do SurgiMetrics.
-            </p>
-            <p style={{ margin:0, color:C.textDim, fontSize:13, lineHeight:1.7, maxWidth:680 }}>
-              Para agilizar o atendimento, descreva a tela em que está, o que tentou fazer e, se possível, envie um print do erro.
-            </p>
-          </div>
-
-          <a
-            href={whatsappSupportLink}
-            target="_blank"
-            rel="noreferrer"
-            style={{
-              display:'inline-flex',
-              alignItems:'center',
-              justifyContent:'center',
-              padding:'10px 18px',
-              borderRadius:10,
-              border:'none',
-              background:C.accent,
-              color:'#fff',
-              fontSize:13,
-              fontWeight:600,
-              textDecoration:'none',
-              whiteSpace:'nowrap',
-              fontFamily:'inherit',
-            }}
-          >
-            Falar com o suporte no WhatsApp
-          </a>
-        </div>
-      </Card>
-
-      <BrowserDataRecovery />
     </div>
-  )
-}
-
-// Recuperação de dados presos no localStorage DESTE navegador (blindagem Fase 2).
-// Importa para a nuvem por merge (só adiciona o que falta; nunca apaga).
-function BrowserDataRecovery() {
-  const { user } = useAuth()
-  const { ownerId } = useUserRole()
-  const [running, setRunning] = useState(false)
-  const [result, setResult] = useState(null)
-  const [err, setErr] = useState('')
-
-  const run = async () => {
-    if (running) return
-    setRunning(true); setErr(''); setResult(null)
-    try {
-      const res = await forceImportBrowserData(user, ownerId || user?.id)
-      if (res.error) { setErr(res.error) }
-      else {
-        setResult(res.message)
-        // Importou algo: recarrega para a tela refletir os dados trazidos (e o baseline resync).
-        if (res.imported > 0) setTimeout(() => { try { window.location.reload() } catch { /* ignore */ } }, 1500)
-      }
-    } catch (e) {
-      setErr(e?.message || 'Falha ao importar os dados deste navegador.')
-    } finally {
-      setRunning(false)
-    }
-  }
-
-  return (
-    <Card style={{ maxWidth:920 }}>
-      <div style={{ fontSize:11, color:C.textSub, fontWeight:700, textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:8 }}>Recuperação</div>
-      <h3 style={{ margin:'0 0 8px', fontSize:22, color:C.text, letterSpacing:'-0.03em' }}>Importar dados deste navegador</h3>
-      <p style={{ margin:'0 0 14px', color:C.textSub, fontSize:14, lineHeight:1.7, maxWidth:680 }}>
-        Se você cadastrou lançamentos antigos neste computador/navegador e eles não aparecem, clique abaixo para
-        sincronizá-los com a plataforma. Apenas <strong>adiciona</strong> o que estiver faltando — nunca apaga nem
-        sobrescreve o que já está salvo. Rode no mesmo navegador onde cadastrou.
-      </p>
-      <div style={{ display:'flex', alignItems:'center', gap:12, flexWrap:'wrap' }}>
-        <Btn onClick={run} disabled={running}>{running ? 'Importando…' : 'Importar deste navegador'}</Btn>
-        {result && <span style={{ color:C.green, fontSize:13, fontWeight:600 }}>{result}</span>}
-        {err && <span style={{ color:C.red, fontSize:13, fontWeight:600 }}>{err}</span>}
-      </div>
-    </Card>
   )
 }
 
