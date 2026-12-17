@@ -105,6 +105,15 @@ test('lista recebíveis em aberto por paciente, descrição e valor da parcela',
   expect(result.items[0]).toMatchObject({ sourceId:'c1', installmentNumber:2, amount:66.66, dueDate:'2026-12-13' })
 })
 
+test('ações financeiras de despesa exigem confirmação antes de gravar', () => {
+  const result = executeAgendaTool('create_expense', {
+    description:'Material cirúrgico', category:'materiais', amount:1200, due_date:'2026-12-20', competence_date:'2026-12-17',
+    payment_date:null, payment_method:'pix', status:'aberto', supplier_name:null, financial_account_id:null, confirmation_token:null,
+  }, {}, '2026-12-17')
+  expect(result).toMatchObject({ action:'create_expense', confirmationRequired:true, status:'pending_confirmation' })
+  expect(result.details.amount).toBe(1200)
+})
+
 test('financeiro da agenda calcula sinal, saldo, misto e parcelas', () => {
   const surgery = normalizeAgendaFinancial({
     total_value:10000, signal_amount:2000, signal_date:'2026-12-10', signal_payment_method:'pix',

@@ -13,6 +13,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Added
 
+- Assistente financeiro: novas tools para localizar despesas e preparar criação, correção e cancelamento reversível com confirmação explícita.
+
 - Assistente financeiro: primeira ação de escrita para registrar recebimentos totais ou parciais por paciente, cirurgia/consulta e parcela, sempre com confirmação explícita (`api/_lib/financialAssistant.js`, `api/financial-assistant.js`, `src/components/CopilotWidget.jsx`).
 - E2E: valida que o recebimento não é executado antes da confirmação e que a baixa atualiza a conta com valor, data e método corretos (`tests/e2e/ai-agenda-actions.spec.js`).
 - Assistente de agenda: busca procedimentos por nome ou parte do nome e permite cadastrar um procedimento ausente somente após confirmação explícita (`api/_lib/financialAssistant.js`, `api/financial-assistant.js`, `src/components/CopilotWidget.jsx`).

@@ -16,9 +16,9 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const AGENDA_TOOL_NAMES = new Set([
   'get_schedule', 'get_available_slots', 'get_upcoming_appointments', 'get_schedule_conflicts', 'get_patient_schedule', 'search_procedures',
-  'create_appointment', 'reschedule_appointment', 'cancel_appointment', 'register_receipt', 'block_schedule_time', 'confirm_appointment', 'send_appointment_reminder',
+  'create_appointment', 'reschedule_appointment', 'cancel_appointment', 'register_receipt', 'create_expense', 'update_expense', 'cancel_expense', 'block_schedule_time', 'confirm_appointment', 'send_appointment_reminder',
 ])
-const AGENDA_WRITABLE_ACTIONS = new Set(['create_appointment', 'reschedule_appointment', 'cancel_appointment', 'register_receipt'])
+const AGENDA_WRITABLE_ACTIONS = new Set(['create_appointment', 'reschedule_appointment', 'cancel_appointment', 'register_receipt', 'create_expense', 'update_expense', 'cancel_expense'])
 
 export const FINANCIAL_ASSISTANT_TOOLS = [
   ...agendaTools(),
@@ -93,6 +93,19 @@ export const FINANCIAL_ASSISTANT_TOOLS = [
       limit:{ type:'integer', minimum:1, maximum:50, description:'Máximo de recebíveis.' },
     },
     ['patient_name', 'source_type', 'description_query', 'amount', 'due_start', 'due_end', 'limit'],
+  ),
+  tool(
+    'get_expense_candidates',
+    'Lista despesas para localizar um lançamento antes de corrigir ou cancelar.',
+    {
+      description_query:{ type:['string', 'null'], description:'Descrição ou fornecedor mencionado.' },
+      category:{ type:['string', 'null'], description:'Categoria da despesa.' },
+      status:{ type:'string', enum:['all', 'aberto', 'pago', 'cancelado'], description:'Status do lançamento.' },
+      start_date:{ type:['string', 'null'], description:'Vencimento inicial YYYY-MM-DD.' },
+      end_date:{ type:['string', 'null'], description:'Vencimento final YYYY-MM-DD.' },
+      limit:{ type:'integer', minimum:1, maximum:50, description:'Máximo de despesas.' },
+    },
+    ['description_query', 'category', 'status', 'start_date', 'end_date', 'limit'],
   ),
   tool(
     'get_goal_progress',
@@ -171,6 +184,9 @@ function agendaActionTools() {
   return [
     tool('create_appointment', 'Prepara ou confirma a criação de um compromisso e seus dados financeiros. Para cirurgia, informe procedure_name; o servidor localiza o ID no catálogo. Se não existir, só use create_procedure_if_missing depois de perguntar e obter confirmação do usuário. Nunca grava sem confirmation_token.', { appointment_type:{ type:'string', enum:['consultation', 'surgery'] }, date:dateProperty('Data.'), start_time:{ type:'string', description:'Horário HH:MM.' }, duration_minutes:{ type:'integer', minimum:15, maximum:720 }, patient_name:{ type:'string' }, consultation_type:{ type:['string', 'null'] }, procedure_id:{ type:['string', 'null'], description:'ID do procedimento quando já conhecido.' }, procedure_name:{ type:['string', 'null'], description:'Nome do procedimento do catálogo, por exemplo Mastopexia.' }, create_procedure_if_missing:{ type:'boolean', description:'Cria o procedimento com confirmação explícita quando não há correspondência no catálogo.' }, notes:{ type:['string', 'null'] }, financial:agendaFinancialSchema(), ...confirmation }, ['appointment_type', 'date', 'start_time', 'duration_minutes', 'patient_name', 'consultation_type', 'procedure_id', 'procedure_name', 'create_procedure_if_missing', 'notes', 'financial', 'confirmation_token']),
     tool('register_receipt', 'Prepara o registro de um recebimento total ou parcial em uma conta a receber. Primeiro use get_open_receivables para localizar o título; depois informe source_id, a parcela e o valor. Nunca grava sem confirmação explícita.', { patient_name:{ type:['string', 'null'] }, source_type:{ type:['string', 'null'], enum:['surgery', 'consultation', 'product_sale', 'extra_revenue', null] }, source_id:{ type:['string', 'null'] }, reference_date:{ type:['string', 'null'], description:'Data da cirurgia ou consulta usada como filtro adicional.' }, installment_number:{ type:['integer', 'null'], minimum:1 }, amount:{ type:'number', minimum:0 }, received_date:dateProperty('Data real do recebimento.'), payment_method:{ type:'string', enum:['pix', 'cartao', 'dinheiro', 'boleto', 'transferencia'] }, fees_amount:{ type:'number', minimum:0 }, interest_amount:{ type:'number', minimum:0 }, discount_amount:{ type:'number', minimum:0 }, ...confirmation }, ['patient_name', 'source_type', 'source_id', 'reference_date', 'installment_number', 'amount', 'received_date', 'payment_method', 'fees_amount', 'interest_amount', 'discount_amount', 'confirmation_token']),
+    tool('create_expense', 'Prepara ou confirma a criação de uma despesa. Nunca grava sem confirmação explícita.', { description:{ type:'string' }, category:{ type:'string' }, amount:{ type:'number', minimum:0.01 }, due_date:dateProperty('Vencimento.'), competence_date:dateProperty('Competência.'), payment_date:{ type:['string', 'null'], description:'Data do pagamento YYYY-MM-DD.' }, payment_method:{ type:['string', 'null'], enum:['pix', 'cartao', 'dinheiro', 'boleto', 'transferencia', null] }, status:{ type:'string', enum:['aberto', 'pago'] }, supplier_name:{ type:['string', 'null'] }, financial_account_id:{ type:['string', 'null'] }, confirmation_token:confirmation.confirmation_token }, ['description', 'category', 'amount', 'due_date', 'competence_date', 'payment_date', 'payment_method', 'status', 'supplier_name', 'financial_account_id', 'confirmation_token']),
+    tool('update_expense', 'Prepara ou confirma a correção de uma despesa existente. Primeiro use get_expense_candidates quando o ID não estiver claro. Nunca grava sem confirmação explícita.', { expense_id:{ type:'string' }, description:{ type:['string', 'null'] }, category:{ type:['string', 'null'] }, amount:{ type:['number', 'null'], minimum:0.01 }, due_date:{ type:['string', 'null'] }, competence_date:{ type:['string', 'null'] }, payment_date:{ type:['string', 'null'] }, payment_method:{ type:['string', 'null'], enum:['pix', 'cartao', 'dinheiro', 'boleto', 'transferencia', null] }, status:{ type:['string', 'null'], enum:['aberto', 'pago', 'cancelado', null] }, supplier_name:{ type:['string', 'null'] }, confirmation_token:confirmation.confirmation_token }, ['expense_id', 'description', 'category', 'amount', 'due_date', 'competence_date', 'payment_date', 'payment_method', 'status', 'supplier_name', 'confirmation_token']),
+    tool('cancel_expense', 'Prepara ou confirma o cancelamento reversível de uma despesa. Nunca apaga fisicamente nem grava sem confirmação explícita.', { expense_id:{ type:'string' }, reason:{ type:['string', 'null'] }, confirmation_token:confirmation.confirmation_token }, ['expense_id', 'reason', 'confirmation_token']),
     tool('reschedule_appointment', 'Prepara ou confirma o reagendamento de um compromisso. Nunca grava sem confirmation_token.', { appointment_id:{ type:'string' }, date:dateProperty('Nova data.'), start_time:{ type:'string' }, duration_minutes:{ type:['integer', 'null'], minimum:15, maximum:720 }, ...confirmation }, ['appointment_id', 'date', 'start_time', 'duration_minutes', 'confirmation_token']),
     tool('cancel_appointment', 'Prepara ou confirma o cancelamento de um compromisso. Nunca grava sem confirmation_token.', { appointment_id:{ type:'string' }, reason:{ type:['string', 'null'] }, ...confirmation }, ['appointment_id', 'reason', 'confirmation_token']),
     tool('block_schedule_time', 'Prepara ou confirma o bloqueio de um horário. Nunca grava sem confirmation_token.', { date:dateProperty('Data.'), start_time:{ type:'string' }, duration_minutes:{ type:'integer', minimum:15, maximum:720 }, reason:{ type:'string' }, ...confirmation }, ['date', 'start_time', 'duration_minutes', 'reason', 'confirmation_token']),
@@ -441,7 +457,7 @@ export async function fetchFinancialData(supabase, userId) {
     ['product_sales', 'id,product_id,quantity,unit_value,total_value,sale_date,competence_date,due_date,received_date,payment_method,status,archived_at'],
     ['product_purchases', 'id,product_id,quantity,total_value,purchase_date,archived_at'],
     ['extra_revenues', 'id,category,value,date,archived_at'],
-    ['expenses', 'id,category,value,due_date,payment_date,status,archived_at'],
+    ['expenses', 'id,description,category,value,due_date,competence_date,payment_date,payment_method,supplier_id,status,archived_at'],
     ['assets', 'id,category,value,archived_at'],
     ['liabilities', 'id,category,value,archived_at'],
     ['goals', 'id,name,metric,target,period,due_date,archived_at'],
@@ -590,6 +606,9 @@ export async function executeAgendaAction(supabase, userId, action, details = {}
   if (!userId) throw new AssistantError(401, 'SESSION_REQUIRED', 'Sessão obrigatória.')
   if (name === 'create_appointment') return createAgendaAppointment(supabase, userId, details)
   if (name === 'register_receipt') return registerReceipt(supabase, userId, details)
+  if (name === 'create_expense') return createExpense(supabase, userId, details)
+  if (name === 'update_expense') return updateExpense(supabase, userId, details)
+  if (name === 'cancel_expense') return cancelExpense(supabase, userId, details)
 
   const parsed = parseAppointmentId(details.appointment_id)
   if (!parsed) throw new AssistantError(400, 'INVALID_APPOINTMENT', 'Compromisso inválido.')
@@ -723,6 +742,90 @@ async function syncReceiptLedger(supabase, userId, sourceType, sourceId, install
     updated_at:new Date().toISOString(),
   }).eq('id', entry.id).eq('user_id', userId)
   if (updateEntryError) throw new AssistantError(503, 'RECEIPT_LEDGER_WRITE_FAILED', 'O recebimento foi salvo, mas não foi possível atualizar o status da conta financeira.')
+}
+
+function expenseFields(details) {
+  const status = details.status === 'pago' ? 'pago' : 'aberto'
+  const dueDate = String(details.due_date || '').trim()
+  const competenceDate = String(details.competence_date || dueDate).trim()
+  const paymentDate = String(details.payment_date || '').trim()
+  const method = ['pix', 'cartao', 'dinheiro', 'boleto', 'transferencia'].includes(details.payment_method) ? details.payment_method : null
+  const amount = Number(details.amount)
+  if (!String(details.description || '').trim() || !String(details.category || '').trim()) throw new AssistantError(400, 'INVALID_EXPENSE_DETAILS', 'Informe descrição e categoria da despesa.')
+  if (!Number.isFinite(amount) || amount <= 0) throw new AssistantError(400, 'INVALID_EXPENSE_AMOUNT', 'O valor da despesa precisa ser maior que zero.')
+  if (!DATE_PATTERN.test(dueDate) || !DATE_PATTERN.test(competenceDate) || (paymentDate && !DATE_PATTERN.test(paymentDate))) throw new AssistantError(400, 'INVALID_EXPENSE_DATE', 'Informe datas válidas para a despesa.')
+  if (status === 'pago' && !paymentDate) throw new AssistantError(400, 'PAYMENT_DATE_REQUIRED', 'Uma despesa paga precisa ter a data de pagamento.')
+  return { description:String(details.description).trim(), category:String(details.category).trim(), amount, dueDate, competenceDate, paymentDate:status === 'pago' ? paymentDate : null, paymentMethod:method, status }
+}
+
+async function syncExpenseLedger(supabase, userId, row) {
+  const status = row.status === 'cancelado' ? 'canceled' : row.status === 'pago' ? 'paid' : 'pending'
+  const { data:entry, error:entryError } = await supabase.from('financial_entries').upsert({
+    user_id:userId, direction:'payable', source_type:'expense', source_id:row.id, source_component:'revenue', description:row.description,
+    party_type:'supplier', party_name_snapshot:row.description, category:row.category, competence_date:row.competence_date, issue_date:row.due_date,
+    total_amount:row.value, status, archived_at:null, updated_at:new Date().toISOString(),
+  }, { onConflict:'user_id,source_type,source_id,source_component' }).select('id').single()
+  if (entryError) { if (isOptionalLedgerSchemaError(entryError)) return; throw new AssistantError(503, 'EXPENSE_LEDGER_WRITE_FAILED', 'A despesa foi salva, mas o título financeiro não pôde ser sincronizado.') }
+  const { error:installmentError } = await supabase.from('financial_installments').upsert({
+    user_id:userId, financial_entry_id:entry.id, installment_number:1, source_installment_number:1, amount:row.value,
+    paid_amount:row.status === 'pago' ? row.value : 0, due_date:row.due_date, settlement_date:row.status === 'pago' ? row.payment_date : null,
+    payment_method:row.payment_method, status, archived_at:null, updated_at:new Date().toISOString(),
+  }, { onConflict:'financial_entry_id,installment_number' })
+  if (installmentError && !isOptionalLedgerSchemaError(installmentError)) throw new AssistantError(503, 'EXPENSE_LEDGER_WRITE_FAILED', 'A despesa foi salva, mas a parcela financeira não pôde ser sincronizada.')
+}
+
+async function createExpense(supabase, userId, details) {
+  const fields = expenseFields(details)
+  const supplierId = await resolveSupplierId(supabase, userId, details.supplier_name)
+  const { data, error } = await supabase.from('expenses').insert({
+    user_id:userId, description:fields.description, category:fields.category, value:fields.amount, due_date:fields.dueDate,
+    competence_date:fields.competenceDate, payment_date:fields.paymentDate, payment_method:fields.paymentMethod, status:fields.status,
+    supplier_id:supplierId,
+    financial_account_id:details.financial_account_id || null,
+  }).select('id').single()
+  if (error || !data) throw new AssistantError(503, 'EXPENSE_WRITE_FAILED', 'Não foi possível criar a despesa.')
+  await syncExpenseLedger(supabase, userId, { id:data.id, description:fields.description, category:fields.category, value:fields.amount, due_date:fields.dueDate, competence_date:fields.competenceDate, payment_date:fields.paymentDate, payment_method:fields.paymentMethod, status:fields.status })
+  return { executed:true, action:'create_expense', recordId:data.id, amount:fields.amount, status:fields.status }
+}
+
+async function updateExpense(supabase, userId, details) {
+  if (!UUID_PATTERN.test(String(details.expense_id || ''))) throw new AssistantError(400, 'INVALID_EXPENSE_ID', 'Despesa inválida.')
+  const patch = {}
+  if (details.description != null) patch.description = String(details.description).trim()
+  if (details.category != null) patch.category = String(details.category).trim()
+  if (details.amount != null) { const amount = Number(details.amount); if (!Number.isFinite(amount) || amount <= 0) throw new AssistantError(400, 'INVALID_EXPENSE_AMOUNT', 'O valor da despesa precisa ser maior que zero.'); patch.value = amount }
+  if (details.due_date != null) patch.due_date = String(details.due_date)
+  if (details.competence_date != null) patch.competence_date = String(details.competence_date)
+  if (details.payment_date != null) patch.payment_date = details.payment_date || null
+  if (details.payment_method != null) patch.payment_method = details.payment_method || null
+  if (details.status != null) patch.status = details.status
+  if (details.supplier_name != null) patch.supplier_id = await resolveSupplierId(supabase, userId, details.supplier_name)
+  if (!Object.keys(patch).length) throw new AssistantError(400, 'EMPTY_EXPENSE_UPDATE', 'Informe pelo menos um campo para corrigir.')
+  const { data, error } = await supabase.from('expenses').update(patch).eq('id', details.expense_id).eq('user_id', userId).is('archived_at', null).select('id,description,category,value,due_date,competence_date,payment_date,payment_method,status').maybeSingle()
+  if (error || !data) throw new AssistantError(error ? 503 : 404, error ? 'EXPENSE_WRITE_FAILED' : 'EXPENSE_NOT_FOUND', error ? 'Não foi possível corrigir a despesa.' : 'Despesa não encontrada.')
+  await syncExpenseLedger(supabase, userId, data)
+  return { executed:true, action:'update_expense', recordId:data.id, amount:Number(data.value || 0), status:data.status }
+}
+
+async function resolveSupplierId(supabase, userId, supplierName) {
+  const name = String(supplierName || '').trim()
+  if (!name) return null
+  const { data, error } = await supabase.from('suppliers').select('id,name').eq('user_id', userId).ilike('name', name).is('archived_at', null).limit(5)
+  if (error) {
+    if (isOptionalLedgerSchemaError(error)) return null
+    throw new AssistantError(503, 'SUPPLIER_LOOKUP_FAILED', 'Não foi possível localizar o fornecedor.')
+  }
+  if (!data?.length) throw new AssistantError(404, 'SUPPLIER_NOT_FOUND', `Não encontrei o fornecedor “${name}”.`)
+  if (data.length > 1) throw new AssistantError(409, 'SUPPLIER_AMBIGUOUS', `Encontrei mais de um fornecedor com o nome “${name}”.`)
+  return data[0].id
+}
+
+async function cancelExpense(supabase, userId, details) {
+  if (!UUID_PATTERN.test(String(details.expense_id || ''))) throw new AssistantError(400, 'INVALID_EXPENSE_ID', 'Despesa inválida.')
+  const { data, error } = await supabase.from('expenses').update({ status:'cancelado', archived_at:new Date().toISOString() }).eq('id', details.expense_id).eq('user_id', userId).is('archived_at', null).select('id,description,category,value,due_date,competence_date,payment_date,payment_method,status').maybeSingle()
+  if (error || !data) throw new AssistantError(error ? 503 : 404, error ? 'EXPENSE_WRITE_FAILED' : 'EXPENSE_NOT_FOUND', error ? 'Não foi possível cancelar a despesa.' : 'Despesa não encontrada.')
+  await supabase.from('financial_entries').update({ status:'canceled', archived_at:new Date().toISOString(), updated_at:new Date().toISOString() }).eq('user_id', userId).eq('source_type', 'expense').eq('source_id', data.id).eq('source_component', 'revenue')
+  return { executed:true, action:'cancel_expense', recordId:data.id, status:'cancelado' }
 }
 
 async function createAgendaAppointment(supabase, userId, details) {
@@ -960,6 +1063,18 @@ export function mapFinancialRows(rows = {}) {
       paymentDate:item.payment_date || '',
       status:item.status || 'aberto',
     })),
+    expenseCandidates:activeRows('expenses').map(item => ({
+      id:item.id,
+      description:item.description || '',
+      category:item.category || 'outros',
+      amount:number(item.value),
+      dueDate:item.due_date || '',
+      competenceDate:item.competence_date || item.due_date || '',
+      paymentDate:item.payment_date || '',
+      paymentMethod:item.payment_method || '',
+      status:item.status || 'aberto',
+      supplierName:item.supplier_name || item.supplier || '',
+    })),
     assets:activeRows('assets').map(item => ({
       id:item.id,
       name:'',
@@ -1026,6 +1141,8 @@ export function executeFinancialTool(name, rawArgs, data, currentDate = saoPaulo
       return getOpenObligations(data, args, currentDate)
     case 'get_open_receivables':
       return getOpenReceivables(data, args)
+    case 'get_expense_candidates':
+      return getExpenseCandidates(data, args)
     case 'get_goal_progress':
       return getGoalProgress(data, args)
     case 'get_forecast':
@@ -1246,6 +1363,25 @@ function getOpenReceivables(data, args) {
     total:money(filtered.reduce((sum, item) => sum + Number(item.amount || 0), 0)),
     recordCount:filtered.length,
   }
+}
+
+function getExpenseCandidates(data, args) {
+  const query = foldAgendaText(args.description_query)
+  const category = foldAgendaText(args.category)
+  const status = args.status === 'aberto' || args.status === 'pago' || args.status === 'cancelado' ? args.status : 'all'
+  const start = args.start_date ? String(args.start_date) : null
+  const end = args.end_date ? String(args.end_date) : null
+  if (start && !DATE_PATTERN.test(start)) throw new AssistantError(400, 'INVALID_EXPENSE_START', 'A data inicial precisa estar no formato YYYY-MM-DD.')
+  if (end && !DATE_PATTERN.test(end)) throw new AssistantError(400, 'INVALID_EXPENSE_END', 'A data final precisa estar no formato YYYY-MM-DD.')
+  const filtered = (data.expenseCandidates || [])
+    .filter(item => status === 'all' || item.status === status)
+    .filter(item => !query || foldAgendaText(`${item.description} ${item.supplierName}`).includes(query))
+    .filter(item => !category || foldAgendaText(item.category).includes(category))
+    .filter(item => !start || String(item.dueDate || '') >= start)
+    .filter(item => !end || String(item.dueDate || '') <= end)
+    .sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || '')))
+  const limit = boundedInteger(args.limit, 20, 1, 50)
+  return { items:filtered.slice(0, limit), recordCount:filtered.length }
 }
 
 function getGoalProgress(data, args) {
