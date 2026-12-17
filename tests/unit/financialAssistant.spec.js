@@ -131,6 +131,23 @@ test('ações de agenda exigem confirmação e não gravam diretamente', () => {
   expect(result).toMatchObject({ action:'create_appointment', confirmationRequired:true, status:'pending_confirmation' })
 })
 
+test('lembrete e confirmação de agenda ficam disponíveis após preparação', () => {
+  const reminder = executeAgendaTool('send_appointment_reminder', {
+    appointment_id:'consultation:9f8c7b6a-1234-4abc-8def-1234567890ab',
+    channel:'whatsapp',
+    message:'Olá, Ana! Confirmamos sua consulta amanhã às 15h.',
+    whatsapp_number_id:null,
+    confirmation_token:null,
+  }, {}, '2026-12-17')
+  expect(reminder).toMatchObject({ action:'send_appointment_reminder', available:true, confirmationRequired:true, status:'pending_confirmation' })
+
+  const confirmation = executeAgendaTool('confirm_appointment', {
+    appointment_id:'consultation:9f8c7b6a-1234-4abc-8def-1234567890ab',
+    confirmation_token:null,
+  }, {}, '2026-12-17')
+  expect(confirmation).toMatchObject({ action:'confirm_appointment', available:true, confirmationRequired:true, status:'pending_confirmation' })
+})
+
 test('registro de recebimento exige confirmação e preserva o valor informado', () => {
   const result = executeAgendaTool('register_receipt', { patient_name:'Ana Costa', source_type:'surgery', source_id:null, reference_date:null, installment_number:null, amount:5000, received_date:'2026-12-16', payment_method:'pix', fees_amount:0, interest_amount:0, discount_amount:0, confirmation_token:null }, {}, '2026-12-16')
   expect(result).toMatchObject({ action:'register_receipt', confirmationRequired:true, status:'pending_confirmation' })

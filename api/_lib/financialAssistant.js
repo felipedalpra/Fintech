@@ -21,7 +21,13 @@ const AGENDA_TOOL_NAMES = new Set([
   'get_schedule', 'get_available_slots', 'get_upcoming_appointments', 'get_schedule_conflicts', 'get_patient_schedule', 'search_procedures', 'get_crm_opportunities',
   'create_appointment', 'reschedule_appointment', 'cancel_appointment', 'register_receipt', 'mark_installment_paid', 'reverse_receipt', 'create_expense', 'update_expense', 'cancel_expense', 'move_opportunity_stage', 'create_followup_task', 'block_schedule_time', 'confirm_appointment', 'send_appointment_reminder',
 ])
-const AGENDA_WRITABLE_ACTIONS = new Set(['create_appointment', 'reschedule_appointment', 'cancel_appointment', 'register_receipt', 'mark_installment_paid', 'reverse_receipt', 'create_expense', 'update_expense', 'cancel_expense', 'move_opportunity_stage', 'create_followup_task'])
+const AGENDA_WRITABLE_ACTIONS = new Set([
+  'create_appointment', 'reschedule_appointment', 'cancel_appointment',
+  'block_schedule_time', 'confirm_appointment', 'send_appointment_reminder',
+  'register_receipt', 'mark_installment_paid', 'reverse_receipt',
+  'create_expense', 'update_expense', 'cancel_expense',
+  'move_opportunity_stage', 'create_followup_task',
+])
 
 export const FINANCIAL_ASSISTANT_TOOLS = [
   ...agendaTools(),
