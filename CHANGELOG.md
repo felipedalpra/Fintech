@@ -64,6 +64,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Memed: o vínculo de profissional agora tenta as variações normalizadas do CRM com UF, aceitando entradas como `24638rs`, `24638 RS` e `24638/RS`; antes a consulta era enviada literalmente e podia não localizar uma conta existente (`api/_lib/memed.js`, `tests/unit/memedIntegration.spec.js`).
+
 - WhatsApp no modo claro: corrigido o contraste da inbox em alertas, filtros, saúde dos números, lista de conversas, cabeçalho do atendimento, etiquetas, mensagens e composer; os valores fixos do tema escuro deixavam textos praticamente invisíveis. Incluído E2E de legibilidade do tema claro (`src/components/WhatsAppInbox.css`, `tests/e2e/whatsapp-inbox.spec.js`).
 
 - Histórico de envios WhatsApp: removida a relação embutida ambígua com os números da clínica; a tela agora carrega os números por ID e volta a listar os envios mesmo quando existem chaves estrangeiras históricas duplicadas.

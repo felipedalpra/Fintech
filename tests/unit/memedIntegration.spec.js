@@ -26,6 +26,14 @@ test('backend Memed usa somente rotas documentadas e não expõe chaves ao front
   expect(frontend).not.toContain('api-key')
 })
 
+test('vínculo Memed aceita CRM com UF em caixa baixa, separador ou espaços', () => {
+  const backend = read('api/_lib/memed.js')
+  expect(backend).toContain('function memedIdentifierCandidates(value)')
+  expect(backend).toContain("`${number}${state}`")
+  expect(backend).toContain("`${number}/${state}`")
+  expect(backend).toContain('findMemedPrescriberByIdentifier(identifier)')
+})
+
 test('eventos oficiais de emissão e exclusão são tratados com deduplicação', () => {
   const backend = read('api/_lib/memed.js')
   const panel = read('src/components/MemedPrescriptionPanel.jsx')

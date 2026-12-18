@@ -90,6 +90,37 @@ export async function findMemedPrescriber(identifier) {
   return { id:data.id || null, ...attributes }
 }
 
+function memedIdentifierCandidates(value) {
+  const raw = String(value || '').trim()
+  if (!raw) return []
+  const normalized = raw.replace(/\s+/g, '').toUpperCase()
+  const registration = normalized.match(/^(?:CRM)?(\d+)[-\/]?([A-Z]{2})$/)
+  if (!registration) return [...new Set([normalized, raw])]
+  const [, number, state] = registration
+  return [...new Set([
+    `${number}${state}`,
+    `${number}/${state}`,
+    normalized,
+    raw,
+  ])]
+}
+
+async function findMemedPrescriberByIdentifier(value) {
+  const candidates = memedIdentifierCandidates(value)
+  let lastError = null
+  for (const identifier of candidates) {
+    try {
+      const prescriber = await findMemedPrescriber(identifier)
+      if (prescriber?.token) return prescriber
+    } catch (error) {
+      lastError = error
+      if (error?.publicCode !== 'MEMED_PROVIDER_REJECTED') throw error
+    }
+  }
+  if (lastError) throw lastError
+  return null
+}
+
 async function findLinkedMemedPrescriber(linked) {
   const identifiers = [...new Set([linked?.external_id]
     .map(value => String(value || '').trim())
@@ -283,7 +314,7 @@ export async function memedPrescriberAction(req) {
   if (action === 'link') {
     const identifier = String(req.body?.identifier || '').trim()
     if (!identifier || identifier.length > 255) throw integrationError('Informe CPF, external ID ou registro profissional + UF.', 422, 'MEMED_IDENTIFIER_REQUIRED')
-    const prescriber = await findMemedPrescriber(identifier)
+    const prescriber = await findMemedPrescriberByIdentifier(identifier)
     if (!prescriber?.token) throw integrationError('A Memed não retornou um token válido para este prescritor.', 502, 'MEMED_TOKEN_MISSING')
     const externalId = String(prescriber.external_id || identifier)
     const { data, error } = await admin.from('memed_prescribers').upsert({
