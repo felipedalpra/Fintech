@@ -295,7 +295,7 @@ export function validateAssistantPayload(body) {
 
 const PLATFORM_SCOPE_PATTERN = /\b(?:surgimetrics|agenda|consulta|consultas|cirurgia|cirurgias|paciente|pacientes|crm|funil|procedimento|procedimentos|orçamento|orcamento|reserva|pré[- ]?operatório|pre[- ]?operatorio|financeiro|finanças|financas|receita|receitas|despesa|despesas|contas?\s+a\s+(?:receber|pagar)|parcela|parcelas|recebimento|recebimentos|pagamento|pagamentos|caixa|lucro|margem|relatório|relatorio|relatórios|relatorios|prescrição|prescricao|prontuário|prontuario|anamnese|exame|exames|whatsapp|lembrete|lembretes|cobrança|cobranca|follow[- ]?up|configuração|configuracao|memed|estoque|produto|produtos|meta|metas|vendas|compras|evolução clínica|evolucao clinica|compromisso|compromissos|horário|horario|disponibilidade)\b/i
 const CODE_REQUEST_PATTERN = /\b(?:python|javascript|typescript|sql|html|css|programa(?:r|ção|cao)?|script|c[oó]digo[- ]?fonte|fun[cç][aã]o\s+em)\b/i
-const GREETING_ONLY_PATTERN = /^(?:(?:oi|olá|ola|bom dia|boa tarde|boa noite|tudo bem|como você está|como voce esta|obrigad[oa]|valeu|até logo|ate logo|tchau|agradeço|agradeco)[\s,!.?]*)+$/i
+const GREETING_ONLY_PATTERN = /^(?:(?:oi|olá|ola)(?:\s+(?:coruja|assistente|copiloto|cfo))?|bom dia|boa tarde|boa noite|tudo bem|tudo certo|como você está|como voce esta|obrigad[oa]|valeu|até logo|ate logo|tchau|agradeço|agradeco)(?:\s*,?\s*(?:tudo bem|tudo certo|como você está|como voce esta))?[\s,!.?]*$/i
 
 /** Define o limite de atuação antes de qualquer chamada ao modelo ou tool. */
 export function classifyAssistantRequest(question = '') {

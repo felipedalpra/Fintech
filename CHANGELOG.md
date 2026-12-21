@@ -76,6 +76,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Copiloto financeiro: saudações com vocativo, como “Oi coruja” e “Olá assistente”, deixam de cair no bloqueio de escopo (`api/_lib/financialAssistant.js`, `tests/unit/financialAssistant.spec.js`).
+
 - Copiloto financeiro: a tabela exportável do resumo mensal agora inclui os indicadores principais (receita, despesas, lucro, margem, caixa realizado e saldo projetado), além das despesas por categoria.
 
 - Copiloto financeiro: o funil comercial agora inclui o valor estimado total por etapa, além da quantidade de oportunidades, usando o valor cadastrado no CRM.
