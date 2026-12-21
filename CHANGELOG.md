@@ -9,6 +9,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Memed: a consulta do histórico agora inicia com uma janela de 10 anos, aceita coleções JSON:API em diferentes formatos e informa quando existem prescrições fora do período selecionado, evitando o diagnóstico enganoso de histórico vazio.
+
 - Memed: a conta vinculada ao Owner agora é compartilhada por todos os usuários com acesso clínico; o prescritor da clínica permanece como autor da receita e o usuário que iniciou a emissão continua registrado internamente.
 
 - WhatsApp: áudios recebidos que falham temporariamente ao serem baixados da Evolution agora retornam automaticamente para a fila, com limite de tentativas, processamento periódico pelo GitHub Actions e estado visual de recuperação no Inbox (`api/whatsapp.js`, `.github/workflows/whatsapp-automations.yml`, `src/components/WhatsAppInbox.jsx`, `tests/e2e/whatsapp-media.spec.js`).
