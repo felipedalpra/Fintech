@@ -27,6 +27,16 @@ test('inbox renderiza imagem, áudio e documento recebidos', async ({ page }) =>
   await expect(page.getByText('Oi, tudo bem?')).toBeVisible()
 })
 
+test('áudio recebido sem URL mostra estado de processamento até a recuperação', async ({ page }) => {
+  const pendingAudio = [{ ...MESSAGES[1], id:'audio-pending', media_url:null }]
+  await page.unroute('**/rest/v1/whatsapp_messages*')
+  await page.route('**/rest/v1/whatsapp_messages*', route => route.fulfill(json(pendingAudio)))
+  await page.goto('/app/inbox')
+  await page.getByText('Ana Paula').first().click()
+  await expect(page.getByText('Áudio recebido — processando…')).toBeVisible()
+  await expect(page.locator('audio')).toHaveCount(0)
+})
+
 test('mídia clínica privada só é aberta por URL assinada autenticada', async ({ page }) => {
   const privateMessage = [{ ...MESSAGES[2], id:'private-1', media_url:'storage://wa-media-inbound/owner/incoming/N1/foto.jpg' }]
   let requestedMessageId = null

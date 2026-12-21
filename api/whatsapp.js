@@ -71,6 +71,7 @@ const INBOUND_MEDIA_PREFIX = `storage://${INBOUND_MEDIA_BUCKET}/`
 const OUTBOUND_MEDIA_BUCKET = 'wa-media'
 const MEDIA_PENDING_MARKER = '[whatsapp-media-pending]'
 const MEDIA_PROCESSING_MARKER = '[whatsapp-media-processing]'
+const MEDIA_QUEUE_MAX_ATTEMPTS = 5
 const DEFAULT_WHATSAPP_WEBHOOK_BASE = 'https://www.surgimetrics.com.br/api/whatsapp?action=webhook'
 const NUMBER_PROVIDER_FIELDS = 'id, user_id, label, phone, active, assigned_user_id, instance_url, api_token, webhook_secret, provider, provider_instance_name, connection_state, connected_at, last_health_at, last_webhook_at, last_webhook_event, webhook_verified_at, archived_at'
 const MESSAGE_IDENTITY_FIELDS = ['is_group', 'chat_name', 'chat_photo', 'sender_name', 'sender_phone', 'sender_lid', 'sender_photo', 'chat_lid', 'contact_phone']
@@ -415,7 +416,18 @@ export async function processWhatsAppMediaQueue({ limit = 20, ownerId = null } =
   if (ownerId) recoveryQuery = recoveryQuery.eq('user_id', ownerId)
   const stale = await recoveryQuery.order('received_at', { ascending: true }).limit(safeLimit)
   if (stale.error) throw stale.error
-  const events = [...(result.data || []), ...(marked.data || []), ...(stale.data || [])]
+  // Falhas de download também precisam voltar para a fila. Antes disso, uma
+  // indisponibilidade temporária da Evolution ou do Storage deixava o áudio
+  // permanentemente sem player até a Evolution reenviar o webhook.
+  let failedQuery = supabase.from('whatsapp_webhook_events')
+    .select('id, whatsapp_number_id, payload, attempts, processing_status, error_message, received_at')
+    .eq('processing_status', 'failed')
+    .lt('attempts', MEDIA_QUEUE_MAX_ATTEMPTS)
+    .gte('received_at', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString())
+  if (ownerId) failedQuery = failedQuery.eq('user_id', ownerId)
+  const failed = await failedQuery.order('received_at', { ascending: true }).limit(safeLimit)
+  if (failed.error) throw failed.error
+  const events = [...(result.data || []), ...(marked.data || []), ...(stale.data || []), ...(failed.data || [])]
     .filter((event, index, rows) => rows.findIndex(candidate => candidate.id === event.id) === index)
 
   const summary = { claimed:0, processed:0, failed:0, skipped:0 }
@@ -432,17 +444,22 @@ export async function processWhatsAppMediaQueue({ limit = 20, ownerId = null } =
         continue
       }
 
+      const nextAttempt = Number(event.attempts || 0) + 1
       const claimed = event.processing_status === 'media_pending'
         ? await supabase.from('whatsapp_webhook_events').update({
-            processing_status:'media_processing', error_message:null, processed_at:null,
+            processing_status:'media_processing', error_message:null, processed_at:null, attempts:nextAttempt,
           }).eq('id', event.id).eq('processing_status', 'media_pending').select('id').maybeSingle()
         : event.error_message === MEDIA_PENDING_MARKER
           ? await supabase.from('whatsapp_webhook_events').update({
-              error_message:MEDIA_PROCESSING_MARKER, processed_at:null,
+              error_message:MEDIA_PROCESSING_MARKER, processed_at:null, attempts:nextAttempt,
             }).eq('id', event.id).eq('processing_status', 'received').eq('error_message', MEDIA_PENDING_MARKER).select('id').maybeSingle()
-          : await supabase.from('whatsapp_webhook_events').update({
-              error_message:MEDIA_PROCESSING_MARKER, processed_at:null,
-            }).eq('id', event.id).eq('processing_status', 'received').is('error_message', null).select('id').maybeSingle()
+          : event.processing_status === 'failed'
+            ? await supabase.from('whatsapp_webhook_events').update({
+                processing_status:'media_processing', error_message:null, processed_at:null, attempts:nextAttempt,
+              }).eq('id', event.id).eq('processing_status', 'failed').lt('attempts', MEDIA_QUEUE_MAX_ATTEMPTS).select('id').maybeSingle()
+            : await supabase.from('whatsapp_webhook_events').update({
+                error_message:MEDIA_PROCESSING_MARKER, processed_at:null, attempts:nextAttempt,
+              }).eq('id', event.id).eq('processing_status', 'received').is('error_message', null).select('id').maybeSingle()
       if (claimed.error || !claimed.data) continue
       summary.claimed += 1
 

@@ -9,6 +9,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- WhatsApp: áudios recebidos que falham temporariamente ao serem baixados da Evolution agora retornam automaticamente para a fila, com limite de tentativas, processamento periódico pelo GitHub Actions e estado visual de recuperação no Inbox (`api/whatsapp.js`, `.github/workflows/whatsapp-automations.yml`, `src/components/WhatsAppInbox.jsx`, `tests/e2e/whatsapp-media.spec.js`).
 - Copiloto financeiro: ampliado o vocabulário de escopo para reconhecer formas naturais como inadimplência, faturamento, pipeline, retorno, rentabilidade, exportação, horários livres e confirmações de agenda (`api/_lib/financialAssistant.js`, `tests/unit/financialAssistant.spec.js`).
 - Copiloto financeiro: corrigida a continuação de resumo mensal para contas a receber por paciente, preservando o período e exibindo paciente, parcela, procedimento, valor, vencimento e status sem repetir o resumo anterior (`api/financial-assistant.js`, `api/_lib/financialAssistant.js`, `tests/unit/financialAssistant.spec.js`).
 - Copiloto financeiro: o guardrail agora reconhece “recebíveis” como consulta financeira válida, inclusive quando filtrada por paciente (`api/_lib/financialAssistant.js`, `tests/unit/financialAssistant.spec.js`).

@@ -900,12 +900,13 @@ export function WhatsAppInbox() {
   function returnToConversationList() { setMobileListOpen(true); setShowEmoji(false) }
   function renderBody(message) {
     const type = message.msg_type || 'text'
-    const fallback = <span className="wa-message-text">{message.body || 'Mídia indisponível'}</span>
+    const pendingLabel = type === 'audio' ? 'Áudio recebido — processando…' : type === 'image' ? 'Imagem recebida — processando…' : type === 'video' ? 'Vídeo recebido — processando…' : type === 'document' ? 'Documento recebido — processando…' : 'Mídia indisponível'
+    const fallback = <span className="wa-message-text">{message.body || pendingLabel}</span>
     if (type === 'image' && message.media_url) return <WhatsAppMedia message={message} fallback={fallback}>{url => <><a href={url} target="_blank" rel="noreferrer"><img src={url} alt={message.body || 'Imagem recebida'} className="wa-media-image" /></a>{message.body && <div className="wa-caption">{message.body}</div>}</>}</WhatsAppMedia>
     if (type === 'audio' && message.media_url) return <WhatsAppMedia message={message} fallback={fallback}>{url => <audio controls src={url} className="wa-media-audio" />}</WhatsAppMedia>
     if (type === 'video' && message.media_url) return <WhatsAppMedia message={message} fallback={fallback}>{url => <><video controls src={url} className="wa-media-image" />{message.body && <div className="wa-caption">{message.body}</div>}</>}</WhatsAppMedia>
     if (type === 'document' && message.media_url) return <WhatsAppMedia message={message} fallback={fallback}>{url => <a href={url} target="_blank" rel="noreferrer" className="wa-document"><span className="wa-document-icon"><Icon name="document" /></span><span><strong>{message.body || 'Documento'}</strong><small>Abrir arquivo</small></span></a>}</WhatsAppMedia>
-    return <span className="wa-message-text">{message.body}</span>
+    return fallback
   }
   if (loading) return <div className="wa-loading"><span className="wa-spinner" />Carregando conversas…</div>
   const activeEmojiGroup = EMOJI_GROUPS.find(group => group.id === emojiGroup) || EMOJI_GROUPS[0]
