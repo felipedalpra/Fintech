@@ -243,6 +243,18 @@ export async function getMemedPrescriptionHistory(token, query = {}) {
   return memedRequest(`prescricoes/${suffix}`, { token })
 }
 
+function memedHistoryCollection(result) {
+  const candidates = [
+    result?.data,
+    result?.data?.data,
+    result?.prescricoes,
+    result?.prescriptions,
+    result?.items,
+    result?.results,
+  ]
+  return candidates.find(value => Array.isArray(value)) || []
+}
+
 function normalizeText(value) {
   return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' ')
 }
@@ -265,8 +277,9 @@ function firstValue(source, keys) {
 }
 
 function memedHistoryRow(row) {
-  const attributes = row?.attributes || row || {}
-  const externalId = String(row?.id || attributes.id || attributes.prescriptionUuid || attributes.prescription_uuid || attributes.uuid || '').trim()
+  const resource = row?.data && typeof row.data === 'object' ? row.data : row
+  const attributes = resource?.attributes || row?.attributes || row || {}
+  const externalId = String(resource?.id || row?.id || attributes.id || attributes.prescriptionUuid || attributes.prescription_uuid || attributes.uuid || attributes.prescriptionId || attributes.prescription_id || '').trim()
   const patient = attributes.patient || attributes.paciente || attributes.patientData || attributes.pacienteData || attributes
   return {
     externalId,
@@ -283,11 +296,17 @@ async function fetchMemedHistoryPages(token, initialDate, finalDate) {
   const rows = []
   for (let offset = 0; offset < 1000; offset += 100) {
     const result = await getMemedPrescriptionHistory(token, { initialDate, finalDate, 'page[limit]':100, 'page[offset]':offset })
-    const page = Array.isArray(result?.data) ? result.data : []
+    const page = memedHistoryCollection(result)
     rows.push(...page)
     if (page.length < 100) break
   }
   return rows.map(memedHistoryRow).filter(row => row.externalId)
+}
+
+async function getMemedHistoryHint(token) {
+  const result = await getMemedPrescriptionHistory(token, { 'page[limit]':1, 'page[offset]':0 })
+  const latest = memedHistoryCollection(result).map(memedHistoryRow).find(row => row.externalId)
+  return latest ? { latestIssueDate:latest.issueDate } : null
 }
 
 async function getHistoryContext({ admin, scope }) {
@@ -322,11 +341,17 @@ async function prepareMemedHistory({ req, scope, admin, initialDate, finalDate }
   }
   const context = await getHistoryContext({ admin, scope })
   const rows = await fetchMemedHistoryPages(context.prescriber.token, initialDate, finalDate)
-  return rows.map(row => ({
+  const preparedRows = rows.map(row => ({
     externalId:row.externalId, issueDate:row.issueDate, patientName:row.patientName, patientCpf:row.patientCpf,
     patientPhone:row.patientPhone, patientEmail:row.patientEmail, alreadyImported:context.imported.has(row.externalId),
     ...matchMemedPatient(row, context.patients),
   }))
+  const hint = preparedRows.length ? null : await getMemedHistoryHint(context.prescriber.token).catch(() => null)
+  return {
+    rows:preparedRows,
+    latestIssueDate:hint?.latestIssueDate || null,
+    outsideSelectedPeriod:Boolean(hint?.latestIssueDate && (hint.latestIssueDate < initialDate || hint.latestIssueDate > finalDate)),
+  }
 }
 
 function publicMemedHistoryRows(rows) {
@@ -347,7 +372,8 @@ function prescriptionItems(payload) {
 }
 
 async function importMemedHistory({ req, user, scope, admin, initialDate, finalDate }) {
-  const rows = await prepareMemedHistory({ req, scope, admin, initialDate, finalDate })
+  const prepared = await prepareMemedHistory({ req, scope, admin, initialDate, finalDate })
+  const rows = prepared.rows
   const context = await getHistoryContext({ admin, scope })
   const imported = [], skipped = [], conflicts = [], errors = []
   for (const row of rows) {
@@ -580,8 +606,9 @@ export async function memedPrescriberAction(req) {
   if (action === 'history-preview') {
     const initialDate = String(req.body?.initialDate || '').trim()
     const finalDate = String(req.body?.finalDate || '').trim()
-    const rows = await prepareMemedHistory({ req, scope, admin, initialDate, finalDate })
-    return { ok:true, period:{ initialDate, finalDate }, found:rows.length, rows:publicMemedHistoryRows(rows), importable:rows.filter(row => row.match === 'exact' && !row.alreadyImported).length, alreadyImported:rows.filter(row => row.alreadyImported).length, conflicts:rows.filter(row => row.match !== 'exact').length }
+    const prepared = await prepareMemedHistory({ req, scope, admin, initialDate, finalDate })
+    const rows = prepared.rows
+    return { ok:true, period:{ initialDate, finalDate }, found:rows.length, rows:publicMemedHistoryRows(rows), importable:rows.filter(row => row.match === 'exact' && !row.alreadyImported).length, alreadyImported:rows.filter(row => row.alreadyImported).length, conflicts:rows.filter(row => row.match !== 'exact').length, latestIssueDate:prepared.latestIssueDate, outsideSelectedPeriod:prepared.outsideSelectedPeriod }
   }
   if (action === 'history-import') {
     const initialDate = String(req.body?.initialDate || '').trim()

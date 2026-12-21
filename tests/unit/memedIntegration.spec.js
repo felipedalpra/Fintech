@@ -53,6 +53,18 @@ test('histórico Memed oferece pré-visualização e importação idempotente', 
   expect(settings).toContain('Importar histórico da Memed')
   expect(settings).toContain('nenhum paciente novo é criado sem sua revisão')
   expect(settings).toContain('A importação é idempotente e não duplica receitas')
+  expect(settings).toContain('historyStartYear = Number(today.slice(0, 4)) - 10')
+  expect(backend).toContain('outsideSelectedPeriod')
+  expect(backend).toContain('getMemedHistoryHint')
+})
+
+test('histórico Memed aceita coleções JSON:API e informa quando o período não alcança o histórico', () => {
+  const backend = read('api/_lib/memed.js')
+  expect(backend).toContain('function memedHistoryCollection(result)')
+  expect(backend).toContain('result?.data?.data')
+  expect(backend).toContain('attributes.prescriptionId')
+  expect(backend).toContain("'page[limit]':1")
+  expect(backend).toContain('latestIssueDate')
 })
 
 test('histórico Memed valida período e não atribui pacientes ambíguos automaticamente', () => {

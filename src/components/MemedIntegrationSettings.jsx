@@ -15,7 +15,8 @@ export function MemedIntegrationSettings() {
   const [editingLink, setEditingLink] = useState(false)
   const [message, setMessage] = useState('')
   const today = new Date().toISOString().slice(0, 10)
-  const [historyPeriod, setHistoryPeriod] = useState({ initialDate:`${today.slice(0, 8)}01`, finalDate:today })
+  const historyStartYear = Number(today.slice(0, 4)) - 10
+  const [historyPeriod, setHistoryPeriod] = useState({ initialDate:`${historyStartYear}-01-01`, finalDate:today })
   const [history, setHistory] = useState(null)
   const [historyBusy, setHistoryBusy] = useState(false)
   const [historyImporting, setHistoryImporting] = useState(false)
@@ -86,6 +87,8 @@ export function MemedIntegrationSettings() {
           <div><Btn variant="ghost" disabled={historyBusy || historyImporting} onClick={previewHistory}>{historyBusy ? 'Consultando histórico…' : 'Verificar histórico'}</Btn></div>
           {history && <div style={{ display:'grid', gap:10 }}>
             <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}><MiniStatus label="Encontradas" value={history.found} /><MiniStatus label="Prontas para importar" value={history.importable} /><MiniStatus label="Já importadas" value={history.alreadyImported} /><MiniStatus label="Precisam de revisão" value={history.conflicts} /></div>
+            {!history.found && history.outsideSelectedPeriod && <div style={{ border:`1px solid ${C.border}`, borderRadius:10, padding:10, color:C.textSub, fontSize:12, lineHeight:1.5 }}>A conta Memed respondeu com histórico, mas a receita mais recente encontrada é de <b style={{ color:C.text }}>{history.latestIssueDate}</b>, fora do período selecionado. Amplie o campo “De” e consulte novamente.</div>}
+            {!history.found && !history.outsideSelectedPeriod && <div style={{ border:`1px solid ${C.border}`, borderRadius:10, padding:10, color:C.textSub, fontSize:12, lineHeight:1.5 }}>A Memed não retornou prescrições nesse período. Confirme se o vínculo está usando o mesmo prescritor da conta Memed e tente novamente com um período mais amplo.</div>}
             {history.rows?.filter(row => row.match !== 'exact').slice(0, 8).map(row => <div key={row.externalId} style={{ border:`1px solid ${C.border}`, borderRadius:10, padding:10, color:C.textSub, fontSize:12 }}><b style={{ color:C.text }}>{row.patientName || 'Paciente não identificado'}</b> · {row.issueDate}<div>{row.match === 'ambiguous' ? 'Mais de um paciente correspondeu; não foi importada.' : row.alreadyImported ? 'Receita já está no prontuário.' : 'Nenhum paciente correspondente; cadastre ou confira os dados antes de importar.'}</div></div>)}
             <div style={{ display:'flex', gap:8, alignItems:'center', flexWrap:'wrap' }}><Btn disabled={historyImporting || !history.importable} onClick={importHistory}>{historyImporting ? 'Importando receitas…' : `Importar ${history.importable} receita(s)`}</Btn><span style={{ color:C.textDim, fontSize:12 }}>A importação é idempotente e não duplica receitas.</span></div>
           </div>}
