@@ -122,7 +122,7 @@ test('relatórios prontos geram estrutura exportável para os cinco cenários', 
     consultations:[{ id:'c1', patient:'Bruna Lima', date:'2026-10-03', startTime:'09:00', durationMinutes:60, consultationType:'avaliação', archivedAt:null }],
     surgeries:[], tasks:[], followups:[], opps:[{ id:'o1', stage:'Consulta', status:'aberta' }, { id:'o2', stage:'Orçamento', status:'aberta' }], procedures:[],
   }
-  for (const reportType of ['monthly_summary', 'procedure_performance', 'overdue_receivables', 'weekly_schedule', 'crm_funnel']) {
+  for (const reportType of ['monthly_summary', 'procedure_performance', 'overdue_receivables', 'patient_receivables', 'weekly_schedule', 'crm_funnel']) {
     const report = executeReadyReport({ report_type:reportType }, reportData, agendaData, '2026-10-05')
     expect(report.reportType).toBe(reportType)
     expect(report.title).toBeTruthy()
@@ -144,6 +144,22 @@ test('relatório de atraso inclui paciente e parcela quando o vínculo está dis
     expect.objectContaining({ patientName:'Ana Costa', installment:'2/3', category:'Mastopexia' }),
     expect.objectContaining({ patientName:'Bruna Lima', installment:'integral' }),
   ]))
+})
+
+test('relatório por paciente usa competência e inclui parcela, procedimento, valor e vencimento', () => {
+  const report = executeReadyReport({ report_type:'patient_receivables', start_date:'2026-12-01', end_date:'2026-12-21' }, {
+    receivables:[
+      { patientName:'Bruna Lima', sourceType:'surgery', description:'Mastopexia', competenceDate:'2026-12-05', installmentNumber:2, installmentsTotal:3, amount:5000, dueDate:'2027-01-05', status:'pendente' },
+      { patientName:'Ana Costa', sourceType:'consultation', description:'Avaliação', referenceDate:'2026-12-10', installmentNumber:1, installmentsTotal:1, amount:200, dueDate:'2026-12-10', status:'pago' },
+      { patientName:'Fora do período', sourceType:'consultation', description:'Retorno', referenceDate:'2026-11-30', installmentNumber:1, installmentsTotal:1, amount:100, dueDate:'2026-12-01' },
+    ],
+  }, {}, '2026-12-21')
+  expect(report.title).toBe('Contas a receber por paciente')
+  expect(report.rows).toEqual(expect.arrayContaining([
+    expect.objectContaining({ patientName:'Ana Costa', installment:'integral', category:'Avaliação', value:200, dueDate:'2026-12-10', status:'pago' }),
+    expect.objectContaining({ patientName:'Bruna Lima', installment:'2/3', category:'Mastopexia', value:5000, dueDate:'2027-01-05' }),
+  ]))
+  expect(report.rows).toHaveLength(2)
 })
 
 test('funil comercial soma valor estimado por etapa', () => {
@@ -573,4 +589,11 @@ test('continuação por letra retoma a lista anterior sem expor referências int
   expect(buildContinuationQuestion('A', history)).toContain('opção A')
   expect(buildContinuationQuestion('qual foi o lucro?', history)).toBe('qual foi o lucro?')
   expect(sanitizeAssistantAnswer('A) a0cc18bb\nID 11111111-1111-4111-8111-111111111111')).toBe('A) opção A\nID [referência interna]')
+})
+
+test('continuação por paciente troca o resumo mensal pelo relatório detalhado sem repetir o anterior', () => {
+  const history = [{ role:'assistant', content:'Resumo financeiro de 01/12/2026 a 21/12/2026. Receita R$ 70.000,00 e despesas R$ 300,00.' }]
+  const result = buildContinuationQuestion('Contas a receber / faturamento (competência) por paciente no mesmo período', history)
+  expect(result).toContain('patient_receivables')
+  expect(result).toContain('Não repita o resumo financeiro anterior')
 })
