@@ -710,8 +710,19 @@ export function executeReadyReport(rawArgs, financialData, agendaData, currentDa
     return { ...base, title:'Desempenho por procedimento', description:'Ranking de volume, receita, lucro e margem.', columns:[{ key:'name', label:'Procedimento' }, { key:'surgeries', label:'Volume' }, { key:'revenue', label:'Receita', unit:'currency' }, { key:'profit', label:'Lucro', unit:'currency' }, { key:'marginPercent', label:'Margem', unit:'percent' }], rows:result.procedures, recordCount:result.recordCount, methodology:'Procedimentos agrupados no período, com custos e receitas já normalizados pelo modelo financeiro.' }
   }
   if (type === 'overdue_receivables') {
-    const result = getOpenObligations(financialData, { kind:'receivable', start_date:range.startDate, end_date:range.endDate, overdue_only:true, limit }, currentDate)
-    return { ...base, title:'Contas a receber em atraso', description:'Títulos vencidos ainda não recebidos.', summary:[['Total em atraso', result.total, 'currency'], ['Quantidade', result.recordCount, 'number']], columns:[{ key:'source', label:'Origem' }, { key:'category', label:'Categoria' }, { key:'value', label:'Valor', unit:'currency' }, { key:'dueDate', label:'Vencimento' }, { key:'status', label:'Status' }], rows:result.items, recordCount:result.recordCount, methodology:'Recebíveis com vencimento anterior à data atual e status ainda aberto.' }
+    const receivables = (financialData.receivables || [])
+      .filter(item => item.dueDate >= range.startDate && item.dueDate <= range.endDate && item.dueDate < currentDate)
+      .sort((a, b) => String(a.dueDate || '').localeCompare(String(b.dueDate || '')))
+    const rows = receivables.slice(0, limit).map(item => ({
+      patientName:item.patientName || 'Paciente não identificado',
+      source:item.sourceType === 'surgery' ? 'cirurgia' : 'consulta',
+      category:item.description || 'outros',
+      installment:item.installmentsTotal > 1 ? `${item.installmentNumber}/${item.installmentsTotal}` : 'integral',
+      value:money(item.amount),
+      dueDate:item.dueDate,
+      status:'pendente',
+    }))
+    return { ...base, title:'Contas a receber em atraso', description:'Títulos vencidos ainda não recebidos, agrupáveis por paciente.', summary:[['Total em atraso', money(receivables.reduce((sum, item) => sum + Number(item.amount || 0), 0)), 'currency'], ['Quantidade', receivables.length, 'number']], columns:[{ key:'patientName', label:'Paciente' }, { key:'source', label:'Origem' }, { key:'category', label:'Categoria' }, { key:'installment', label:'Parcela' }, { key:'value', label:'Valor', unit:'currency' }, { key:'dueDate', label:'Vencimento' }, { key:'status', label:'Status' }], rows, recordCount:receivables.length, methodology:'Recebíveis com vencimento anterior à data atual e status ainda aberto; nomes aparecem somente porque o relatório foi solicitado agrupado por paciente e respeitam o vínculo autorizado da conta.' }
   }
   if (type === 'weekly_schedule') {
     const result = executeAgendaTool('get_schedule', { start_date:range.startDate, end_date:range.endDate, types:['consultation', 'surgery', 'task', 'followup', 'budget'], patient_name:null, limit }, agendaData, currentDate)

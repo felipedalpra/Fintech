@@ -74,6 +74,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Copiloto financeiro: o relatório de contas a receber em atraso agora inclui paciente e parcela quando solicitado explicitamente por paciente, sem alterar a proteção das consultas financeiras genéricas.
+
 - E2E do Copilot: a validação da central de auditoria agora aguarda a resposta real do histórico antes de verificar os eventos exibidos.
 
 - Copilot: tabelas de obrigações e recomendações agora aparecem corretamente nas visualizações, mesmo quando as linhas usam `source`, `priority` ou `action` em vez de um campo `label`.

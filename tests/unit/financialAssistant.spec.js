@@ -121,6 +121,20 @@ test('relatórios prontos geram estrutura exportável para os cinco cenários', 
   }
 })
 
+test('relatório de atraso inclui paciente e parcela quando o vínculo está disponível', () => {
+  const report = executeReadyReport({ report_type:'overdue_receivables', start_date:'2026-12-01', end_date:'2026-12-21' }, {
+    receivables:[
+      { patientName:'Ana Costa', sourceType:'surgery', description:'Mastopexia', installmentNumber:2, installmentsTotal:3, amount:1333.33, dueDate:'2026-12-14' },
+      { patientName:'Bruna Lima', sourceType:'consultation', description:'Avaliação', installmentNumber:1, installmentsTotal:1, amount:200, dueDate:'2026-12-20' },
+    ],
+  }, {}, '2026-12-21')
+  expect(report.columns.map(column => column.key)).toContain('patientName')
+  expect(report.rows).toEqual(expect.arrayContaining([
+    expect.objectContaining({ patientName:'Ana Costa', installment:'2/3', category:'Mastopexia' }),
+    expect.objectContaining({ patientName:'Bruna Lima', installment:'integral' }),
+  ]))
+})
+
 test('tools de agenda consultam compromissos e detectam conflitos', () => {
   expect(isAgendaToolName('get_schedule')).toBe(true)
   const agenda = {
