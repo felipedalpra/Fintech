@@ -26,8 +26,10 @@ const EMOJI_GROUPS = [
 ]
 
 const THREAD_PAGE_SIZE = 100
-const CONVERSATION_PAGE_SIZE = 500
-const UNNUMBERED_CONVERSATION_PAGE_SIZE = 100
+// A Inbox deve abrir rápido e carregar o histórico antigo sob demanda.
+// Antes cada número trazia até 500 mensagens no primeiro paint.
+const CONVERSATION_PAGE_SIZE = 100
+const UNNUMBERED_CONVERSATION_PAGE_SIZE = 50
 const E2E_BYPASS_AUTH = import.meta.env.VITE_E2E_BYPASS_AUTH === 'true'
 const MEDIA_REACTION_COLUMNS = 'msg_type, media_url, media_mime, reaction_emoji, reaction_target_provider_message_id'
 const CONTACT_MESSAGE_COLUMNS = `id, phone, direction, body, status, created_at, patient_id, contact_id, whatsapp_number_id, ${MEDIA_REACTION_COLUMNS}, is_group, chat_name, chat_photo, sender_name, sender_phone, sender_lid, sender_photo, chat_lid, contact_phone, patients(full_name), crm_contacts(id, full_name, phone, status, patient_id)`
@@ -518,7 +520,10 @@ export function WhatsAppInbox() {
         else if (['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) setRealtimeState('offline')
       })
     const authorizationPoll = window.setInterval(() => {
-      if (!document.hidden) {
+      // O Realtime já entrega novas mensagens. O fallback só deve trabalhar
+      // quando a conexão realmente estiver offline, evitando reloads completos
+      // a cada ciclo mesmo com o canal conectado.
+      if (realtimeState === 'offline' && !document.hidden) {
         void processPendingMedia().then(() => load({ silent:true }))
       }
     }, WHATSAPP_REALTIME_FALLBACK_POLL_MS)
@@ -530,7 +535,7 @@ export function WhatsAppInbox() {
       setRealtimeState('connecting')
       supabase.removeChannel(channel)
     }
-  }, [applyRealtimeConversationState, applyRealtimeNumber, load, ownerId, processPendingMedia, queueRealtimeMessage])
+  }, [applyRealtimeConversationState, applyRealtimeNumber, load, ownerId, processPendingMedia, queueRealtimeMessage, realtimeState])
 
   const numberLabel = useMemo(() => Object.fromEntries(numbers.map(number => [number.id, number.label])), [numbers])
   const numberOwner = useMemo(() => Object.fromEntries(numbers.map(number => [number.id, number.assigned_user_id || null])), [numbers])
