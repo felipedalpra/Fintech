@@ -37,6 +37,33 @@ test('Memed usa o vínculo único da clínica para todos os usuários com acesso
   expect(access).toContain('Boolean(role) && clinicalAccess === true')
 })
 
+test('histórico Memed oferece pré-visualização e importação idempotente', () => {
+  const backend = read('api/_lib/memed.js')
+  const client = read('src/lib/memedClient.js')
+  const settings = read('src/components/MemedIntegrationSettings.jsx')
+  expect(backend).toContain("action === 'history-preview'")
+  expect(backend).toContain("action === 'history-import'")
+  expect(backend).toContain('fetchMemedHistoryPages')
+  expect(backend).toContain('matchMemedPatient')
+  expect(backend).toContain("event_type:'history_import'")
+  expect(backend).toContain('if (row.alreadyImported)')
+  expect(backend).toContain("String(error?.code || '') === '23505'")
+  expect(client).toContain("call('history-preview'")
+  expect(client).toContain("call('history-import'")
+  expect(settings).toContain('Importar histórico da Memed')
+  expect(settings).toContain('nenhum paciente novo é criado sem sua revisão')
+  expect(settings).toContain('A importação é idempotente e não duplica receitas')
+})
+
+test('histórico Memed valida período e não atribui pacientes ambíguos automaticamente', () => {
+  const backend = read('api/_lib/memed.js')
+  expect(backend).toContain("/^\\d{4}-\\d{2}-\\d{2}$/")
+  expect(backend).toContain('initialDate > finalDate')
+  expect(backend).toContain("match:'ambiguous'")
+  expect(backend).toContain("match:'unmatched'")
+  expect(backend).toContain("match === 'exact'")
+})
+
 test('vínculo Memed aceita CRM com UF em caixa baixa, separador ou espaços', () => {
   const backend = read('api/_lib/memed.js')
   expect(backend).toContain('function memedIdentifierCandidates(value)')

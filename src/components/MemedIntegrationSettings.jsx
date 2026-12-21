@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { C } from '../theme.js'
 import { Btn } from './UI.jsx'
-import { getMemedStatus, linkMemedPrescriber, registerMemedPrescriber, createMemedPrescriber } from '../lib/memedClient.js'
+import { getMemedStatus, linkMemedPrescriber, registerMemedPrescriber, createMemedPrescriber, previewMemedHistory, importMemedHistory } from '../lib/memedClient.js'
 
 export function MemedIntegrationSettings() {
   const [state, setState] = useState({ integration:{ available:false }, linked:false })
@@ -14,6 +14,11 @@ export function MemedIntegrationSettings() {
   const [busy, setBusy] = useState(false)
   const [editingLink, setEditingLink] = useState(false)
   const [message, setMessage] = useState('')
+  const today = new Date().toISOString().slice(0, 10)
+  const [historyPeriod, setHistoryPeriod] = useState({ initialDate:`${today.slice(0, 8)}01`, finalDate:today })
+  const [history, setHistory] = useState(null)
+  const [historyBusy, setHistoryBusy] = useState(false)
+  const [historyImporting, setHistoryImporting] = useState(false)
   useEffect(() => { getMemedStatus().then(setState).catch(() => setState({ integration:{ available:false }, linked:false })) }, [])
   async function link() {
     setBusy(true); setMessage('')
@@ -33,6 +38,21 @@ export function MemedIntegrationSettings() {
     try { const next = await createMemedPrescriber(createForm); setState(next); setEditingLink(false); setMessage('Prescritor de homologação cadastrado e vinculado.') }
     catch (error) { setMessage(error.message || 'Não foi possível cadastrar o prescritor de homologação.') }
     finally { setCreating(false) }
+  }
+  async function previewHistory() {
+    setHistoryBusy(true); setHistory(null); setMessage('')
+    try { setHistory(await previewMemedHistory(historyPeriod)) }
+    catch (error) { setMessage(error.message || 'Não foi possível consultar o histórico da Memed.') }
+    finally { setHistoryBusy(false) }
+  }
+  async function importHistory() {
+    setHistoryImporting(true); setMessage('')
+    try {
+      const result = await importMemedHistory(historyPeriod)
+      setHistory(previous => previous ? { ...previous, alreadyImported:(previous.alreadyImported || 0) + result.imported.length + result.skipped.length, importable:0 } : previous)
+      setMessage(`Histórico importado: ${result.imported.length} receita(s) vinculada(s), ${result.skipped.length} já existente(s) e ${result.conflicts.length} sem correspondência segura.`)
+    } catch (error) { setMessage(error.message || 'Não foi possível importar o histórico da Memed.') }
+    finally { setHistoryImporting(false) }
   }
   return <SectionCard title="Conta Memed da clínica" subtitle="Vincule uma única conta Memed para a clínica. Depois do vínculo, todos os usuários com acesso clínico poderão emitir prescrições por este prescritor nos atendimentos.">
     <div style={{ display:'grid', gap:12 }}>
@@ -56,7 +76,21 @@ export function MemedIntegrationSettings() {
         </>}
       </div>}
       {!state.integration?.available && <div style={{ color:C.textSub, fontSize:13, lineHeight:1.6 }}>A prescrição digital ficará disponível assim que a integração for ativada para sua clínica.</div>}
-      {message && <div role="status" style={{ color:/^(Conta|Prescritor)/.test(message) ? C.green : C.red, fontSize:13 }}>{message}</div>}
+      {message && <div role="status" style={{ color:/^(Conta|Prescritor|Histórico)/.test(message) ? C.green : C.red, fontSize:13 }}>{message}</div>}
+      {state.integration?.available && state.linked && <SectionCard title="Importar histórico da Memed" subtitle="Traz receitas já emitidas para o prontuário dos pacientes. A plataforma só vincula automaticamente quando encontra uma correspondência única por CPF, telefone, e-mail ou nome exato; nenhum paciente novo é criado sem sua revisão.">
+        <div style={{ display:'grid', gap:12 }}>
+          <div style={{ display:'grid', gridTemplateColumns:'repeat(2, minmax(150px, 1fr))', gap:10, maxWidth:560 }}>
+            <label style={{ display:'grid', gap:6, color:C.textSub, fontSize:12, fontWeight:700 }}>De<input type="date" value={historyPeriod.initialDate} onChange={event => setHistoryPeriod(previous => ({ ...previous, initialDate:event.target.value }))} style={{ padding:'11px 12px', border:`1px solid ${C.border}`, borderRadius:10, background:C.surface, color:C.text }} /></label>
+            <label style={{ display:'grid', gap:6, color:C.textSub, fontSize:12, fontWeight:700 }}>Até<input type="date" value={historyPeriod.finalDate} onChange={event => setHistoryPeriod(previous => ({ ...previous, finalDate:event.target.value }))} style={{ padding:'11px 12px', border:`1px solid ${C.border}`, borderRadius:10, background:C.surface, color:C.text }} /></label>
+          </div>
+          <div><Btn variant="ghost" disabled={historyBusy || historyImporting} onClick={previewHistory}>{historyBusy ? 'Consultando histórico…' : 'Verificar histórico'}</Btn></div>
+          {history && <div style={{ display:'grid', gap:10 }}>
+            <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}><MiniStatus label="Encontradas" value={history.found} /><MiniStatus label="Prontas para importar" value={history.importable} /><MiniStatus label="Já importadas" value={history.alreadyImported} /><MiniStatus label="Precisam de revisão" value={history.conflicts} /></div>
+            {history.rows?.filter(row => row.match !== 'exact').slice(0, 8).map(row => <div key={row.externalId} style={{ border:`1px solid ${C.border}`, borderRadius:10, padding:10, color:C.textSub, fontSize:12 }}><b style={{ color:C.text }}>{row.patientName || 'Paciente não identificado'}</b> · {row.issueDate}<div>{row.match === 'ambiguous' ? 'Mais de um paciente correspondeu; não foi importada.' : row.alreadyImported ? 'Receita já está no prontuário.' : 'Nenhum paciente correspondente; cadastre ou confira os dados antes de importar.'}</div></div>)}
+            <div style={{ display:'flex', gap:8, alignItems:'center', flexWrap:'wrap' }}><Btn disabled={historyImporting || !history.importable} onClick={importHistory}>{historyImporting ? 'Importando receitas…' : `Importar ${history.importable} receita(s)`}</Btn><span style={{ color:C.textDim, fontSize:12 }}>A importação é idempotente e não duplica receitas.</span></div>
+          </div>}
+        </div>
+      </SectionCard>}
     </div>
   </SectionCard>
 }
