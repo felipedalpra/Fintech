@@ -7,6 +7,10 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ## [Unreleased] - 2026-12-02
 
+### Fixed
+
+- Copiloto financeiro: corrigida a continuação de resumo mensal para contas a receber por paciente, preservando o período e exibindo paciente, parcela, procedimento, valor, vencimento e status sem repetir o resumo anterior (`api/financial-assistant.js`, `api/_lib/financialAssistant.js`, `tests/unit/financialAssistant.spec.js`).
+
 ### Changed
 
 - CRM: a ordem e os rótulos padrão do funil foram alinhados para Primeiro contato, Consulta, Exames solicitados, Orçamento, Reserva paga / cirurgia agendada, Exames prontos, Encaminhado para Nutrologia, Pré-operatório agendado e Cirurgia realizada; Kanban e tabela compartilham essa configuração (`src/lib/crmStages.js`, `src/components/CrmDashboard.jsx`, `supabase/crm_pipeline_stages.sql`).

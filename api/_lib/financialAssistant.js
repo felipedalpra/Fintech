@@ -35,9 +35,9 @@ export const FINANCIAL_ASSISTANT_TOOLS = [
   ...agendaTools(),
   tool(
     'get_ready_report',
-    'Gera um relatório pronto, visual e exportável com dados reais da clínica. Use obrigatoriamente para pedidos de relatório, resumo, agrupamento por paciente, contas a receber em atraso, desempenho por procedimento, agenda da semana ou funil comercial. No relatório de contas em atraso, inclua paciente, parcela, procedimento, valor e vencimento quando esses vínculos estiverem disponíveis. Resolva períodos relativos com base na data atual e informe as datas explicitamente.',
+    'Gera um relatório pronto, visual e exportável com dados reais da clínica. Use obrigatoriamente para pedidos de relatório, resumo, agrupamento por paciente, contas a receber em atraso, faturamento por paciente, desempenho por procedimento, agenda da semana ou funil comercial. Para faturamento/contas a receber por paciente, use patient_receivables e inclua paciente, parcela, procedimento, valor, vencimento e status quando disponíveis. No relatório de contas em atraso, inclua paciente, parcela, procedimento, valor e vencimento quando esses vínculos estiverem disponíveis. Resolva períodos relativos com base na data atual e informe as datas explicitamente.',
     {
-      report_type:{ type:'string', enum:['monthly_summary', 'procedure_performance', 'overdue_receivables', 'weekly_schedule', 'crm_funnel'] },
+      report_type:{ type:'string', enum:['monthly_summary', 'procedure_performance', 'overdue_receivables', 'patient_receivables', 'weekly_schedule', 'crm_funnel'] },
       start_date:{ type:['string', 'null'], description:'Data inicial YYYY-MM-DD; use null para o período padrão do relatório.' },
       end_date:{ type:['string', 'null'], description:'Data final YYYY-MM-DD; use null para o período padrão do relatório.' },
       limit:{ type:'integer', minimum:1, maximum:50, description:'Máximo de linhas ou itens.' },
@@ -467,9 +467,17 @@ export function sanitizeAssistantAnswer(value) {
 // não uma nova pergunta financeira. O contexto explícito reduz a dependência
 // de o modelo inferir essa continuidade sozinho.
 export function buildContinuationQuestion(question, history = []) {
+  const rawQuestion = String(question || '').trim()
+  const normalizedQuestion = foldAgendaText(rawQuestion)
+  const previousAssistant = [...history].reverse().find(item => item?.role === 'assistant' && typeof item.content === 'string')
+  if (previousAssistant
+    && /(?:por paciente|faturamento.*paciente|contas? a receber.*paciente)/.test(normalizedQuestion)
+    && /(?:resumo financeiro|receita|despesas|saldo projetado)/i.test(previousAssistant.content)) {
+    return 'O usuário está continuando o relatório financeiro anterior e pediu a quebra por paciente. Gere somente o relatório patient_receivables, reutilizando exatamente o período já informado no histórico. Inclua paciente, parcela, procedimento, valor, vencimento e status. Não repita o resumo financeiro anterior, não peça novamente o período e não peça filtros adicionais se os recebíveis do período puderem ser listados.'
+  }
   const normalized = String(question || '').trim().toUpperCase()
   if (!/^[A-F]$/.test(normalized)) return question
-  const previous = [...history].reverse().find(item => item?.role === 'assistant' && typeof item.content === 'string')
+  const previous = previousAssistant
   if (!previous || !new RegExp(`(?:^|\\n)\\s*(?:[-*•]\\s*)?${normalized}\\)`, 'i').test(previous.content)) return question
   return `O usuário escolheu a opção ${normalized} da lista de compromissos da sua resposta imediatamente anterior. Reconsulte a agenda e continue aquela tarefa usando a opção escolhida. Não trate isso como uma nova pergunta financeira, não peça o código novamente e não mostre IDs ou códigos internos.`
 }
@@ -596,6 +604,7 @@ function buildOpenReceivables(rows = {}) {
       description,
       serviceDate:record.date || null,
       referenceDate:record.date || null,
+      competenceDate:record.competenceDate || record.date || null,
       installmentNumber:item.index + 1,
       installmentsTotal,
       dueDate:item.dueDate || item.date || null,
@@ -704,6 +713,7 @@ export function executeReadyReport(rawArgs, financialData, agendaData, currentDa
     monthly_summary:[`${currentDate.slice(0, 7)}-01`, currentDate],
     procedure_performance:[`${currentDate.slice(0, 7)}-01`, currentDate],
     overdue_receivables:[`${currentDate.slice(0, 7)}-01`, currentDate],
+    patient_receivables:[`${currentDate.slice(0, 7)}-01`, currentDate],
     weekly_schedule:[currentDate, addAgendaDays(currentDate, 6)],
     crm_funnel:[`${currentDate.slice(0, 7)}-01`, currentDate],
   }[type]
@@ -746,6 +756,44 @@ export function executeReadyReport(rawArgs, financialData, agendaData, currentDa
       status:'pendente',
     }))
     return { ...base, title:'Contas a receber em atraso', description:'Títulos vencidos ainda não recebidos, agrupáveis por paciente.', summary:[['Total em atraso', money(receivables.reduce((sum, item) => sum + Number(item.amount || 0), 0)), 'currency'], ['Quantidade', receivables.length, 'number']], columns:[{ key:'patientName', label:'Paciente' }, { key:'source', label:'Origem' }, { key:'category', label:'Categoria' }, { key:'installment', label:'Parcela' }, { key:'value', label:'Valor', unit:'currency' }, { key:'dueDate', label:'Vencimento' }, { key:'status', label:'Status' }], rows, recordCount:receivables.length, methodology:'Recebíveis com vencimento anterior à data atual e status ainda aberto; nomes aparecem somente porque o relatório foi solicitado agrupado por paciente e respeitam o vínculo autorizado da conta.' }
+  }
+  if (type === 'patient_receivables') {
+    const receivables = (financialData.receivables || [])
+      .filter(item => {
+        const competenceDate = item.competenceDate || item.referenceDate || item.serviceDate || item.dueDate
+        return competenceDate >= range.startDate && competenceDate <= range.endDate
+      })
+      .sort((a, b) => String(a.patientName || '').localeCompare(String(b.patientName || ''), 'pt-BR')
+        || String(a.dueDate || '').localeCompare(String(b.dueDate || ''))
+        || Number(a.installmentNumber || 0) - Number(b.installmentNumber || 0))
+    const rows = receivables.slice(0, limit).map(item => ({
+      patientName:item.patientName || 'Paciente não identificado',
+      source:item.sourceType === 'surgery' ? 'cirurgia' : 'consulta',
+      category:item.description || 'outros',
+      installment:item.installmentsTotal > 1 ? `${item.installmentNumber}/${item.installmentsTotal}` : 'integral',
+      value:money(item.amount),
+      dueDate:item.dueDate || 'não informado',
+      status:item.status || 'pendente',
+    }))
+    const total = receivables.reduce((sum, item) => sum + Number(item.amount || 0), 0)
+    return {
+      ...base,
+      title:'Contas a receber por paciente',
+      description:'Faturamento por competência agrupado por paciente, com parcelas e vencimentos.',
+      summary:[['Total do faturamento', money(total), 'currency'], ['Quantidade de parcelas', receivables.length, 'number']],
+      columns:[
+        { key:'patientName', label:'Paciente' },
+        { key:'source', label:'Origem' },
+        { key:'category', label:'Procedimento/descrição' },
+        { key:'installment', label:'Parcela' },
+        { key:'value', label:'Valor', unit:'currency' },
+        { key:'dueDate', label:'Vencimento' },
+        { key:'status', label:'Status' },
+      ],
+      rows,
+      recordCount:receivables.length,
+      methodology:'Recebíveis agrupados por paciente pela data de competência; quando a competência não existe, foi usada a data de referência do atendimento. A lista inclui os recebíveis disponíveis no vínculo autorizado.',
+    }
   }
   if (type === 'weekly_schedule') {
     const result = executeAgendaTool('get_schedule', { start_date:range.startDate, end_date:range.endDate, types:['consultation', 'surgery', 'task', 'followup', 'budget'], patient_name:null, limit }, agendaData, currentDate)
