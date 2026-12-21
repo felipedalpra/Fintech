@@ -18,3 +18,5 @@ export const createMemedPrescriber = prescriber => call('create', { prescriber }
 export const getMemedToken = () => call('token')
 export const recordMemedEvent = (payload) => call('event', payload)
 export const getMemedDocumentLink = documentId => call('document-link', { documentId })
+export const previewMemedHistory = ({ initialDate, finalDate }) => call('history-preview', { initialDate, finalDate })
+export const importMemedHistory = ({ initialDate, finalDate }) => call('history-import', { initialDate, finalDate })

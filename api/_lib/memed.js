@@ -243,6 +243,143 @@ export async function getMemedPrescriptionHistory(token, query = {}) {
   return memedRequest(`prescricoes/${suffix}`, { token })
 }
 
+function normalizeText(value) {
+  return String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase().replace(/\s+/g, ' ')
+}
+
+function digits(value) { return String(value || '').replace(/\D/g, '') }
+
+function firstValue(source, keys) {
+  const values = []
+  const visit = node => {
+    if (!node || typeof node !== 'object') return
+    if (Array.isArray(node)) return node.forEach(visit)
+    for (const [key, value] of Object.entries(node)) {
+      const normalizedKey = normalizeText(key).replace(/[^a-z0-9]/g, '')
+      if (keys.includes(normalizedKey) && (typeof value === 'string' || typeof value === 'number')) values.push(value)
+      if (value && typeof value === 'object') visit(value)
+    }
+  }
+  visit(source)
+  return values.find(value => String(value).trim()) || ''
+}
+
+function memedHistoryRow(row) {
+  const attributes = row?.attributes || row || {}
+  const externalId = String(row?.id || attributes.id || attributes.prescriptionUuid || attributes.prescription_uuid || attributes.uuid || '').trim()
+  const patient = attributes.patient || attributes.paciente || attributes.patientData || attributes.pacienteData || attributes
+  return {
+    externalId,
+    issueDate:normalizeIssueDate(attributes.prescriptionDate || attributes.prescription_date || attributes.date || attributes.createdAt || attributes.created_at),
+    patientName:String(firstValue(patient, ['patientname', 'pacientename', 'fullname', 'name', 'nome']) || '').trim(),
+    patientCpf:digits(firstValue(patient, ['patientcpf', 'pacientecpf', 'cpf', 'document', 'documentnumber'])),
+    patientPhone:digits(firstValue(patient, ['patientphone', 'pacientetelefone', 'phone', 'telefone', 'mobile', 'celular'])),
+    patientEmail:String(firstValue(patient, ['patientemail', 'pacienteemail', 'email', 'mail']) || '').trim().toLowerCase(),
+    raw:row,
+  }
+}
+
+async function fetchMemedHistoryPages(token, initialDate, finalDate) {
+  const rows = []
+  for (let offset = 0; offset < 1000; offset += 100) {
+    const result = await getMemedPrescriptionHistory(token, { initialDate, finalDate, 'page[limit]':100, 'page[offset]':offset })
+    const page = Array.isArray(result?.data) ? result.data : []
+    rows.push(...page)
+    if (page.length < 100) break
+  }
+  return rows.map(memedHistoryRow).filter(row => row.externalId)
+}
+
+async function getHistoryContext({ admin, scope }) {
+  const linked = await getClinicLinkedMemedPrescriber(admin, scope.ownerId)
+  if (!linked?.external_id && !linked?.provider_user_id) throw integrationError('Prescritor Memed não está vinculado.', 409, 'MEMED_PRESCRIBER_NOT_LINKED')
+  const linkedUserId = linked.professional_user_id || scope.ownerId
+  const prescriber = await findLinkedMemedPrescriberWithProfile(linked, linkedUserId)
+  if (!prescriber?.token) throw integrationError('Não foi possível obter o token atualizado do prescritor.', 502, 'MEMED_TOKEN_MISSING')
+  const { data:patients, error } = await admin.from('patients')
+    .select('id, full_name, cpf, phone, email, date_of_birth, address_street, address_number, address_city, address_state')
+    .eq('user_id', scope.ownerId).eq('active', true)
+  if (error) throw error
+  const { data:documents, error:documentsError } = await admin.from('clinical_documents')
+    .select('provider_external_id').eq('user_id', scope.ownerId).eq('provider', 'memed')
+  if (documentsError) throw documentsError
+  return { prescriber, patients:patients || [], imported:new Set((documents || []).map(item => String(item.provider_external_id || ''))) }
+}
+
+function matchMemedPatient(row, patients) {
+  const candidates = []
+  if (row.patientCpf) candidates.push(...patients.filter(patient => digits(patient.cpf) === row.patientCpf))
+  if (!candidates.length && row.patientPhone) candidates.push(...patients.filter(patient => digits(patient.phone) === row.patientPhone))
+  if (!candidates.length && row.patientEmail) candidates.push(...patients.filter(patient => String(patient.email || '').trim().toLowerCase() === row.patientEmail))
+  if (!candidates.length && row.patientName) candidates.push(...patients.filter(patient => normalizeText(patient.full_name) === normalizeText(row.patientName)))
+  const unique = [...new Map(candidates.map(patient => [patient.id, patient])).values()]
+  return unique.length === 1 ? { patient:unique[0], match:'exact' } : unique.length > 1 ? { match:'ambiguous', candidates:unique.map(patient => ({ id:patient.id, name:patient.full_name })) } : { match:'unmatched' }
+}
+
+async function prepareMemedHistory({ req, scope, admin, initialDate, finalDate }) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(initialDate) || !/^\d{4}-\d{2}-\d{2}$/.test(finalDate) || initialDate > finalDate) {
+    throw integrationError('Informe um período válido no formato AAAA-MM-DD.', 422, 'MEMED_HISTORY_PERIOD_INVALID')
+  }
+  const context = await getHistoryContext({ admin, scope })
+  const rows = await fetchMemedHistoryPages(context.prescriber.token, initialDate, finalDate)
+  return rows.map(row => ({
+    externalId:row.externalId, issueDate:row.issueDate, patientName:row.patientName, patientCpf:row.patientCpf,
+    patientPhone:row.patientPhone, patientEmail:row.patientEmail, alreadyImported:context.imported.has(row.externalId),
+    ...matchMemedPatient(row, context.patients),
+  }))
+}
+
+function publicMemedHistoryRows(rows) {
+  return rows.map(({ patient, ...row }) => ({
+    ...row,
+    matchedPatientName:patient?.full_name || null,
+  }))
+}
+
+function prescriptionItems(payload) {
+  const value = payload?.data?.attributes || payload?.data || payload || {}
+  const items = value.medicamentos || value.medications || value.items || []
+  return Array.isArray(items) ? items.map(item => ({
+    id:item?.id || null, name:item?.nome || item?.name || item?.titulo || item?.title || '',
+    directions:item?.sanitized_posology || item?.posologia || item?.directions || '', quantity:item?.quantidade ?? item?.quantity ?? null,
+    unit:item?.unit || null, type:item?.tipo || item?.type || null, form:item?.receituario || item?.form || null,
+  })) : []
+}
+
+async function importMemedHistory({ req, user, scope, admin, initialDate, finalDate }) {
+  const rows = await prepareMemedHistory({ req, scope, admin, initialDate, finalDate })
+  const context = await getHistoryContext({ admin, scope })
+  const imported = [], skipped = [], conflicts = [], errors = []
+  for (const row of rows) {
+    if (row.alreadyImported) { skipped.push(row.externalId); continue }
+    if (row.match !== 'exact') { conflicts.push(row); continue }
+    try {
+      const full = await getMemedPrescription(row.externalId, context.prescriber.token).catch(() => null)
+      const verified = full?.data?.attributes || full?.data || full || {}
+      const issueDate = normalizeIssueDate(verified.prescriptionDate || verified.prescription_date || row.issueDate)
+      const documentData = { provider:'memed', external_id:row.externalId, event_type:'history_import', source:'memed_history_import', prescription:{ prescriptionUuid:row.externalId, prescriptionDate:issueDate, items:prescriptionItems(full) } }
+      const digitalLink = await getMemedPrescriptionLink(row.externalId, context.prescriber.token).catch(() => ({ url:null, unlockCode:null }))
+      const { data:document, error } = await admin.from('clinical_documents').insert({
+        user_id:scope.ownerId, patient_id:row.patient.id, created_by:user.id, document_type:'memed_prescription', issue_date:issueDate,
+        document_data:documentData, patient_name:row.patient.full_name, patient_cpf:row.patient.cpf || null,
+        patient_address:[row.patient.address_street, row.patient.address_number, row.patient.address_city, row.patient.address_state].filter(Boolean).join(', '),
+        author_name:context.prescriber.nome ? [context.prescriber.nome, context.prescriber.sobrenome].filter(Boolean).join(' ') : 'Prescritor Memed',
+        author_registration:context.prescriber.crm || 'MEMED', author_council:'CRM', issuer_contact:'', issuer_address:'', clinic_name:scope.clinicName || null,
+        request_id:crypto.randomUUID(), request_fingerprint:`memed-history:${row.externalId}`, provider:'memed', provider_external_id:row.externalId,
+        provider_status:'imported', provider_pdf_url:null, provider_link:digitalLink.url || null, provider_unlock_code:digitalLink.unlockCode || null,
+        provider_emitted_at:`${issueDate}T00:00:00.000Z`, encounter_id:null,
+      }).select('id').single()
+      if (error) throw error
+      await admin.from('clinical_document_provider_events').upsert({ user_id:scope.ownerId, clinic_id:scope.clinicId, document_id:document.id, provider:'memed', external_id:row.externalId, event_type:'history_import', event_data:documentData }, { onConflict:'user_id,provider,external_id,event_type', ignoreDuplicates:true })
+      imported.push({ externalId:row.externalId, documentId:document.id, patientId:row.patient.id })
+    } catch (error) {
+      if (String(error?.code || '') === '23505') skipped.push(row.externalId)
+      else errors.push({ externalId:row.externalId, message:'Não foi possível importar esta receita.' })
+    }
+  }
+  return { ok:true, period:{ initialDate, finalDate }, found:rows.length, imported, skipped, conflicts, errors }
+}
+
 export async function getMemedPrescriptionPdfUrl(id, token) {
   const result = await memedRequest(`prescricoes/${encodeURIComponent(id)}/url-document/full`, { token })
   return extractMemedUrl(result)
@@ -439,6 +576,17 @@ export async function memedPrescriberAction(req) {
     const url = pdfUrl || digitalLink.url || extractMemedUrl(structured) || document.provider_pdf_url || document.provider_link
     if (!url) throw integrationError('A Memed não retornou uma URL para esta receita.', 502, 'MEMED_DOCUMENT_URL_MISSING')
     return { url, unlockCode:digitalLink.unlockCode || null }
+  }
+  if (action === 'history-preview') {
+    const initialDate = String(req.body?.initialDate || '').trim()
+    const finalDate = String(req.body?.finalDate || '').trim()
+    const rows = await prepareMemedHistory({ req, scope, admin, initialDate, finalDate })
+    return { ok:true, period:{ initialDate, finalDate }, found:rows.length, rows:publicMemedHistoryRows(rows), importable:rows.filter(row => row.match === 'exact' && !row.alreadyImported).length, alreadyImported:rows.filter(row => row.alreadyImported).length, conflicts:rows.filter(row => row.match !== 'exact').length }
+  }
+  if (action === 'history-import') {
+    const initialDate = String(req.body?.initialDate || '').trim()
+    const finalDate = String(req.body?.finalDate || '').trim()
+    return importMemedHistory({ req, user, scope, admin, initialDate, finalDate })
   }
   if (action === 'event') return recordMemedPrescriptionEvent({ req, user, scope, admin })
   throw integrationError('Ação Memed inválida.', 400, 'MEMED_ACTION_INVALID')

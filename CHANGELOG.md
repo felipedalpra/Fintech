@@ -22,6 +22,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Added
 
+- Memed: importação de histórico por período, com pré-visualização, correspondência segura por CPF/telefone/e-mail/nome exato, deduplicação por identificador externo e bloqueio de vínculo automático quando houver paciente ausente ou ambíguo (`api/_lib/memed.js`, `src/lib/memedClient.js`, `src/components/MemedIntegrationSettings.jsx`).
+
 - Copiloto financeiro: guardrails de escopo bloqueiam perguntas gerais, código e programação antes das tools, preservam saudações/agradecimentos naturais e registram recusas no histórico e na auditoria (`api/financial-assistant.js`, `api/_lib/financialAssistant.js`, `tests/unit/financialAssistant.spec.js`).
 
 - Copiloto financeiro: relatórios prontos de resumo mensal, desempenho por procedimento, contas em atraso, agenda semanal e funil comercial, com exportação para Excel e impressão em PDF; a auditoria do agente agora fica acessível no próprio copiloto.
