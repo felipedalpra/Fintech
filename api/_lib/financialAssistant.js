@@ -35,7 +35,7 @@ export const FINANCIAL_ASSISTANT_TOOLS = [
   ...agendaTools(),
   tool(
     'get_ready_report',
-    'Gera um relatório pronto, visual e exportável com dados reais da clínica. Use para resumo financeiro do mês, desempenho por procedimento, contas a receber em atraso, agenda da semana ou funil comercial. Resolva períodos relativos com base na data atual e informe as datas explicitamente.',
+    'Gera um relatório pronto, visual e exportável com dados reais da clínica. Use obrigatoriamente para pedidos de relatório, resumo, agrupamento por paciente, contas a receber em atraso, desempenho por procedimento, agenda da semana ou funil comercial. No relatório de contas em atraso, inclua paciente, parcela, procedimento, valor e vencimento quando esses vínculos estiverem disponíveis. Resolva períodos relativos com base na data atual e informe as datas explicitamente.',
     {
       report_type:{ type:'string', enum:['monthly_summary', 'procedure_performance', 'overdue_receivables', 'weekly_schedule', 'crm_funnel'] },
       start_date:{ type:['string', 'null'], description:'Data inicial YYYY-MM-DD; use null para o período padrão do relatório.' },
