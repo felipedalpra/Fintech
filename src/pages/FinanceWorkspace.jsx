@@ -4,7 +4,6 @@ import { C } from '../theme.js'
 import { fmt, startOfMonth, today } from '../utils.js'
 import { buildMetrics } from '../useMetrics.js'
 import { Card, SkeletonBlock } from '../components/UI.jsx'
-import { CopilotWidget } from '../components/CopilotWidget.jsx'
 import { FAB } from '../components/FAB.jsx'
 import { BrandLogo } from '../components/BrandLogo.jsx'
 import { NavIcon } from '../components/NavIcon.jsx'
@@ -53,6 +52,7 @@ const WhatsAppInbox = lazyNamed(() => import('../components/WhatsAppInbox.jsx'),
 const MetaAdsDashboard = lazyNamed(() => import('../components/MetaAdsDashboard.jsx'), 'MetaAdsDashboard')
 const TasksPanel = lazyNamed(() => import('../components/TasksPanel.jsx'), 'TasksPanel')
 const CareTracks = lazyNamed(() => import('../components/CareTracks.jsx'), 'CareTracks')
+const CopilotWidget = lazyNamed(() => import('../components/CopilotWidget.jsx'), 'CopilotWidget')
 
 // Navegação por ÁREAS de domínio (spec de arquitetura, seção 4).
 // Cada área tem uma barra no topo; a sidebar mostra a sub-navegação da área ativa.
@@ -1530,7 +1530,11 @@ export function FinanceWorkspace() {
         <Suspense fallback={<div style={{ display:'grid', gap:12 }}><SkeletonBlock w="36%" h={26} /><SkeletonBlock w="100%" h={180} /><SkeletonBlock w="100%" h={220} /></div>}>
           <Page data={safeData} setData={setData} saveDataNow={saveDataNow} applyServerConfirmedData={applyServerConfirmedData} saveError={saveError} google={google} />
         </Suspense>
-        {page !== 'inbox' && !isClinicalPage && canAccess('ai') && <CopilotWidget data={safeData} onAgendaChanged={refreshRemoteData} />}
+        {page !== 'inbox' && !isClinicalPage && canAccess('ai') && (
+          <Suspense fallback={null}>
+            <CopilotWidget data={safeData} onAgendaChanged={refreshRemoteData} />
+          </Suspense>
+        )}
         {page !== 'inbox' && !isClinicalPage && <FAB currentPage={page} />}
       </main>
       </div>

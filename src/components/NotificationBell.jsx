@@ -180,7 +180,7 @@ const I = {
   at: <><circle cx="12" cy="12" r="4" /><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-3.9 7.9" /></>,
 }
 
-function useCrmAlerts() {
+function useCrmAlerts(enabled = false) {
   const { user } = useAuth()
   const { ownerId } = useUserRole()
   const effectiveUserId = ownerId || user?.id
@@ -191,7 +191,7 @@ function useCrmAlerts() {
   const [saveError, setSaveError] = useState('')
 
   useEffect(() => {
-    if (!effectiveUserId) return
+    if (!enabled || !effectiveUserId) return
     let mounted = true
     async function load() {
       try {
@@ -213,14 +213,14 @@ function useCrmAlerts() {
     }
     load()
     return () => { mounted = false }
-  }, [effectiveUserId])
+  }, [enabled, effectiveUserId])
 
   // Menções em Atualizações de oportunidade (crm_workspace_phase3.sql). Chegam pelo Realtime:
   // o sino acende sem recarregar a página.
   const [mentions, setMentions] = useState([])
   const [teamLabel, setTeamLabel] = useState({})
   useEffect(() => {
-    if (!effectiveUserId || !user?.id) return undefined
+    if (!enabled || !effectiveUserId || !user?.id) return undefined
     let mounted = true
     const refresh = async () => {
       const since = new Date(Date.now() - MENTION_DAYS * 86400000).toISOString()
@@ -247,16 +247,16 @@ function useCrmAlerts() {
         .subscribe()
     } catch { /* sem Realtime, as menções aparecem na próxima carga */ }
     return () => { mounted = false; if (channel) supabase.removeChannel(channel) }
-  }, [effectiveUserId, user?.id])
+  }, [enabled, effectiveUserId, user?.id])
 
   useEffect(() => {
-    if (!effectiveUserId || !user?.id) return
+    if (!enabled || !effectiveUserId || !user?.id) return
     loadWorkspacePreferences(effectiveUserId, user.id).then(result => {
       const state = result.data?.notification_state || {}
       setNotificationState(state)
       setReadKeys(state.crm || [])
     })
-  }, [effectiveUserId, user?.id])
+  }, [enabled, effectiveUserId, user?.id])
 
   const alerts = useMemo(() => {
     const g = groupTasksByDue(tasks)
@@ -323,10 +323,12 @@ function useCrmAlerts() {
 }
 
 export function NotificationBell({ data, summary, onNavigate, canFinance = true }) {
+  const [open, setOpen] = useState(false)
   const fin = useFinancialAlerts(data, summary)
   const surgery = useSurgeryPaymentAlerts(data)
-  const crm = useCrmAlerts()
-  const [open, setOpen] = useState(false)
+  // Consultas de CRM, menções e Realtime só são necessários quando o painel é aberto.
+  // Antes eram executados em todas as telas no carregamento inicial.
+  const crm = useCrmAlerts(open)
   const triggerRef = useRef(null)
   const panelRef = useRef(null)
 

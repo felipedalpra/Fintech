@@ -21,8 +21,10 @@ const INITIAL_MESSAGE = { role:'assistant', content:'Sou o copiloto do SurgiMetr
 
 export function CopilotWidget({ data, onAgendaChanged }) {
   const isMobile = typeof window !== 'undefined' ? window.innerWidth < 1024 : false
-  const brain = useMemo(() => buildFinancialBrain(data), [data])
   const [open, setOpen] = useState(false)
+  // O cérebro é necessário apenas para uma conversa aberta. Montá-lo no boot
+  // fazia cada tela recalcular todo o contexto financeiro sem o usuário usar a IA.
+  const brain = useMemo(() => (open ? buildFinancialBrain(data) : null), [data, open])
   const [loaded, setLoaded] = useState(false)
   const [loadingConversations, setLoadingConversations] = useState(false)
   const [conversations, setConversations] = useState([])
@@ -312,7 +314,7 @@ function EvidenceDetails({ evidence = [] }) {
   return <details style={{ marginTop:7, padding:'0 4px', color:C.textDim, fontSize:10 }}><summary style={{ cursor:'pointer', color:C.textSub, fontWeight:700 }}>Evidências dos dados</summary><div style={{ display:'grid', gap:5, marginTop:6 }}>{items.map((item, index) => <div key={`${item.tool || item.label}-${index}`} style={{ padding:'7px 8px', border:`1px solid ${C.border}`, borderRadius:8, background:`${C.surface}99` }}><div style={{ color:C.textSub, fontWeight:700 }}>{item.label || 'Dados consultados'}{item.period ? ` · ${item.period.replaceAll('/', ' a ')}` : ''}</div>{item.recordCount ? <div style={{ marginTop:2 }}>Registros considerados: {item.recordCount}</div> : null}{item.calculation ? <div style={{ marginTop:3, color:C.textSub }}>Fórmula: {item.calculation}</div> : null}{item.details?.length ? <div style={{ display:'flex', flexWrap:'wrap', gap:'3px 8px', marginTop:3 }}>{item.details.map(detail => <span key={`${detail.key}-${detail.label}`}>{detail.label}: {formatEvidenceValue(detail)}</span>)}</div> : null}{item.highlights?.length ? <div style={{ display:'flex', flexWrap:'wrap', gap:'3px 8px', marginTop:3 }}>{item.highlights.map(highlight => <span key={`${highlight.key}-${highlight.label}`}>{highlight.label}: {formatEvidenceValue(highlight)}</span>)}</div> : null}</div>)}</div></details>
 }
 function formatEvidenceValue(item) { const numeric = Number(item.value); if (!Number.isFinite(numeric)) return String(item.value); return /percent|margem/i.test(item.key || '') ? `${numeric}%` : ['revenue', 'totalExpenses', 'netProfit', 'cashBalance', 'cashFlow', 'cashIn', 'cashOut', 'receivablesOpen', 'payablesOpen', 'projectedBalance', 'profit', 'averageTicket', 'target'].includes(item.key) ? new Intl.NumberFormat('pt-BR', { style:'currency', currency:'BRL' }).format(numeric) : new Intl.NumberFormat('pt-BR', { maximumFractionDigits:2 }).format(numeric) }
-function AssistantPortrait() { return <div style={{ width:42, height:42, borderRadius:13, overflow:'hidden', border:`1px solid ${C.borderBright}`, background:C.surface }}><img src="/assets/coruja-analitica.png" alt="Coruja analítica SurgiMetrics" style={{ width:'100%', height:'100%', objectFit:'cover' }} /></div> }
+  function AssistantPortrait() { return <div style={{ width:42, height:42, borderRadius:13, overflow:'hidden', border:`1px solid ${C.borderBright}`, background:C.surface }}><img loading="lazy" decoding="async" src="/assets/coruja-analitica.png" alt="Coruja analítica SurgiMetrics" style={{ width:'100%', height:'100%', objectFit:'cover' }} /></div> }
 function sortConversations(items) { return [...items].sort((a, b) => Number(Boolean(b.is_pinned)) - Number(Boolean(a.is_pinned)) || new Date(b.updated_at || 0) - new Date(a.updated_at || 0)) }
 
 const iconButtonStyle = { width:34, height:34, borderRadius:9, border:`1px solid ${C.border}`, background:'transparent', color:C.textSub, cursor:'pointer', fontSize:18, lineHeight:1 }

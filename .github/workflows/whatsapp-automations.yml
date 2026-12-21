@@ -18,3 +18,11 @@ jobs:
           curl --fail-with-body --silent --show-error --location --max-time 50 \
             -H "Authorization: Bearer $CRON_SECRET" \
             "https://www.surgimetrics.com.br/api/whatsapp?action=process-automations"
+      - name: Recover inbound WhatsApp media
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          test -n "$CRON_SECRET"
+          curl --fail-with-body --silent --show-error --location --max-time 50 \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            "https://www.surgimetrics.com.br/api/whatsapp?action=process-media-queue&limit=50"
