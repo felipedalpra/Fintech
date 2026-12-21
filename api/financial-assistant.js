@@ -29,6 +29,7 @@ import {
   saoPauloDate,
   validateAssistantPayload,
   buildContinuationQuestion,
+  classifyAssistantRequest,
   sanitizeAssistantAnswer,
 } from './_lib/financialAssistant.js'
 import { deriveMetrics } from './_lib/metaInsights.js'
@@ -127,8 +128,6 @@ export default async function handler(req, res) {
     })
 
     const apiKey = process.env.OPENAI_API_KEY
-    if (!apiKey) throw new AssistantError(503, 'AI_NOT_CONFIGURED', 'Assistente não configurado.')
-
     const dailyLimit = parseDailyLimit(process.env.AI_ASSISTANT_DAILY_LIMIT)
     await consumeAssistantQuota(supabase, dailyLimit)
     model = (process.env.OPENAI_MODEL || 'gpt-5.2').trim()
@@ -136,6 +135,36 @@ export default async function handler(req, res) {
     const modelQuestion = buildContinuationQuestion(question, history)
     const forcedReport = isReadyReportRequest(question)
     await logAssistantAudit(supabase, auth.user.id, { event_type:'question', conversation_id:conversationId, details:{ question } })
+    const requestScope = classifyAssistantRequest(modelQuestion)
+    if (requestScope !== 'platform') {
+      const answer = requestScope === 'greeting'
+        ? buildGreetingAnswer(question)
+        : 'Posso ajudar apenas com informações e ações da SurgiMetrics. Posso consultar agenda, pacientes, CRM, financeiro, relatórios, prescrições, WhatsApp e configurações.'
+      const mode = requestScope === 'greeting' ? 'greeting' : 'scope_refused'
+      await logAssistantAudit(supabase, auth.user.id, {
+        event_type:requestScope === 'greeting' ? 'greeting' : 'scope_refused',
+        conversation_id:conversationId,
+        details:{ question, reason:requestScope === 'greeting' ? 'greeting_allowed' : 'outside_platform_scope' },
+      })
+      let assistantMessageId = ''
+      let memoryAvailable = true
+      try {
+        assistantMessageId = await saveAssistantExchange(supabase, auth.user.id, conversationId, question, answer, {
+          source:'guardrail', mode, reason:requestScope === 'greeting' ? 'greeting_allowed' : 'outside_platform_scope', requestId,
+          initialTitle:conversation.title,
+        })
+      } catch (memoryError) {
+        memoryAvailable = false
+        console.error('financial assistant guardrail memory error:', memoryError?.message)
+      }
+      await logAssistantEvent(supabase, { requestId, status:'success', mode, model:null, tools:[], recordCount:0, latencyMs:Date.now() - startedAt })
+      return res.status(200).json({
+        answer, source:'guardrail', mode, evidence:[], requestId, conversationId, assistantMessageId,
+        conversation:{ ...conversation, title:conversation.title === 'Nova conversa' ? question.slice(0, 120) : conversation.title },
+        memoryAvailable, pendingAction:null,
+      })
+    }
+    if (!apiKey) throw new AssistantError(503, 'AI_NOT_CONFIGURED', 'Assistente não configurado.')
     const input = [
       { role:'system', content:buildSystemPrompt(saoPauloDate()) },
       ...removeDuplicatedCurrentQuestion(history, modelQuestion),
@@ -502,6 +531,9 @@ function buildSystemPrompt(currentDate) {
   return [
     'Você é o CFO virtual do SurgiMetrics, um ERP financeiro para clínicas e cirurgiões plásticos.',
     'Responda sempre em português do Brasil, com linguagem natural, direta e objetiva.',
+    'Seu escopo é exclusivamente a operação da SurgiMetrics: agenda, pacientes, CRM, financeiro, relatórios, prescrições, WhatsApp, tarefas e configurações da clínica.',
+    'Não responda como assistente geral, não escreva código, não resolva exercícios de programação e não desenvolva assuntos sem relação clara com a plataforma. Quando a pergunta estiver fora desse escopo, responda apenas que pode ajudar com a SurgiMetrics e cite brevemente os módulos disponíveis.',
+    'Saudações, agradecimentos e despedidas breves são permitidos e devem receber uma resposta natural, sem ferramentas.',
     `A data atual no fuso America/Sao_Paulo é ${currentDate}.`,
     'Para qualquer afirmação sobre números, lançamentos, metas, procedimentos, produtos, períodos, caixa ou previsões da clínica, use uma das ferramentas disponíveis.',
     'Não estime números por conta própria e não use conhecimento da conversa como fonte financeira.',
@@ -530,6 +562,13 @@ function buildSystemPrompt(currentDate) {
     'Se a pergunta pedir detalhamento, responda com 6 a 10 linhas curtas; caso contrário, seja conciso.',
     'Saudações e agradecimentos devem ser respondidos naturalmente, sem chamar ferramentas.',
   ].join(' ')
+}
+
+function buildGreetingAnswer(question = '') {
+  const text = String(question).toLocaleLowerCase('pt-BR')
+  if (/obrigad|valeu|agrade/.test(text)) return 'Por nada! Quando precisar, posso ajudar com a operação da SurgiMetrics.'
+  if (/tchau|até logo|ate logo/.test(text)) return 'Até logo! Quando precisar, estarei aqui para ajudar na SurgiMetrics.'
+  return 'Olá! Posso ajudar com agenda, pacientes, CRM, financeiro, relatórios, prescrições, WhatsApp e configurações da SurgiMetrics.'
 }
 
 function removeDuplicatedCurrentQuestion(history, question) {

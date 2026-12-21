@@ -13,6 +13,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Added
 
+- Copiloto financeiro: guardrails de escopo bloqueiam perguntas gerais, código e programação antes das tools, preservam saudações/agradecimentos naturais e registram recusas no histórico e na auditoria (`api/financial-assistant.js`, `api/_lib/financialAssistant.js`, `tests/unit/financialAssistant.spec.js`).
+
 - Copiloto financeiro: relatórios prontos de resumo mensal, desempenho por procedimento, contas em atraso, agenda semanal e funil comercial, com exportação para Excel e impressão em PDF; a auditoria do agente agora fica acessível no próprio copiloto.
 
 - Copiloto financeiro: contexto conversacional preserva período, filtros e referências recentes; ações recusadas passam a ser registradas, mantendo confirmação explícita para operações de agenda e finanças.
