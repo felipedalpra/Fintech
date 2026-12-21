@@ -342,16 +342,27 @@ async function resolveScope(userId) {
 async function requireMemedContext(req) {
   const user = await getAuthenticatedUser(req)
   const scope = await resolveScope(user.id)
-  if (!scope.clinicalAccess || (scope.role !== 'admin' && !scope.isOwner)) throw integrationError('Profissional sem permissão clínica.', 403, 'CLINICAL_ACCESS_REQUIRED')
-  if (!isMemedEnabledFor({ clinicId:scope.clinicId, professionalId:user.id })) throw integrationError('A integração Memed está desativada para esta clínica.', 403, 'MEMED_DISABLED')
+  if (!scope.clinicalAccess) throw integrationError('Profissional sem permissão clínica.', 403, 'CLINICAL_ACCESS_REQUIRED')
+  if (!isMemedEnabledFor({ clinicId:scope.clinicId, professionalId:scope.ownerId })) throw integrationError('A integração Memed está desativada para esta clínica.', 403, 'MEMED_DISABLED')
   return { user, scope, admin:getAdminSupabase() }
+}
+
+async function getClinicLinkedMemedPrescriber(admin, ownerId) {
+  const { data, error } = await admin.from('memed_prescribers')
+    .select('professional_user_id, external_id, provider_user_id, status, last_synced_at')
+    .eq('user_id', ownerId)
+    .eq('status', 'linked')
+    .order('created_at', { ascending:true })
+    .limit(1)
+  if (error) throw error
+  return data?.[0] || null
 }
 
 export async function memedPrescriberAction(req) {
   const { user, scope, admin } = await requireMemedContext(req)
   const action = req.body?.mode || 'status'
   if (action === 'status') {
-    const { data } = await admin.from('memed_prescribers').select('professional_user_id, external_id, provider_user_id, status, last_synced_at').eq('user_id', scope.ownerId).eq('professional_user_id', user.id).maybeSingle()
+    const data = await getClinicLinkedMemedPrescriber(admin, scope.ownerId)
     return { integration:memedPublicConfig(), linked:Boolean(data), prescriber:data || null }
   }
   if (action === 'link') {
@@ -393,9 +404,10 @@ export async function memedPrescriberAction(req) {
     return { integration:memedPublicConfig(), prescriber:data, providerProfile:{ name:prescriber.nome, surname:prescriber.sobrenome, cpf:prescriber.cpf, crm:prescriber.crm, uf:prescriber.uf } }
   }
   if (action === 'token') {
-    const { data:linked } = await admin.from('memed_prescribers').select('external_id, provider_user_id').eq('user_id', scope.ownerId).eq('professional_user_id', user.id).maybeSingle()
+    const linked = await getClinicLinkedMemedPrescriber(admin, scope.ownerId)
     if (!linked?.external_id && !linked?.provider_user_id) throw integrationError('Vincule a conta Memed antes de abrir a prescrição.', 409, 'MEMED_PRESCRIBER_NOT_LINKED')
-    const prescriber = await findLinkedMemedPrescriberWithProfile(linked, user.id)
+    const linkedUserId = linked.professional_user_id || scope.ownerId
+    const prescriber = await findLinkedMemedPrescriberWithProfile(linked, linkedUserId)
     if (!prescriber?.token) throw integrationError('Não foi possível obter o token atualizado do prescritor.', 502, 'MEMED_TOKEN_MISSING')
     return { integration:memedPublicConfig(), token:prescriber.token, scriptUrl:config().scriptUrl }
   }
@@ -414,9 +426,9 @@ export async function memedPrescriberAction(req) {
         if (signed?.signedUrl) return { url:signed.signedUrl, unlockCode:null }
       }
     }
-    const { data:linked } = await admin.from('memed_prescribers').select('external_id, provider_user_id')
-      .eq('user_id', scope.ownerId).eq('professional_user_id', user.id).maybeSingle()
-    const prescriber = await findLinkedMemedPrescriberWithProfile(linked, user.id)
+    const linked = await getClinicLinkedMemedPrescriber(admin, scope.ownerId)
+    const linkedUserId = linked?.professional_user_id || scope.ownerId
+    const prescriber = await findLinkedMemedPrescriberWithProfile(linked, linkedUserId)
     if (!prescriber?.token) throw integrationError('Não foi possível obter o token atualizado do prescritor.', 502, 'MEMED_TOKEN_MISSING')
     const prescriptionId = await resolveMemedPrescriptionId(document.provider_external_id, prescriber.token)
     const pdfUrl = await getMemedPrescriptionPdfUrl(prescriptionId, prescriber.token).catch(() => null)
@@ -468,9 +480,10 @@ async function recordMemedPrescriptionEvent({ req, user, scope, admin }) {
   const eventPrescription = payload?.prescricao || payload
   const externalId = String(payload?.prescriptionUuid || eventPrescription?.prescriptionUuid || payload?.id || '')
   if (!externalId) throw integrationError('Evento Memed sem identificador de prescrição.', 422, 'MEMED_EXTERNAL_ID_REQUIRED')
-  const { data:linked } = await admin.from('memed_prescribers').select('external_id, provider_user_id').eq('user_id', scope.ownerId).eq('professional_user_id', user.id).maybeSingle()
+  const linked = await getClinicLinkedMemedPrescriber(admin, scope.ownerId)
   if (!linked?.external_id && !linked?.provider_user_id) throw integrationError('Prescritor Memed não está vinculado.', 409, 'MEMED_PRESCRIBER_NOT_LINKED')
-  const prescriber = await findLinkedMemedPrescriberWithProfile(linked, user.id)
+  const linkedUserId = linked.professional_user_id || scope.ownerId
+  const prescriber = await findLinkedMemedPrescriberWithProfile(linked, linkedUserId)
   if (!prescriber?.token) throw integrationError('Não foi possível obter o token atualizado do prescritor.', 502, 'MEMED_TOKEN_MISSING')
   // O evento prescricaoImpressa já é a confirmação oficial e contém a receita
   // completa. A consulta complementar serve apenas para enriquecer os dados;

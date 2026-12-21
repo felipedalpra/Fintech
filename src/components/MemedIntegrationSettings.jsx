@@ -17,13 +17,13 @@ export function MemedIntegrationSettings() {
   useEffect(() => { getMemedStatus().then(setState).catch(() => setState({ integration:{ available:false }, linked:false })) }, [])
   async function link() {
     setBusy(true); setMessage('')
-    try { const next = await linkMemedPrescriber(identifier); setState(next); setEditingLink(false); setCanRegister(false); setMessage('Conta Memed vinculada. Suas prescrições serão atualizadas automaticamente.') }
+    try { const next = await linkMemedPrescriber(identifier); setState(next); setEditingLink(false); setCanRegister(false); setMessage('Conta Memed da clínica vinculada. Usuários com acesso clínico poderão emitir por este prescritor.') }
     catch (error) { setCanRegister(error.code === 'MEMED_PRESCRIBER_NOT_REGISTERED'); setMessage(error.message || 'Não foi possível vincular a conta Memed.') }
     finally { setBusy(false) }
   }
   async function register() {
     setRegistering(true); setMessage(''); setRegisterErrorCode('')
-    try { const next = await registerMemedPrescriber(); setState(next); setEditingLink(false); setCanRegister(false); setMessage('Profissional cadastrado e vinculado à Memed. Suas prescrições serão atualizadas automaticamente.') }
+    try { const next = await registerMemedPrescriber(); setState(next); setEditingLink(false); setCanRegister(false); setMessage('Prescritor cadastrado e vinculado à conta Memed da clínica. Usuários com acesso clínico poderão emitir por ele.') }
     catch (error) { setRegisterErrorCode(error.code || ''); setMessage(error.message || 'Não foi possível cadastrar o profissional na Memed.') }
     finally { setRegistering(false) }
   }
@@ -34,11 +34,11 @@ export function MemedIntegrationSettings() {
     catch (error) { setMessage(error.message || 'Não foi possível cadastrar o prescritor de homologação.') }
     finally { setCreating(false) }
   }
-  return <SectionCard title="Conectar profissional" subtitle="Escolha o profissional que emitirá as prescrições da clínica. Depois do primeiro vínculo, a abertura da prescrição fica disponível diretamente no atendimento.">
+  return <SectionCard title="Conta Memed da clínica" subtitle="Vincule uma única conta Memed para a clínica. Depois do vínculo, todos os usuários com acesso clínico poderão emitir prescrições por este prescritor nos atendimentos.">
     <div style={{ display:'grid', gap:12 }}>
       <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
         <MiniStatus label="Serviço" value={state.integration?.available ? 'Disponível' : 'Indisponível'} />
-        <MiniStatus label="Profissional" value={state.linked ? 'Vinculado' : 'Ainda não conectado'} />
+        <MiniStatus label="Prescritor da clínica" value={state.linked ? 'Vinculado' : 'Ainda não conectado'} />
       </div>
       {state.integration?.available && state.linked && !editingLink && <div><Btn variant="ghost" onClick={() => { setEditingLink(true); setMessage('Informe o CPF ou CRM com UF do profissional que deve substituir o vínculo atual.') }}>Trocar profissional</Btn></div>}
       {state.integration?.available && (!state.linked || editingLink) && <div style={{ display:'grid', gap:8, maxWidth:560 }}>
