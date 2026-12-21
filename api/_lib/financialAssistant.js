@@ -701,9 +701,18 @@ export function executeReadyReport(rawArgs, financialData, agendaData, currentDa
   if (type === 'monthly_summary') {
     const summary = getFinancialSummary(financialData, range)
     const expenses = getExpenseBreakdown(financialData, { start_date:range.startDate, end_date:range.endDate, status:'all', limit })
+    const rows = [
+      { category:'Receita', total:summary.revenue, percentage:null },
+      { category:'Despesas', total:summary.totalExpenses, percentage:null },
+      { category:'Lucro líquido', total:summary.netProfit, percentage:null },
+      { category:'Margem líquida', total:null, percentage:summary.netMarginPercent },
+      { category:'Caixa realizado', total:summary.cashBalance, percentage:null },
+      { category:'Saldo projetado', total:summary.projectedBalance, percentage:null },
+      ...(expenses.categories || []).map(item => ({ category:item.category, total:item.total, percentage:item.sharePercent })),
+    ]
     return { ...base, title:'Resumo financeiro do período', description:'Receitas, despesas, lucro e posição de caixa.', summary:[
       ['Receita', summary.revenue, 'currency'], ['Despesas', summary.totalExpenses, 'currency'], ['Lucro líquido', summary.netProfit, 'currency'], ['Margem líquida', summary.netMarginPercent, 'percent'], ['Caixa realizado', summary.cashBalance, 'currency'], ['Saldo projetado', summary.projectedBalance, 'currency'],
-    ], columns:[{ key:'category', label:'Categoria' }, { key:'total', label:'Total', unit:'currency' }], rows:expenses.categories, recordCount:summary.recordCount || expenses.recordCount, methodology:'Consolidação determinística do período informado, com caixa realizado separado do saldo projetado.' }
+    ], columns:[{ key:'category', label:'Indicador / categoria' }, { key:'total', label:'Valor', unit:'currency' }, { key:'percentage', label:'Percentual', unit:'percent' }], rows, recordCount:summary.recordCount || expenses.recordCount, methodology:'Consolidação determinística do período informado, com indicadores principais e despesas por categoria; caixa realizado permanece separado do saldo projetado.' }
   }
   if (type === 'procedure_performance') {
     const result = getProcedurePerformance(financialData, { start_date:range.startDate, end_date:range.endDate, procedure_name:null, limit })

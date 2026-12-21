@@ -152,6 +152,15 @@ test('funil comercial soma valor estimado por etapa', () => {
   ]))
 })
 
+test('resumo financeiro pronto inclui indicadores na tabela exportável', () => {
+  const report = executeReadyReport({ report_type:'monthly_summary' }, {
+    surgeries:[], consultations:[], expenses:[{ id:'e1', date:'2026-12-10', value:300, category:'Administrativo', status:'pago' }],
+    receivables:[], payables:[], cashMovements:[],
+  }, {}, '2026-12-21')
+  expect(report.columns.map(column => column.key)).toEqual(['category', 'total', 'percentage'])
+  expect(report.rows.map(row => row.category)).toEqual(expect.arrayContaining(['Receita', 'Despesas', 'Lucro líquido', 'Margem líquida', 'Caixa realizado', 'Saldo projetado']))
+})
+
 test('tools de agenda consultam compromissos e detectam conflitos', () => {
   expect(isAgendaToolName('get_schedule')).toBe(true)
   const agenda = {

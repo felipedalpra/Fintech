@@ -74,6 +74,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Copiloto financeiro: a tabela exportável do resumo mensal agora inclui os indicadores principais (receita, despesas, lucro, margem, caixa realizado e saldo projetado), além das despesas por categoria.
+
 - Copiloto financeiro: o funil comercial agora inclui o valor estimado total por etapa, além da quantidade de oportunidades, usando o valor cadastrado no CRM.
 
 - Copiloto financeiro: pedidos explícitos de relatório agora roteiam obrigatoriamente para a tool de relatório pronto, evitando que a consulta genérica de obrigações remova paciente e parcela do resultado.
