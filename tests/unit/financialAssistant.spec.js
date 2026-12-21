@@ -28,6 +28,7 @@ test('guardrails permitem saudações, reconhecem o escopo da plataforma e recus
   expect(classifyAssistantRequest('Olá assistente, tudo certo?')).toBe('greeting')
   expect(classifyAssistantRequest('Bom dia, mostre as consultas de amanhã')).toBe('platform')
   expect(classifyAssistantRequest('Qual é o meu próximo compromisso?')).toBe('platform')
+  expect(classifyAssistantRequest('Mostre os recebíveis da Alice Mucenic')).toBe('platform')
   expect(classifyAssistantRequest('Faça uma função em Python que determina se um número é par')).toBe('out_of_scope')
   expect(classifyAssistantRequest('Qual é a capital da França?')).toBe('out_of_scope')
 })
