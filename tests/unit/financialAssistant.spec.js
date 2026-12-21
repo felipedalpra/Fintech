@@ -135,6 +135,23 @@ test('relatório de atraso inclui paciente e parcela quando o vínculo está dis
   ]))
 })
 
+test('funil comercial soma valor estimado por etapa', () => {
+  const report = executeReadyReport({ report_type:'crm_funnel' }, {}, {
+    consultations:[], surgeries:[], tasks:[], followups:[], procedures:[],
+    opps:[
+      { id:'o1', stage:'Consulta', status:'aberta', value:10000 },
+      { id:'o2', stage:'Consulta', status:'aberta', value:5000 },
+      { id:'o3', stage:'Orçamento', status:'aberta', value:20000 },
+      { id:'o4', stage:'Orçamento', status:'arquivado', value:90000 },
+    ],
+  }, '2026-12-21')
+  expect(report.columns.map(column => column.key)).toEqual(['stage', 'count', 'estimatedValue'])
+  expect(report.rows).toEqual(expect.arrayContaining([
+    expect.objectContaining({ stage:'Consulta', count:2, estimatedValue:15000 }),
+    expect.objectContaining({ stage:'Orçamento', count:1, estimatedValue:20000 }),
+  ]))
+})
+
 test('tools de agenda consultam compromissos e detectam conflitos', () => {
   expect(isAgendaToolName('get_schedule')).toBe(true)
   const agenda = {

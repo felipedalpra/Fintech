@@ -612,7 +612,7 @@ export async function fetchAgendaData(supabase, userId) {
     supabase.from('consultations').select('id,date,start_time,duration_minutes,patient_id,consultation_type,payment_status,confirmation_status,confirmed_at,patients(full_name)').eq('user_id', userId),
     supabase.from('surgeries').select('id,date,start_time,duration_minutes,patient_id,procedure_id,payment_status,confirmation_status,confirmed_at,patients(full_name)').eq('user_id', userId),
     supabase.from('tasks').select('id,title,due_date,due_time,task_type,status,assigned_user_id,patient_id,opportunity_id,patients(full_name),opportunities(title,patient_id)').eq('user_id', userId),
-    supabase.from('opportunities').select('id,title,next_action,next_action_due,status,stage,patient_id,responsible_user_id,patients(full_name)').eq('user_id', userId),
+    supabase.from('opportunities').select('id,title,value,next_action,next_action_due,status,stage,patient_id,responsible_user_id,patients(full_name)').eq('user_id', userId),
     supabase.from('procedures').select('id,name').eq('user_id', userId),
   ]
   let results = await Promise.all(queries)
@@ -730,9 +730,18 @@ export function executeReadyReport(rawArgs, financialData, agendaData, currentDa
   }
   const opportunities = (agendaData.opps || []).filter(item => item.status !== 'arquivado')
   const grouped = new Map()
-  opportunities.forEach(item => { const stage = item.stage || 'Sem etapa'; grouped.set(stage, (grouped.get(stage) || 0) + 1) })
-  const rows = [...grouped.entries()].map(([stage, count]) => ({ stage, count })).sort((a, b) => b.count - a.count).slice(0, limit)
-  return { ...base, title:'Funil comercial', description:'Oportunidades abertas agrupadas por etapa do CRM.', columns:[{ key:'stage', label:'Etapa' }, { key:'count', label:'Oportunidades' }], rows, recordCount:opportunities.length, methodology:'Oportunidades não arquivadas agrupadas pela etapa atual do CRM.' }
+  opportunities.forEach(item => {
+    const stage = item.stage || 'Sem etapa'
+    const current = grouped.get(stage) || { stage, count:0, estimatedValue:0 }
+    current.count += 1
+    current.estimatedValue += Number(item.value ?? item.estimated_value ?? 0) || 0
+    grouped.set(stage, current)
+  })
+  const rows = [...grouped.values()]
+    .map(item => ({ ...item, estimatedValue:money(item.estimatedValue) }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, limit)
+  return { ...base, title:'Funil comercial', description:'Oportunidades abertas agrupadas por etapa do CRM, com quantidade e valor estimado.', columns:[{ key:'stage', label:'Etapa' }, { key:'count', label:'Oportunidades' }, { key:'estimatedValue', label:'Valor estimado', unit:'currency' }], rows, recordCount:opportunities.length, methodology:'Oportunidades não arquivadas agrupadas pela etapa atual do CRM; o valor estimado é a soma do campo value de cada oportunidade.' }
 }
 
 export function isAgendaToolName(name) { return AGENDA_TOOL_NAMES.has(name) }

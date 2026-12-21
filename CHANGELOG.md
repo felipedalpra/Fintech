@@ -74,6 +74,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Copiloto financeiro: o funil comercial agora inclui o valor estimado total por etapa, além da quantidade de oportunidades, usando o valor cadastrado no CRM.
+
 - Copiloto financeiro: pedidos explícitos de relatório agora roteiam obrigatoriamente para a tool de relatório pronto, evitando que a consulta genérica de obrigações remova paciente e parcela do resultado.
 
 - Copiloto financeiro: o relatório de contas a receber em atraso agora inclui paciente e parcela quando solicitado explicitamente por paciente, sem alterar a proteção das consultas financeiras genéricas.
