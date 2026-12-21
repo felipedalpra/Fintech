@@ -51,8 +51,8 @@ async function selectWhatsAppMessages(configureQuery) {
 
 async function selectMessageWindow(availableNumbers) {
   const scopes = availableNumbers.length
-    ? [...availableNumbers.map(number => ({ id:number.id, limit:500 })), { id:null, limit:100 }]
-    : [{ id:null, limit:500 }]
+    ? [...availableNumbers.map(number => ({ id:number.id, limit:CONVERSATION_PAGE_SIZE })), { id:null, limit:UNNUMBERED_CONVERSATION_PAGE_SIZE }]
+    : [{ id:null, limit:CONVERSATION_PAGE_SIZE }]
   const results = await Promise.all(scopes.map(scope => selectWhatsAppMessages(query => {
     const scoped = scope.id ? query.eq('whatsapp_number_id', scope.id) : query.is('whatsapp_number_id', null)
     return scoped.order('created_at', { ascending:false }).limit(scope.limit)

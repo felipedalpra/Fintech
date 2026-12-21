@@ -1823,3 +1823,4 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 - Reduzido o trabalho inicial do Copilot e do sino de notificações, adiando consultas e cálculos até o uso real.
 - Reduzida a janela inicial de mensagens do WhatsApp e limitado o polling de fallback a conexões Realtime offline.
 - Movido o código do Copilot para carregamento sob demanda, reduzindo o bundle inicial das telas da plataforma.
+- Corrigido o limite efetivo da janela inicial do WhatsApp e adicionados índices para paginação do histórico sem timeout.
