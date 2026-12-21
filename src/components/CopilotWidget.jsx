@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { C, base } from '../theme.js'
 import { NavIcon } from './NavIcon.jsx'
+import { AssistantVisualizations } from './AssistantVisualizations.jsx'
 import { buildFinancialBrain } from '../ai/financialBrain.js'
 import {
   createFinancialConversation,
   deleteFinancialConversation,
   executeAgendaAction,
+  getFinancialAssistantAudit,
   getFinancialConversationMessages,
   getFinancialConversations,
   queryFinancialAssistant,
+  recordAssistantActionDecision,
   saveFinancialMessageFeedback,
   updateFinancialConversation,
 } from '../lib/aiClient.js'
@@ -33,6 +36,9 @@ export function CopilotWidget({ data, onAgendaChanged }) {
   const [copiedMessageId, setCopiedMessageId] = useState('')
   const [feedbackBusyId, setFeedbackBusyId] = useState('')
   const [actionBusyId, setActionBusyId] = useState('')
+  const [auditEvents, setAuditEvents] = useState([])
+  const [showAudit, setShowAudit] = useState(false)
+  const [loadingAudit, setLoadingAudit] = useState(false)
   const bottomRef = useRef(null)
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior:'smooth' }) }, [messages, open, sending])
@@ -104,6 +110,14 @@ export function CopilotWidget({ data, onAgendaChanged }) {
 
   const replaceConversation = conversation => setConversations(current => sortConversations(current.map(item => item.id === conversation.id ? { ...item, ...conversation } : item)))
 
+  const loadAudit = async () => {
+    if (loadingAudit) return
+    setLoadingAudit(true)
+    try { const result = await getFinancialAssistantAudit(); setAuditEvents(Array.isArray(result.events) ? result.events : []) }
+    catch { setAuditEvents([]) }
+    finally { setLoadingAudit(false) }
+  }
+
   const send = async presetQuestion => {
     const question = (presetQuestion || input).trim()
     if (!question || sending) return
@@ -139,6 +153,18 @@ export function CopilotWidget({ data, onAgendaChanged }) {
     } catch (error) {
       setMessages(current => current.map(item => item === message ? { ...item, content:`${item.content}\n\n⚠️ ${error.message || 'Não foi possível executar a ação.'}`, meta:{ ...item.meta, actionError:true } } : item))
     } finally { setActionBusyId('') }
+  }
+
+  const refuseAgendaAction = async message => {
+    const action = message.meta?.pendingAction
+    if (!action?.action || actionBusyId) return
+    const messageId = message.id || message.meta?.messageId || message.content
+    setActionBusyId(messageId)
+    try {
+      await recordAssistantActionDecision({ decision:'refused', agendaAction:action.action, details:action.details || {}, conversationId:activeConversationId })
+    } catch { /* a recusa local continua válida mesmo se o log estiver indisponível */ }
+    setMessages(current => current.map(item => item === message ? { ...item, content:`${item.content}\n\n↩️ Ação recusada. Nenhum dado foi alterado.`, meta:{ ...item.meta, pendingAction:null, actionRefused:true } } : item))
+    setActionBusyId('')
   }
 
   const copyMessage = async message => {
@@ -178,16 +204,20 @@ export function CopilotWidget({ data, onAgendaChanged }) {
       <div style={{ display:'grid', gridTemplateColumns:isMobile ? '1fr' : '250px 1fr', minHeight:0, flex:1 }}>
         <aside style={{ borderRight:isMobile ? 'none' : `1px solid ${C.border}`, borderBottom:isMobile ? `1px solid ${C.border}` : 'none', padding:12, overflowY:'auto', maxHeight:isMobile ? 190 : 'none', background:C.card }}>
           <button type="button" onClick={newConversation} style={{ width:'100%', padding:'10px 12px', borderRadius:10, border:`1px solid ${C.accent}66`, background:`${C.accent}18`, color:C.text, cursor:'pointer', fontWeight:700, fontSize:12, textAlign:'left' }}>＋ Nova conversa</button>
+          <button type="button" onClick={() => { setShowAudit(current => !current); if (!showAudit) loadAudit() }} style={{ width:'100%', marginTop:8, padding:'9px 12px', borderRadius:10, border:`1px solid ${showAudit ? C.accent : C.border}`, background:showAudit ? `${C.accent}18` : 'transparent', color:showAudit ? C.text : C.textSub, cursor:'pointer', fontWeight:700, fontSize:12, textAlign:'left' }}>◷ Auditoria do agente</button>
+          {showAudit && <AuditPanel events={auditEvents} loading={loadingAudit} onRefresh={loadAudit} />}
+          {!showAudit && <>
           <div style={sectionLabel}>Fixadas</div>
           {pinned.map(item => <ConversationRow key={item.id} conversation={item} active={item.id === activeConversationId} menuOpen={conversationMenuId === item.id} renaming={renamingId === item.id} renameValue={renameValue} onSelect={selectConversation} onMenu={() => setConversationMenuId(conversationMenuId === item.id ? '' : item.id)} onRenameStart={() => { setRenamingId(item.id); setRenameValue(item.title || '') }} onRenameChange={setRenameValue} onRename={() => renameConversation(item)} onPin={() => togglePin(item)} onDelete={() => removeConversation(item)} />)}
           {pinned.length === 0 && <div style={emptySection}>Nenhuma conversa fixada.</div>}
           <div style={sectionLabel}>Recentes</div>
           {recent.map(item => <ConversationRow key={item.id} conversation={item} active={item.id === activeConversationId} menuOpen={conversationMenuId === item.id} renaming={renamingId === item.id} renameValue={renameValue} onSelect={selectConversation} onMenu={() => setConversationMenuId(conversationMenuId === item.id ? '' : item.id)} onRenameStart={() => { setRenamingId(item.id); setRenameValue(item.title || '') }} onRenameChange={setRenameValue} onRename={() => renameConversation(item)} onPin={() => togglePin(item)} onDelete={() => removeConversation(item)} />)}
           {!conversations.length && <div style={emptySection}>{loadingConversations ? 'Carregando conversas...' : 'Suas conversas aparecerão aqui.'}</div>}
+          </>}
         </aside>
         <section style={{ minWidth:0, minHeight:0, display:'flex', flexDirection:'column', overflow:'hidden' }}>
           <div style={{ padding:'10px 12px', display:'flex', gap:7, flexWrap:'wrap', borderBottom:`1px solid ${C.border}` }}>{QUICK_QUESTIONS.map(item => <button key={item} type="button" onClick={() => send(item)} style={{ padding:'6px 9px', borderRadius:999, border:`1px solid ${C.border}`, background:C.surface, color:C.textSub, fontSize:11, cursor:'pointer' }}>{item}</button>)}</div>
-          <div style={{ flex:1, minHeight:0, overflowY:'auto', overscrollBehavior:'contain', WebkitOverflowScrolling:'touch', padding:18, display:'flex', flexDirection:'column', gap:14 }}>{messages.map((message, index) => <MessageBubble key={`${message.id || message.role}-${index}`} message={message} copied={copiedMessageId === (message.id || message.meta?.messageId || message.content)} onCopy={() => copyMessage(message)} onShare={() => shareMessage(message)} onFeedback={feedback => giveFeedback(message, feedback)} onConfirmAction={() => confirmAgendaAction(message)} actionBusy={actionBusyId === (message.id || message.meta?.messageId || message.content)} />)}{sending && <div style={assistantBubbleStyle}>Analisando os dados...</div>}<div ref={bottomRef} /></div>
+          <div style={{ flex:1, minHeight:0, overflowY:'auto', overscrollBehavior:'contain', WebkitOverflowScrolling:'touch', padding:18, display:'flex', flexDirection:'column', gap:14 }}>{messages.map((message, index) => <MessageBubble key={`${message.id || message.role}-${index}`} message={message} copied={copiedMessageId === (message.id || message.meta?.messageId || message.content)} onCopy={() => copyMessage(message)} onShare={() => shareMessage(message)} onFeedback={feedback => giveFeedback(message, feedback)} onConfirmAction={() => confirmAgendaAction(message)} onRefuseAction={() => refuseAgendaAction(message)} actionBusy={actionBusyId === (message.id || message.meta?.messageId || message.content)} />)}{sending && <div style={assistantBubbleStyle}>Analisando os dados...</div>}<div ref={bottomRef} /></div>
           <div style={{ padding:14, borderTop:`1px solid ${C.border}`, display:'flex', gap:10 }}><textarea value={input} onChange={e => setInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }} rows={2} placeholder="Pergunte ao copiloto" style={{ ...base.input, flex:1, resize:'none', padding:'10px 12px', fontSize:13, lineHeight:1.5 }} /><button type="button" onClick={() => send()} disabled={!input.trim() || sending} style={{ minWidth:78, borderRadius:12, border:'none', background:C.accent, color:'#fff', cursor:sending ? 'not-allowed' : 'pointer', opacity:sending ? 0.6 : 1, fontWeight:700 }}>Enviar</button></div>
         </section>
       </div>
@@ -201,22 +231,39 @@ function ConversationRow({ conversation, active, menuOpen, renaming, renameValue
 
 function MenuAction({ label, onClick, danger = false }) { return <button type="button" onClick={onClick} style={{ width:'100%', border:'none', background:'transparent', color:danger ? C.red : C.text, textAlign:'left', borderRadius:7, padding:'8px 9px', cursor:'pointer', fontSize:12 }}>{label}</button> }
 
-function MessageBubble({ message, copied, onCopy, onShare, onFeedback, onConfirmAction, actionBusy }) {
-  const isUser = message.role === 'user'
-  if (isUser) return <div style={{ alignSelf:'flex-end', maxWidth:'88%' }}><div style={userBubbleStyle}>{message.content}</div></div>
-  return <div style={{ alignSelf:'flex-start', maxWidth:'92%' }}><div style={assistantBubbleStyle}><MarkdownMessage content={message.content} />{message.meta?.pendingAction && <AgendaActionCard action={message.meta.pendingAction} onConfirm={onConfirmAction} busy={actionBusy} />}</div>{message.meta?.mode !== 'welcome' && <><EvidenceDetails evidence={message.meta?.evidence} /><div style={{ display:'flex', alignItems:'center', gap:4, marginTop:5, padding:'0 4px', color:C.textDim, fontSize:11 }}><button type="button" onClick={onCopy} style={toolButtonStyle} aria-label={copied ? 'Resposta copiada' : 'Copiar resposta'} title={copied ? 'Copiado' : 'Copiar resposta'}>{copied ? '✓' : <NavIcon name="copy" size={15} />}</button><button type="button" onClick={onShare} style={toolButtonStyle} aria-label="Compartilhar resposta" title="Compartilhar resposta"><NavIcon name="share" size={15} /></button><button type="button" onClick={() => onFeedback(1)} style={feedbackButtonStyle(message.meta?.feedback === 1, C.accentLight)} aria-label="Resposta útil" aria-pressed={message.meta?.feedback === 1} title="Resposta útil">👍</button><button type="button" onClick={() => onFeedback(-1)} style={feedbackButtonStyle(message.meta?.feedback === -1, C.red)} aria-label="Resposta não útil" aria-pressed={message.meta?.feedback === -1} title="Resposta não útil">👎</button><ResponseMeta meta={message.meta} /></div></>}</div>
+function AuditPanel({ events, loading, onRefresh }) {
+  return <div style={{ marginTop:10, padding:9, borderRadius:10, border:`1px solid ${C.border}`, background:`${C.surface}88` }}>
+    <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:6 }}><span style={{ color:C.textSub, fontWeight:800, fontSize:11 }}>Últimos eventos</span><button type="button" onClick={onRefresh} style={{ ...toolButtonStyle, width:'auto', padding:'3px 6px' }} aria-label="Atualizar auditoria">↻</button></div>
+    {loading ? <div style={emptySection}>Carregando auditoria…</div> : events.length === 0 ? <div style={{ ...emptySection, padding:'8px 0 2px' }}>Nenhum evento registrado.</div> : <div style={{ display:'grid', gap:6, marginTop:7 }}>{events.slice(0, 20).map((event, index) => <div key={`${event.id || index}`} style={{ padding:'6px 7px', borderRadius:7, background:C.card, border:`1px solid ${C.border}` }}><div style={{ color:C.text, fontSize:10, fontWeight:700 }}>{auditEventLabel(event.entity_type || event.details?.event_type)}</div><div style={{ color:C.textDim, fontSize:9, marginTop:2 }}>{event.details?.action || event.details?.tool || 'conversa'} · {formatAuditTimestamp(event.created_at)}</div></div>)}</div>}
+  </div>
 }
 
-function AgendaActionCard({ action, onConfirm, busy }) {
+function formatAuditTimestamp(value) {
+  if (!value) return 'agora'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString('pt-BR', { dateStyle:'short', timeStyle:'short' })
+}
+
+function auditEventLabel(value) {
+  return ({ question:'Pergunta', tool_used:'Tool consultada', action_prepared:'Ação preparada', action_confirmed:'Ação confirmada', action_refused:'Ação recusada' }[value] || value || 'Evento do agente')
+}
+
+function MessageBubble({ message, copied, onCopy, onShare, onFeedback, onConfirmAction, onRefuseAction, actionBusy }) {
+  const isUser = message.role === 'user'
+  if (isUser) return <div style={{ alignSelf:'flex-end', maxWidth:'88%' }}><div style={userBubbleStyle}>{message.content}</div></div>
+  return <div style={{ alignSelf:'flex-start', maxWidth:'92%' }}><div style={assistantBubbleStyle}><MarkdownMessage content={message.content} /><AssistantVisualizations visualizations={(message.meta?.evidence || []).flatMap(item => item.visualizations || [])} />{message.meta?.pendingAction && <AgendaActionCard action={message.meta.pendingAction} onConfirm={onConfirmAction} onRefuse={onRefuseAction} busy={actionBusy} />}</div>{message.meta?.mode !== 'welcome' && <><EvidenceDetails evidence={message.meta?.evidence} /><div style={{ display:'flex', alignItems:'center', gap:4, marginTop:5, padding:'0 4px', color:C.textDim, fontSize:11 }}><button type="button" onClick={onCopy} style={toolButtonStyle} aria-label={copied ? 'Resposta copiada' : 'Copiar resposta'} title={copied ? 'Copiado' : 'Copiar resposta'}>{copied ? '✓' : <NavIcon name="copy" size={15} />}</button><button type="button" onClick={onShare} style={toolButtonStyle} aria-label="Compartilhar resposta" title="Compartilhar resposta"><NavIcon name="share" size={15} /></button><button type="button" onClick={() => onFeedback(1)} style={feedbackButtonStyle(message.meta?.feedback === 1, C.accentLight)} aria-label="Resposta útil" aria-pressed={message.meta?.feedback === 1} title="Resposta útil">👍</button><button type="button" onClick={() => onFeedback(-1)} style={feedbackButtonStyle(message.meta?.feedback === -1, C.red)} aria-label="Resposta não útil" aria-pressed={message.meta?.feedback === -1} title="Resposta não útil">👎</button><ResponseMeta meta={message.meta} /></div></>}</div>
+}
+
+function AgendaActionCard({ action, onConfirm, onRefuse, busy }) {
   const details = action.details || {}
-  const label = { create_appointment:'Criar compromisso', reschedule_appointment:'Reagendar compromisso', cancel_appointment:'Cancelar compromisso', register_receipt:'Registrar recebimento', mark_installment_paid:'Marcar parcela como paga', reverse_receipt:'Estornar recebimento', create_expense:'Criar despesa', update_expense:'Corrigir despesa', cancel_expense:'Cancelar despesa', move_opportunity_stage:'Mover oportunidade', create_followup_task:'Criar follow-up' }[action.action] || 'Executar ação'
+  const label = { create_appointment:'Criar compromisso', reschedule_appointment:'Reagendar compromisso', cancel_appointment:'Cancelar compromisso', confirm_appointment:'Confirmar compromisso', send_appointment_reminder:'Enviar lembrete', register_receipt:'Registrar recebimento', register_payment:'Registrar pagamento', mark_installment_paid:'Marcar parcela como paga', reverse_receipt:'Estornar recebimento', create_expense:'Criar despesa', update_expense:'Corrigir despesa', cancel_expense:'Cancelar despesa', move_opportunity_stage:'Mover oportunidade', create_followup_task:'Criar follow-up' }[action.action] || 'Executar ação'
   const labels = { appointment_type:'tipo', date:'data', start_time:'horário', duration_minutes:'duração', patient_name:'paciente', consultation_type:'tipo de consulta', procedure_id:'ID do procedimento', procedure_name:'procedimento', create_procedure_if_missing:'cadastrar procedimento se não existir', reference_date:'data da consulta/cirurgia', description:'descrição', category:'categoria', amount:'valor', due_date:'vencimento', competence_date:'competência', payment_date:'pago em', payment_method:'forma de pagamento', status:'status', supplier_name:'fornecedor', expense_id:'ID da despesa', reason:'motivo', channel:'canal', message:'mensagem' }
   const financialLabels = { value:'valor da consulta', total_value:'valor da cirurgia', due_date:'vencimento', payment_method:'forma de pagamento', payment_status:'status financeiro', payment_date:'recebido em', invoice_issuance_percent:'NF (%)', payment_type:'forma/convênio', insurance:'convênio', hospital_cost:'hospital', anesthesia_cost:'anestesia', material_cost:'materiais', instrumentation_cost:'instrumentadora', prosthesis_cost:'prótese', other_costs:'outros custos', third_party_passthrough_value:'repasse direto', signal_amount:'sinal', signal_date:'data do sinal', signal_payment_method:'forma do sinal', payment_mode:'modo de pagamento', payment_schedule_mode:'cronograma', mix_method_a:'forma A', mix_method_b:'forma B', mix_amount_a:'valor A', mix_amount_b:'valor B', payments:'parcelas' }
   const formatValue = value => typeof value === 'number' ? `R$ ${value.toLocaleString('pt-BR', { minimumFractionDigits:2 })}` : value
   const hiddenKeys = new Set(['source_id', 'procedure_id', 'expense_id', 'financial_account_id', 'whatsapp_number_id', 'confirmation_token'])
   const entries = Object.entries(details).filter(([key]) => !hiddenKeys.has(key)).flatMap(([key, value]) => key === 'financial' && value ? Object.entries(value).map(([financialKey, financialValue]) => [financialLabels[financialKey] || financialKey, financialKey === 'payments' ? (financialValue || []).map(item => `${item.date} ${item.method} R$ ${Number(item.amount || 0).toLocaleString('pt-BR', { minimumFractionDigits:2 })}`).join(' | ') : financialValue]) : [[labels[key] || key, value]])
   const summary = entries.filter(([, value]) => value != null && value !== '').map(([key, value]) => `${key}: ${formatValue(value)}`).join(' · ')
-  return <div style={{ marginTop:12, padding:12, borderRadius:12, border:`1px solid ${action.available === false ? C.yellow : C.accent}66`, background:`${action.available === false ? C.yellow : C.accent}12` }}><div style={{ color:C.text, fontWeight:800, fontSize:12 }}>{label}</div><div style={{ color:C.textSub, fontSize:12, lineHeight:1.5, marginTop:5 }}>{summary}</div>{action.available === false ? <div style={{ color:C.yellow, fontSize:12, marginTop:9 }}>Esta ação ainda não está disponível nesta versão.</div> : <button type="button" onClick={onConfirm} disabled={busy} style={{ marginTop:10, border:0, borderRadius:8, padding:'8px 11px', background:C.accent, color:'#fff', fontWeight:800, cursor:busy ? 'wait' : 'pointer', opacity:busy ? .65 : 1 }}>{busy ? 'Executando…' : 'Confirmar ação'}</button>}</div>
+  return <div style={{ marginTop:12, padding:12, borderRadius:12, border:`1px solid ${action.available === false ? C.yellow : C.accent}66`, background:`${action.available === false ? C.yellow : C.accent}12` }}><div style={{ color:C.text, fontWeight:800, fontSize:12 }}>{label}</div><div style={{ color:C.textSub, fontSize:12, lineHeight:1.5, marginTop:5 }}>{summary}</div>{action.available === false ? <div style={{ color:C.yellow, fontSize:12, marginTop:9 }}>Esta ação ainda não está disponível nesta versão.</div> : <div style={{ display:'flex', gap:7, flexWrap:'wrap', marginTop:10 }}><button type="button" onClick={onConfirm} disabled={busy} style={{ border:0, borderRadius:8, padding:'8px 11px', background:C.accent, color:'#fff', fontWeight:800, cursor:busy ? 'wait' : 'pointer', opacity:busy ? .65 : 1 }}>{busy ? 'Executando…' : 'Confirmar ação'}</button><button type="button" onClick={onRefuse} disabled={busy} style={{ border:`1px solid ${C.borderBright}`, borderRadius:8, padding:'8px 11px', background:'transparent', color:C.textSub, fontWeight:700, cursor:busy ? 'wait' : 'pointer' }}>Recusar</button></div>}</div>
 }
 
 function MarkdownMessage({ content }) {

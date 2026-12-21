@@ -52,7 +52,7 @@ function dateLabel(value) {
 
 function DocumentSummary({ record }) {
   const data = record.document_data || {}
-  if (record.document_type === 'memed_prescription') {
+  if (record.provider === 'memed' || data.provider === 'memed' || record.document_type === 'memed_prescription') {
     const items = data.prescription?.items || []
     return <>{items.map(item => [item.name, item.directions].filter(Boolean).join(' — ')).filter(Boolean).join(' · ') || 'Prescrição Memed emitida'}</>
   }
@@ -87,6 +87,7 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
   const [activePrescriptionTab, setActivePrescriptionTab] = useState(0)
   const [memedStatus, setMemedStatus] = useState({ integration:{ available:false }, linked:false })
   const [memedOpen, setMemedOpen] = useState(false)
+  const [viewingMemedRecord, setViewingMemedRecord] = useState(null)
 
   useEffect(() => {
     if (!canPrescribe) return
@@ -165,7 +166,7 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
   const logoDataUrl = profile?.clinic?.logoDataUrl || ''
   const groupedCount = useMemo(() => ({
     exams:records.filter(item => item.document_type === EXAM_REQUEST).length,
-    prescriptions:records.filter(item => item.document_type === SIMPLE_PRESCRIPTION).length,
+    prescriptions:records.filter(item => item.document_type === SIMPLE_PRESCRIPTION || item.provider === 'memed' || item.document_type === 'memed_prescription').length,
   }), [records])
   const signerReadiness = useMemo(() => clinicalSignerReadiness(profile), [profile])
   const patientAddressComplete = hasCompletePatientAddress(patient)
@@ -330,8 +331,31 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
 
   function print(record) {
     setError('')
-    if (!openClinicalDocumentPrint(record, { logoDataUrl })) {
+    const printableRecord = record.provider === 'memed' ? { ...record, document_type:'memed_prescription' } : record
+    if (!openClinicalDocumentPrint(printableRecord, { logoDataUrl })) {
       setError('O navegador bloqueou a janela de impressão. Libere pop-ups para imprimir ou salvar em PDF.')
+    }
+  }
+
+  async function openMemedRecord(record) {
+    const popup = window.open('about:blank', '_blank')
+    if (!popup) {
+      setError('O navegador bloqueou a abertura da receita Memed. Libere pop-ups e tente novamente.')
+      return
+    }
+    try {
+      const fresh = await getMemedDocumentLink(record.id)
+      if (!fresh?.url) throw Object.assign(new Error('A Memed não retornou uma URL para esta receita.'), { code:'MEMED_DOCUMENT_URL_MISSING' })
+      popup.opener = null
+      popup.location.href = fresh.url
+    } catch (nextError) {
+      popup.close()
+      if (nextError?.code === 'MEMED_DOCUMENT_URL_MISSING') {
+        setError('')
+        setViewingMemedRecord(record)
+      } else {
+        setError(nextError.message || 'Não foi possível abrir a receita Memed.')
+      }
     }
   }
 
@@ -472,27 +496,17 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
         <div className="clinical-document-history">
           {records.map(record => {
             const canArchive = record.created_by === viewerId || canPrescribe
+            const isMemed = record.provider === 'memed' || record.document_data?.provider === 'memed' || record.document_type === 'memed_prescription'
             return <article key={record.id} data-testid={`clinical-document-${record.id}`}>
-              <div className={`clinical-document-icon is-${record.document_type}`}>{record.document_type === SIMPLE_PRESCRIPTION || record.document_type === 'memed_prescription' ? 'Rx' : 'Ex'}</div>
+              <div className={`clinical-document-icon is-${isMemed ? 'memed_prescription' : record.document_type}`}>{isMemed || record.document_type === SIMPLE_PRESCRIPTION ? 'Rx' : 'Ex'}</div>
               <div className="clinical-document-history__body">
-                <span>{clinicalDocumentTypeLabel(record.document_type)} · {dateLabel(record.issue_date)}</span>
+                <span>{clinicalDocumentTypeLabel(isMemed ? 'memed_prescription' : record.document_type)} · {dateLabel(record.issue_date)}</span>
                 <strong><DocumentSummary record={record} /></strong>
                 <small>{record.author_name} · {professionalRegistration(record)}</small>
                 <small className="clinical-signature-status is-signed" data-testid="clinical-signature-status">{record.provider === 'memed' ? 'Assinado pela Memed' : 'Disponível para impressão'}</small>
                 {record.provider === 'memed' && (
                   <div className="clinical-signature-actions">
-                    <Btn variant="ghost" onClick={async () => {
-                      const popup = window.open('about:blank', '_blank')
-                      if (!popup) return setError('O navegador bloqueou a abertura da receita Memed. Libere pop-ups e tente novamente.')
-                      try {
-                        const fresh = await getMemedDocumentLink(record.id)
-                        popup.opener = null
-                        popup.location.href = fresh.url
-                      } catch (error) {
-                        popup.close()
-                        setError(error.message || 'Não foi possível abrir a receita Memed.')
-                      }
-                    }}>Ver receita</Btn>
+                    <Btn variant="ghost" onClick={() => openMemedRecord(record)}>Ver receita</Btn>
                   </div>
                 )}
               </div>
@@ -521,7 +535,25 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
           })}
         </div>
       )}
-      {memedOpen && <MemedPrescriptionPanel patient={patient} encounterId={encounterId} scriptUrl={memedStatus.integration?.scriptUrl} environment={memedStatus.integration?.environment} profile={profile} clinicName={clinicName} onClose={() => setMemedOpen(false)} onRecorded={async () => { const fresh = await fetchDocumentBundle(patient.id, ownerId); setRecords(fresh.documents); await Promise.resolve(onDocumentCreated?.()); setMemedOpen(false) }} />}
+      {viewingMemedRecord && (() => {
+        const data = viewingMemedRecord.document_data?.prescription || {}
+        const items = Array.isArray(data.items) ? data.items : []
+        return <div className="clinical-document-create-modal" role="dialog" aria-modal="true" aria-labelledby="clinical-memed-details-title">
+          <div className="clinical-memed-details-dialog">
+            <header>
+              <div><span>Receita digital · Memed</span><h3 id="clinical-memed-details-title">Receita emitida</h3><p>{viewingMemedRecord.patient_name || patient.full_name} · {dateLabel(viewingMemedRecord.issue_date)}</p></div>
+              <button type="button" onClick={() => setViewingMemedRecord(null)} aria-label="Fechar">×</button>
+            </header>
+            <div className="clinical-memed-details-dialog__body">
+              <div className="clinical-memed-details-meta"><span>Profissional</span><strong>{viewingMemedRecord.author_name || 'Profissional registrado'}</strong><small>{professionalRegistration(viewingMemedRecord)}</small></div>
+              {items.length ? <ol className="clinical-memed-details-items">{items.map((item, index) => <li key={`${item.id || item.name || 'item'}-${index}`}><strong>{item.name || 'Medicamento não informado'}</strong>{(item.form || item.unit || item.quantity) && <small>{[item.form, item.unit, item.quantity].filter(Boolean).join(' · ')}</small>}{item.directions && <p><b>Modo de usar:</b> {item.directions}</p>}</li>)}</ol> : <div className="clinical-document-access-note">A Memed não devolveu os itens estruturados desta receita. Tente abrir novamente em alguns instantes.</div>}
+              <div className="clinical-document-warning">A URL da receita não ficou disponível agora, mas os dados emitidos continuam registrados no prontuário.</div>
+            </div>
+            <footer><Btn variant="ghost" onClick={() => setViewingMemedRecord(null)}>Fechar</Btn></footer>
+          </div>
+        </div>
+      })()}
+      {memedOpen && <MemedPrescriptionPanel patient={patient} encounterId={encounterId} scriptUrl={memedStatus.integration?.scriptUrl} environment={memedStatus.integration?.environment} profile={profile} clinicName={clinicName} onClose={() => setMemedOpen(false)} onRecorded={async result => { if (result?.documentId && encounterId && onEncounterSource) { try { await onEncounterSource('clinical_document', result.documentId) } catch { /* o documento já foi salvo; a leitura direta pelo encounter_id permanece disponível */ } } const fresh = await fetchDocumentBundle(patient.id, ownerId); setRecords(fresh.documents); await Promise.resolve(onDocumentCreated?.()); setMemedOpen(false) }} />}
     </div>
   )
 }

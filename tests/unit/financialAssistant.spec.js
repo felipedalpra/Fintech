@@ -5,6 +5,7 @@ import {
   executeAgendaTool,
   executeAgendaAction,
   executeFinancialTool,
+  executeReadyReport,
   extractResponseText,
   findFunctionCalls,
   mapFinancialRows,
@@ -96,6 +97,27 @@ test('schemas das ferramentas usam modo estrito', () => {
     expect(item.strict).toBe(true)
     expect(item.parameters.additionalProperties).toBe(false)
     expect(new Set(item.parameters.required)).toEqual(new Set(Object.keys(item.parameters.properties)))
+  }
+})
+
+test('relatórios prontos geram estrutura exportável para os cinco cenários', () => {
+  const reportData = {
+    ...data,
+    surgeries:[{ ...data.surgeries[0], patient:'Ana Costa', procedureId:'p1' }],
+    consultations:[{ ...data.consultations[0], patient:'Bruna Lima' }],
+    expenses:data.expenses,
+  }
+  const agendaData = {
+    consultations:[{ id:'c1', patient:'Bruna Lima', date:'2026-10-03', startTime:'09:00', durationMinutes:60, consultationType:'avaliação', archivedAt:null }],
+    surgeries:[], tasks:[], followups:[], opps:[{ id:'o1', stage:'Consulta', status:'aberta' }, { id:'o2', stage:'Orçamento', status:'aberta' }], procedures:[],
+  }
+  for (const reportType of ['monthly_summary', 'procedure_performance', 'overdue_receivables', 'weekly_schedule', 'crm_funnel']) {
+    const report = executeReadyReport({ report_type:reportType }, reportData, agendaData, '2026-10-05')
+    expect(report.reportType).toBe(reportType)
+    expect(report.title).toBeTruthy()
+    expect(report.period.start).toMatch(/^2026-/)
+    expect(Array.isArray(report.columns)).toBe(true)
+    expect(Array.isArray(report.rows)).toBe(true)
   }
 })
 

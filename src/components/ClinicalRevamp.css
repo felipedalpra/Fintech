@@ -615,6 +615,23 @@
 .clinical-memed-prescription-body > .clinical-memed-prescription-help { display: grid; gap: 3px; padding: 10px 12px; border-color: color-mix(in srgb, var(--clinical-accent) 35%, var(--clinical-border)); background: color-mix(in srgb, var(--clinical-accent) 8%, var(--clinical-surface)); }
 .clinical-memed-prescription-help > strong { color: var(--clinical-text); font-size: 13px; }
 .clinical-memed-prescription-help > span { color: var(--clinical-sub); font-size: 12px; line-height: 1.45; }
+.clinical-memed-patient-data-form {
+  display: grid;
+  gap: 16px;
+  padding: 18px 20px;
+  border: 1px solid color-mix(in srgb, var(--clinical-accent) 28%, var(--clinical-border));
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--clinical-accent) 4%, var(--clinical-surface));
+}
+.clinical-memed-patient-data-form > strong { color: var(--clinical-text); font-size: 18px; letter-spacing: -.02em; }
+.clinical-memed-patient-data-form > p { margin: -8px 0 0; color: var(--clinical-sub); font-size: 13px; line-height: 1.55; }
+.clinical-memed-patient-data-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.clinical-memed-patient-data-grid > label { display: grid; gap: 7px; color: var(--clinical-dim); font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.clinical-memed-patient-data-grid input { width: 100%; min-width: 0; min-height: 46px; padding: 0 12px; border: 1px solid var(--clinical-border-bright); border-radius: 10px; outline: none; background: var(--clinical-bg); color: var(--clinical-text); font: 15px inherit; letter-spacing: normal; text-transform: none; transition: border-color .18s ease, box-shadow .18s ease, background .18s ease; }
+.clinical-memed-patient-data-grid input:focus { border-color: var(--clinical-accent); background: var(--clinical-card); box-shadow: 0 0 0 3px color-mix(in srgb, var(--clinical-accent) 14%, transparent); }
+.clinical-memed-patient-data-submit { justify-self: start; min-height: 44px; padding: 0 18px; border: 1px solid color-mix(in srgb, var(--clinical-accent) 70%, var(--clinical-border)); border-radius: 10px; background: var(--clinical-accent); color: #fff; font: 800 14px inherit; cursor: pointer; transition: transform .18s ease, filter .18s ease, opacity .18s ease; }
+.clinical-memed-patient-data-submit:hover:not(:disabled) { filter: brightness(1.08); transform: translateY(-1px); }
+.clinical-memed-patient-data-submit:disabled { cursor: wait; opacity: .65; }
 .clinical-memed-prescription-frame { width: 100% !important; min-width: 0 !important; min-height: 420px !important; height: min(62vh, 600px); overflow: auto; border: 1px solid var(--clinical-border); border-radius: 12px; background: var(--clinical-bg); }
 
 @media (max-width: 640px) {
@@ -622,6 +639,9 @@
   .clinical-memed-prescription-dialog { width: 100% !important; max-height: 94vh !important; }
   .clinical-memed-prescription-dialog > header { padding: 12px 14px; }
   .clinical-memed-prescription-body { padding: 10px 12px 12px; }
+  .clinical-memed-patient-data-form { padding: 16px; }
+  .clinical-memed-patient-data-grid { grid-template-columns: 1fr; gap: 12px; }
+  .clinical-memed-patient-data-submit { width: 100%; }
   .clinical-memed-prescription-frame { min-height: 360px !important; height: 66vh; }
 }
 

@@ -77,7 +77,19 @@ export async function listClinicalEncounterLinks(encounterId) {
 
 export async function loadClinicalEncounterContext(encounterId) {
   const links = await listClinicalEncounterLinks(encounterId)
-  const documentIds = links.filter(link => link.source_type === 'clinical_document').map(link => link.source_id)
+  const { data:directDocuments, error:directDocumentsError } = await ensureClient()
+    .from('clinical_documents')
+    .select('id')
+    .eq('encounter_id', encounterId)
+    .is('archived_at', null)
+    .is('provider_deleted_at', null)
+  if (directDocumentsError) throw directDocumentsError
+  const linkedDocumentIds = new Set(links.filter(link => link.source_type === 'clinical_document').map(link => link.source_id))
+  const directLinks = (directDocuments || [])
+    .filter(document => !linkedDocumentIds.has(document.id))
+    .map(document => ({ id:`direct-document-${document.id}`, encounter_id:encounterId, source_type:'clinical_document', source_id:document.id }))
+  const allLinks = [...links, ...directLinks]
+  const documentIds = allLinks.filter(link => link.source_type === 'clinical_document').map(link => link.source_id)
   let signatures = []
   if (documentIds.length) {
     const { data, error } = await ensureClient()
@@ -94,7 +106,7 @@ export async function loadClinicalEncounterContext(encounterId) {
   })
   const documentStatuses = documentIds.map(id => latestByDocument[id]?.status || 'manual')
   return {
-    links,
+    links:allLinks,
     documents:{
       total:documentIds.length,
       signed:documentStatuses.filter(status => status === 'signed').length,

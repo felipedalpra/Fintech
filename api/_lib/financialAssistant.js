@@ -19,6 +19,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 const AGENDA_TOOL_NAMES = new Set([
   'get_schedule', 'get_available_slots', 'get_upcoming_appointments', 'get_schedule_conflicts', 'get_patient_schedule', 'search_procedures', 'get_crm_opportunities',
+  'get_ready_report',
   'create_appointment', 'reschedule_appointment', 'cancel_appointment', 'register_receipt', 'mark_installment_paid', 'reverse_receipt', 'create_expense', 'update_expense', 'cancel_expense', 'move_opportunity_stage', 'create_followup_task', 'block_schedule_time', 'confirm_appointment', 'send_appointment_reminder',
 ])
 const AGENDA_WRITABLE_ACTIONS = new Set([
@@ -26,11 +27,23 @@ const AGENDA_WRITABLE_ACTIONS = new Set([
   'block_schedule_time', 'confirm_appointment', 'send_appointment_reminder',
   'register_receipt', 'mark_installment_paid', 'reverse_receipt',
   'create_expense', 'update_expense', 'cancel_expense',
+  'register_payment',
   'move_opportunity_stage', 'create_followup_task',
 ])
 
 export const FINANCIAL_ASSISTANT_TOOLS = [
   ...agendaTools(),
+  tool(
+    'get_ready_report',
+    'Gera um relatório pronto, visual e exportável com dados reais da clínica. Use para resumo financeiro do mês, desempenho por procedimento, contas a receber em atraso, agenda da semana ou funil comercial. Resolva períodos relativos com base na data atual e informe as datas explicitamente.',
+    {
+      report_type:{ type:'string', enum:['monthly_summary', 'procedure_performance', 'overdue_receivables', 'weekly_schedule', 'crm_funnel'] },
+      start_date:{ type:['string', 'null'], description:'Data inicial YYYY-MM-DD; use null para o período padrão do relatório.' },
+      end_date:{ type:['string', 'null'], description:'Data final YYYY-MM-DD; use null para o período padrão do relatório.' },
+      limit:{ type:'integer', minimum:1, maximum:50, description:'Máximo de linhas ou itens.' },
+    },
+    ['report_type', 'start_date', 'end_date', 'limit'],
+  ),
   tool(
     'get_financial_summary',
     'Obtém receita, custos, despesas, lucro, margem, caixa e obrigações de um período.',
@@ -210,6 +223,7 @@ function agendaActionTools() {
     tool('mark_installment_paid', 'Prepara ou confirma a marcação de uma parcela específica como paga. Use get_open_receivables antes para identificar source_id e installment_number. Nunca grava sem confirmação explícita.', { patient_name:{ type:['string', 'null'] }, source_type:{ type:['string', 'null'], enum:['surgery', 'consultation', 'product_sale', 'extra_revenue', null] }, source_id:{ type:['string', 'null'] }, reference_date:{ type:['string', 'null'], description:'Data da cirurgia ou consulta usada como filtro adicional.' }, installment_number:{ type:['integer', 'null'], minimum:1 }, amount:{ type:'number', minimum:0 }, received_date:dateProperty('Data real do recebimento.'), payment_method:{ type:'string', enum:['pix', 'cartao', 'dinheiro', 'boleto', 'transferencia'] }, fees_amount:{ type:'number', minimum:0 }, interest_amount:{ type:'number', minimum:0 }, discount_amount:{ type:'number', minimum:0 }, ...confirmation }, ['patient_name', 'source_type', 'source_id', 'reference_date', 'installment_number', 'amount', 'received_date', 'payment_method', 'fees_amount', 'interest_amount', 'discount_amount', 'confirmation_token']),
     tool('reverse_receipt', 'Prepara ou confirma o estorno de um recebimento existente. Use get_receivable_details para confirmar a parcela e nunca estorne cobrança bancária por este fluxo.', { patient_name:{ type:['string', 'null'] }, source_type:{ type:'string', enum:['surgery', 'consultation'] }, source_id:{ type:'string' }, installment_number:{ type:'integer', minimum:1 }, reason:{ type:'string', description:'Motivo do estorno.' }, confirmation_token:confirmation.confirmation_token }, ['patient_name', 'source_type', 'source_id', 'installment_number', 'reason', 'confirmation_token']),
     tool('create_expense', 'Prepara ou confirma a criação de uma despesa. Nunca grava sem confirmação explícita.', { description:{ type:'string' }, category:{ type:'string' }, amount:{ type:'number', minimum:0.01 }, due_date:dateProperty('Vencimento.'), competence_date:dateProperty('Competência.'), payment_date:{ type:['string', 'null'], description:'Data do pagamento YYYY-MM-DD.' }, payment_method:{ type:['string', 'null'], enum:['pix', 'cartao', 'dinheiro', 'boleto', 'transferencia', null] }, status:{ type:'string', enum:['aberto', 'pago'] }, supplier_name:{ type:['string', 'null'] }, financial_account_id:{ type:['string', 'null'] }, confirmation_token:confirmation.confirmation_token }, ['description', 'category', 'amount', 'due_date', 'competence_date', 'payment_date', 'payment_method', 'status', 'supplier_name', 'financial_account_id', 'confirmation_token']),
+    tool('register_payment', 'Prepara ou confirma um pagamento de despesa já realizado. É equivalente a criar uma despesa com status pago e exige confirmação explícita.', { description:{ type:'string' }, category:{ type:'string' }, amount:{ type:'number', minimum:0.01 }, due_date:dateProperty('Vencimento.'), competence_date:dateProperty('Competência.'), payment_date:dateProperty('Data real do pagamento.'), payment_method:{ type:'string', enum:['pix', 'cartao', 'dinheiro', 'boleto', 'transferencia'] }, supplier_name:{ type:['string', 'null'] }, financial_account_id:{ type:['string', 'null'] }, confirmation_token:confirmation.confirmation_token }, ['description', 'category', 'amount', 'due_date', 'competence_date', 'payment_date', 'payment_method', 'supplier_name', 'financial_account_id', 'confirmation_token']),
     tool('update_expense', 'Prepara ou confirma a correção de uma despesa existente. Primeiro use get_expense_candidates quando o ID não estiver claro. Nunca grava sem confirmação explícita.', { expense_id:{ type:'string' }, description:{ type:['string', 'null'] }, category:{ type:['string', 'null'] }, amount:{ type:['number', 'null'], minimum:0.01 }, due_date:{ type:['string', 'null'] }, competence_date:{ type:['string', 'null'] }, payment_date:{ type:['string', 'null'] }, payment_method:{ type:['string', 'null'], enum:['pix', 'cartao', 'dinheiro', 'boleto', 'transferencia', null] }, status:{ type:['string', 'null'], enum:['aberto', 'pago', 'cancelado', null] }, supplier_name:{ type:['string', 'null'] }, confirmation_token:confirmation.confirmation_token }, ['expense_id', 'description', 'category', 'amount', 'due_date', 'competence_date', 'payment_date', 'payment_method', 'status', 'supplier_name', 'confirmation_token']),
     tool('cancel_expense', 'Prepara ou confirma o cancelamento reversível de uma despesa. Nunca apaga fisicamente nem grava sem confirmação explícita.', { expense_id:{ type:'string' }, reason:{ type:['string', 'null'] }, confirmation_token:confirmation.confirmation_token }, ['expense_id', 'reason', 'confirmation_token']),
     tool('move_opportunity_stage', 'Prepara ou confirma a movimentação de uma oportunidade no kanban do CRM. Use get_crm_opportunities quando o ID não estiver claro e nunca mova sem confirmação explícita.', { opportunity_id:{ type:'string' }, stage:{ type:'string', description:'Nova etapa do kanban.' }, confirmation_token:confirmation.confirmation_token }, ['opportunity_id', 'stage', 'confirmation_token']),
@@ -666,6 +680,50 @@ export function executeAgendaTool(name, rawArgs, data, currentDate = saoPauloDat
   return prepareAgendaAction(name, args)
 }
 
+// Relatórios prontos combinam as duas fontes do copiloto, mas continuam sendo
+// determinísticos: a IA escolhe o relatório e a aplicação monta os dados.
+export function executeReadyReport(rawArgs, financialData, agendaData, currentDate = saoPauloDate()) {
+  const args = rawArgs && typeof rawArgs === 'object' ? rawArgs : {}
+  const type = String(args.report_type || '')
+  const limit = boundedInteger(args.limit, 20, 1, 50)
+  const defaults = {
+    monthly_summary:[`${currentDate.slice(0, 7)}-01`, currentDate],
+    procedure_performance:[`${currentDate.slice(0, 7)}-01`, currentDate],
+    overdue_receivables:[`${currentDate.slice(0, 7)}-01`, currentDate],
+    weekly_schedule:[currentDate, addAgendaDays(currentDate, 6)],
+    crm_funnel:[`${currentDate.slice(0, 7)}-01`, currentDate],
+  }[type]
+  if (!defaults) throw new AssistantError(400, 'INVALID_REPORT_TYPE', 'Tipo de relatório inválido.')
+  const range = validateRange(args.start_date || defaults[0], args.end_date || defaults[1])
+  const period = { start:range.startDate, end:range.endDate, label:`${range.startDate} a ${range.endDate}` }
+  const base = { reportType:type, period, generatedAt:new Date().toISOString(), recordCount:0, warnings:[] }
+
+  if (type === 'monthly_summary') {
+    const summary = getFinancialSummary(financialData, range)
+    const expenses = getExpenseBreakdown(financialData, { start_date:range.startDate, end_date:range.endDate, status:'all', limit })
+    return { ...base, title:'Resumo financeiro do período', description:'Receitas, despesas, lucro e posição de caixa.', summary:[
+      ['Receita', summary.revenue, 'currency'], ['Despesas', summary.totalExpenses, 'currency'], ['Lucro líquido', summary.netProfit, 'currency'], ['Margem líquida', summary.netMarginPercent, 'percent'], ['Caixa realizado', summary.cashBalance, 'currency'], ['Saldo projetado', summary.projectedBalance, 'currency'],
+    ], columns:[{ key:'category', label:'Categoria' }, { key:'total', label:'Total', unit:'currency' }], rows:expenses.categories, recordCount:summary.recordCount || expenses.recordCount, methodology:'Consolidação determinística do período informado, com caixa realizado separado do saldo projetado.' }
+  }
+  if (type === 'procedure_performance') {
+    const result = getProcedurePerformance(financialData, { start_date:range.startDate, end_date:range.endDate, procedure_name:null, limit })
+    return { ...base, title:'Desempenho por procedimento', description:'Ranking de volume, receita, lucro e margem.', columns:[{ key:'name', label:'Procedimento' }, { key:'surgeries', label:'Volume' }, { key:'revenue', label:'Receita', unit:'currency' }, { key:'profit', label:'Lucro', unit:'currency' }, { key:'marginPercent', label:'Margem', unit:'percent' }], rows:result.procedures, recordCount:result.recordCount, methodology:'Procedimentos agrupados no período, com custos e receitas já normalizados pelo modelo financeiro.' }
+  }
+  if (type === 'overdue_receivables') {
+    const result = getOpenObligations(financialData, { kind:'receivable', start_date:range.startDate, end_date:range.endDate, overdue_only:true, limit }, currentDate)
+    return { ...base, title:'Contas a receber em atraso', description:'Títulos vencidos ainda não recebidos.', summary:[['Total em atraso', result.total, 'currency'], ['Quantidade', result.recordCount, 'number']], columns:[{ key:'source', label:'Origem' }, { key:'category', label:'Categoria' }, { key:'value', label:'Valor', unit:'currency' }, { key:'dueDate', label:'Vencimento' }, { key:'status', label:'Status' }], rows:result.items, recordCount:result.recordCount, methodology:'Recebíveis com vencimento anterior à data atual e status ainda aberto.' }
+  }
+  if (type === 'weekly_schedule') {
+    const result = executeAgendaTool('get_schedule', { start_date:range.startDate, end_date:range.endDate, types:['consultation', 'surgery', 'task', 'followup', 'budget'], patient_name:null, limit }, agendaData, currentDate)
+    return { ...base, title:'Agenda da semana', description:'Compromissos, tarefas e follow-ups do período.', columns:[{ key:'date', label:'Data' }, { key:'startTime', label:'Horário' }, { key:'type', label:'Tipo' }, { key:'title', label:'Descrição' }, { key:'status', label:'Status' }], rows:result.events, recordCount:result.recordCount, methodology:'Eventos da agenda local filtrados pelo intervalo informado.' }
+  }
+  const opportunities = (agendaData.opps || []).filter(item => item.status !== 'arquivado')
+  const grouped = new Map()
+  opportunities.forEach(item => { const stage = item.stage || 'Sem etapa'; grouped.set(stage, (grouped.get(stage) || 0) + 1) })
+  const rows = [...grouped.entries()].map(([stage, count]) => ({ stage, count })).sort((a, b) => b.count - a.count).slice(0, limit)
+  return { ...base, title:'Funil comercial', description:'Oportunidades abertas agrupadas por etapa do CRM.', columns:[{ key:'stage', label:'Etapa' }, { key:'count', label:'Oportunidades' }], rows, recordCount:opportunities.length, methodology:'Oportunidades não arquivadas agrupadas pela etapa atual do CRM.' }
+}
+
 export function isAgendaToolName(name) { return AGENDA_TOOL_NAMES.has(name) }
 
 export async function executeAgendaAction(supabase, userId, action, details = {}) {
@@ -680,7 +738,7 @@ export async function executeAgendaAction(supabase, userId, action, details = {}
   if (name === 'create_appointment') return createAgendaAppointment(supabase, userId, details)
   if (name === 'register_receipt' || name === 'mark_installment_paid') return registerReceipt(supabase, userId, details, name)
   if (name === 'reverse_receipt') return reverseReceipt(supabase, userId, details)
-  if (name === 'create_expense') return createExpense(supabase, userId, details)
+  if (name === 'create_expense' || name === 'register_payment') return createExpense(supabase, userId, name === 'register_payment' ? { ...details, status:'pago' } : details)
   if (name === 'update_expense') return updateExpense(supabase, userId, details)
   if (name === 'cancel_expense') return cancelExpense(supabase, userId, details)
   if (name === 'move_opportunity_stage') return moveOpportunityStage(supabase, userId, details)

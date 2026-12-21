@@ -34,6 +34,32 @@ test('vínculo Memed aceita CRM com UF em caixa baixa, separador ou espaços', (
   expect(backend).toContain('findMemedPrescriberByIdentifier(identifier)')
 })
 
+test('cadastro Memed de produção usa o perfil seguro e o payload board documentado', () => {
+  const backend = read('api/_lib/memed.js')
+  const client = read('src/lib/memedClient.js')
+  const settings = read('src/components/MemedIntegrationSettings.jsx')
+  expect(backend).toContain("action === 'register'")
+  expect(backend).toContain("board:{ board_code:'CRM', board_number:crm, board_state:uf }")
+  expect(backend).toContain('fetchEncryptedProfile(user.id)')
+  expect(client).toContain("call('register')")
+  expect(settings).toContain('Cadastrar e vincular pelos dados do Perfil')
+})
+
+test('cadastro Memed reconhece o CRM salvo no formato CRM-UF número', () => {
+  const backend = read('api/_lib/memed.js')
+  expect(backend).toContain('function parseMemedRegistration(value, fallbackNumber = \'\', fallbackState = \'\')')
+  expect(backend).toContain("/^CRM\\s*[-/]?\\s*([A-Z]{2})\\s+(\\d+)$/")
+  expect(backend).toContain('number:prefixedState[2], state:prefixedState[1]')
+  expect(backend).toContain("crm:registration?.number || ''")
+  expect(backend).toContain("uf:registration?.state || ''")
+})
+
+test('cadastro Memed usa número e UF separados quando o perfil os disponibiliza', () => {
+  const backend = read('api/_lib/memed.js')
+  expect(backend).toContain('parseMemedRegistration(doctor.registrationId, doctor.registrationNumber, doctor.registrationState)')
+  expect(backend).toContain("text.match(/\\d{4,10}/)?.[0]")
+})
+
 test('eventos oficiais de emissão e exclusão são tratados com deduplicação', () => {
   const backend = read('api/_lib/memed.js')
   const panel = read('src/components/MemedPrescriptionPanel.jsx')

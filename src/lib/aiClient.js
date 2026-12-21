@@ -122,6 +122,17 @@ export async function saveFinancialMessageFeedback(messageId, feedback) {
   return financialAssistantRequest('', { method:'PATCH', body:JSON.stringify({ action:'feedback', messageId, feedback }) })
 }
 
+export async function getFinancialAssistantAudit() {
+  return financialAssistantRequest('?action=audit')
+}
+
+export async function recordAssistantActionDecision({ decision = 'refused', agendaAction = '', details = {}, conversationId = '' } = {}) {
+  return financialAssistantRequest('', {
+    method:'POST',
+    body:JSON.stringify({ action:'record-action-decision', decision, agendaAction, details, conversationId }),
+  })
+}
+
 // Meta Ads: gera a análise por IA das campanhas do período. Reusa /api/financial-assistant
 // (mode=meta-analysis). Retorna { items, generatedAt, model } | { empty:true } | { error }.
 export async function requestMetaAnalysis({ period = 'month' } = {}) {

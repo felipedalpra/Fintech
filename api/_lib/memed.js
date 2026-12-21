@@ -121,6 +121,34 @@ async function findMemedPrescriberByIdentifier(value) {
   return null
 }
 
+function profilePrescriberAttributes(profile, userId) {
+  const doctor = profile?.doctor || {}
+  const nameParts = String(doctor.fullName || '').trim().split(/\s+/).filter(Boolean)
+  const registration = parseMemedRegistration(doctor.registrationId, doctor.registrationNumber, doctor.registrationState)
+  const birthDate = String(doctor.birthDate || '').trim()
+  const normalizedBirthDate = birthDate.match(/^\d{4}-\d{2}-\d{2}$/)
+    ? `${birthDate.slice(8, 10)}/${birthDate.slice(5, 7)}/${birthDate.slice(0, 4)}`
+    : birthDate
+  return {
+    nome:nameParts.shift() || '', sobrenome:nameParts.join(' '), cpf:doctor.cpf || '',
+    data_nascimento:normalizedBirthDate, sexo:doctor.sex || '', crm:registration?.number || '',
+    uf:registration?.state || '', email:doctor.email || '', telefone:doctor.phone || '',
+    especialidade:doctor.specialty || '', external_id:String(userId || ''),
+  }
+}
+
+function parseMemedRegistration(value, fallbackNumber = '', fallbackState = '') {
+  const text = String(value || '').trim().toUpperCase()
+  const prefixedState = text.match(/^CRM\s*[-/]?\s*([A-Z]{2})\s+(\d+)$/)
+  if (prefixedState) return { number:prefixedState[2], state:prefixedState[1] }
+  const numberState = text.match(/^(?:CRM\s*)?(\d+)\s*[-/]?\s*([A-Z]{2})$/)
+  if (numberState) return { number:numberState[1], state:numberState[2] }
+  const states = 'AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO'
+  const state = String(fallbackState || '').trim().toUpperCase() || text.match(new RegExp(`\\b(${states})\\b`))?.[1] || ''
+  const number = String(fallbackNumber || '').replace(/\D/g, '') || text.match(/\d{4,10}/)?.[0] || ''
+  return number && state ? { number, state } : null
+}
+
 async function findLinkedMemedPrescriber(linked) {
   const identifiers = [...new Set([linked?.external_id]
     .map(value => String(value || '').trim())
@@ -140,9 +168,9 @@ async function findLinkedMemedPrescriber(linked) {
 
 function profileIdentifiers(profile) {
   const doctor = profile?.doctor || {}
-  const registration = String(doctor.registrationId || '').trim().match(/^(?:CRM\s*)?(\d+)\s*[-/]?\s*([A-Z]{2})$/i)
+  const registration = parseMemedRegistration(doctor.registrationId, doctor.registrationNumber, doctor.registrationState)
   const identifiers = []
-  if (registration) identifiers.push(`${registration[1]}${registration[2].toUpperCase()}`)
+  if (registration) identifiers.push(`${registration.number}${registration.state}`)
   const cpf = String(doctor.cpf || '').replace(/\D/g, '')
   if (cpf) identifiers.push(cpf)
   return identifiers
@@ -191,6 +219,21 @@ export async function createMemedPrescriber(attributes, relationships = {}) {
   })
   const data = result?.data || {}
   return { id:data.id || null, ...(data.attributes || {}) }
+}
+
+async function saveLinkedMemedPrescriber({ admin, ownerId, clinicId, professionalUserId, prescriber }) {
+  const externalId = String(prescriber.external_id || prescriber.id || '')
+  const { data, error } = await admin.from('memed_prescribers').upsert({
+    user_id:ownerId, clinic_id:clinicId, professional_user_id:professionalUserId,
+    external_id:externalId, provider_user_id:prescriber.id ? String(prescriber.id) : null,
+    status:'linked', last_synced_at:new Date().toISOString(), updated_at:new Date().toISOString(),
+  }, { onConflict:'user_id,professional_user_id' }).select('professional_user_id, external_id, provider_user_id, status, last_synced_at').single()
+  if (error) throw error
+  return data
+}
+
+function memedProviderProfile(prescriber) {
+  return { name:prescriber.nome, surname:prescriber.sobrenome, cpf:prescriber.cpf, crm:prescriber.crm, uf:prescriber.uf }
 }
 
 export async function getMemedPrescriptionHistory(token, query = {}) {
@@ -314,16 +357,25 @@ export async function memedPrescriberAction(req) {
   if (action === 'link') {
     const identifier = String(req.body?.identifier || '').trim()
     if (!identifier || identifier.length > 255) throw integrationError('Informe CPF, external ID ou registro profissional + UF.', 422, 'MEMED_IDENTIFIER_REQUIRED')
-    const prescriber = await findMemedPrescriberByIdentifier(identifier)
+    let prescriber
+    try {
+      prescriber = await findMemedPrescriberByIdentifier(identifier)
+    } catch (error) {
+      if (error?.publicCode === 'MEMED_PROVIDER_REJECTED') throw integrationError('O prescritor não está cadastrado para as credenciais de produção da clínica. Você pode cadastrá-lo usando os dados do Perfil profissional.', 422, 'MEMED_PRESCRIBER_NOT_REGISTERED')
+      throw error
+    }
     if (!prescriber?.token) throw integrationError('A Memed não retornou um token válido para este prescritor.', 502, 'MEMED_TOKEN_MISSING')
-    const externalId = String(prescriber.external_id || identifier)
-    const { data, error } = await admin.from('memed_prescribers').upsert({
-      user_id:scope.ownerId, clinic_id:scope.clinicId, professional_user_id:user.id,
-      external_id:externalId, provider_user_id:prescriber.id ? String(prescriber.id) : null,
-      status:'linked', last_synced_at:new Date().toISOString(), updated_at:new Date().toISOString(),
-    }, { onConflict:'user_id,professional_user_id' }).select('professional_user_id, external_id, provider_user_id, status, last_synced_at').single()
-    if (error) throw error
-    return { integration:memedPublicConfig(), prescriber:data, token:prescriber.token, providerProfile:{ name:prescriber.nome, surname:prescriber.sobrenome, cpf:prescriber.cpf, crm:prescriber.crm, uf:prescriber.uf } }
+    const data = await saveLinkedMemedPrescriber({ admin, ownerId:scope.ownerId, clinicId:scope.clinicId, professionalUserId:user.id, prescriber:{ ...prescriber, external_id:prescriber.external_id || identifier } })
+    return { integration:memedPublicConfig(), prescriber:data, token:prescriber.token, providerProfile:memedProviderProfile(prescriber) }
+  }
+  if (action === 'register') {
+    const encrypted = await fetchEncryptedProfile(user.id)
+    const profile = decryptPayload(encrypted?.encrypted_payload)
+    const attributes = normalizePrescriberAttributes(profilePrescriberAttributes(profile, user.id))
+    const prescriber = await createMemedPrescriber(attributes)
+    if (!prescriber?.token) throw integrationError('A Memed não retornou um token válido para o prescritor cadastrado.', 502, 'MEMED_TOKEN_MISSING')
+    const data = await saveLinkedMemedPrescriber({ admin, ownerId:scope.ownerId, clinicId:scope.clinicId, professionalUserId:user.id, prescriber })
+    return { integration:memedPublicConfig(), prescriber:data, token:prescriber.token, providerProfile:memedProviderProfile(prescriber) }
   }
   if (action === 'create') {
     const value = config()
@@ -402,7 +454,8 @@ function normalizePrescriberAttributes(raw = {}) {
   if (!/^[A-Z]{2}$/.test(attributes.uf)) throw integrationError('A UF do prescritor deve ter duas letras.', 422, 'MEMED_PRESCRIBER_UF_INVALID')
   if (!/^[MF]$/.test(attributes.sexo)) throw integrationError('O sexo do prescritor deve ser M ou F.', 422, 'MEMED_PRESCRIBER_SEX_INVALID')
   if (!/^\d{2}\/\d{2}\/\d{4}$/.test(attributes.data_nascimento)) throw integrationError('A data de nascimento deve estar no formato DD/MM/AAAA.', 422, 'MEMED_PRESCRIBER_BIRTH_DATE_INVALID')
-  return attributes
+  const { crm, uf, ...rest } = attributes
+  return { ...rest, board:{ board_code:'CRM', board_number:crm, board_state:uf } }
 }
 
 async function recordMemedPrescriptionEvent({ req, user, scope, admin }) {
@@ -472,7 +525,7 @@ function normalizeIssueDate(value) {
 }
 
 function inferMemedDocumentType(payload = {}) {
-  const text = JSON.stringify(payload).toLowerCase()
-  if (text.includes('exame') || text.includes('exam')) return 'exam_request'
+  // Este endpoint só registra eventos de prescrição da Memed. Não inferir
+  // pedido de exames pelo texto livre da resposta do provedor.
   return 'memed_prescription'
 }

@@ -209,12 +209,14 @@ export function professionalRegistration(record = {}) {
 
 function documentBody(record) {
   const data = record.document_data || {}
-  if (record.document_type === SIMPLE_PRESCRIPTION) {
-    const items = Array.isArray(data.items) ? data.items : []
+  if (record.document_type === SIMPLE_PRESCRIPTION || record.document_type === 'memed_prescription') {
+    const items = record.document_type === 'memed_prescription'
+      ? (Array.isArray(data.prescription?.items) ? data.prescription.items : [])
+      : (Array.isArray(data.items) ? data.items : [])
     return `<ol class="prescription-list">${items.map(item => `
       <li>
-        <div class="medication"><small>${escapeHtml(prescriptionItemCategoryLabel(item.category))}</small><strong>${escapeHtml(item.medication)}</strong>${item.presentation ? ` — ${escapeHtml(item.presentation)}` : ''}${item.quantity ? `<span>${escapeHtml(item.quantity)}</span>` : ''}</div>
-        <p><b>Modo de usar:</b> ${escapeHtml(item.directions)}</p>
+        <div class="medication"><small>${escapeHtml(prescriptionItemCategoryLabel(item.category || item.type))}</small><strong>${escapeHtml(item.medication || item.name)}</strong>${item.presentation || item.form ? ` — ${escapeHtml(item.presentation || item.form)}` : ''}${item.quantity ? `<span>${escapeHtml(item.quantity)}</span>` : ''}</div>
+        ${item.directions ? `<p><b>Modo de usar:</b> ${escapeHtml(item.directions)}</p>` : ''}
       </li>`).join('')}</ol>`
   }
 

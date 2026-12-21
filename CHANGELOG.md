@@ -13,6 +13,16 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Added
 
+- Copiloto financeiro: relatórios prontos de resumo mensal, desempenho por procedimento, contas em atraso, agenda semanal e funil comercial, com exportação para Excel e impressão em PDF; a auditoria do agente agora fica acessível no próprio copiloto.
+
+- Copiloto financeiro: contexto conversacional preserva período, filtros e referências recentes; ações recusadas passam a ser registradas, mantendo confirmação explícita para operações de agenda e finanças.
+
+- Copiloto financeiro: resumos, simulações, obrigações abertas e recomendações agora também podem aparecer como indicadores, cenários comparativos e tabelas operacionais dentro da conversa.
+
+- Copiloto financeiro: respostas com despesas, procedimentos, produtos, metas, previsões e comparações agora podem exibir visualizações controladas e interativas dentro da conversa, mantendo os dados e as evidências persistidos no mesmo fluxo.
+
+- E2E controlado para validar KPIs, gráficos de barras, troca de métricas, progresso, tabelas e respostas sem visualizações no Copilot.
+
 - Automações WhatsApp: processamento horário transferido para GitHub Actions, mantendo lembretes, follow-ups e cobranças disponíveis no plano Hobby da Vercel.
 
 - Histórico de envios WhatsApp em Configurações, reunindo mensagens, lembretes, follow-ups, cobranças e falhas, além de execução manual autenticada das automações para teste imediato.
@@ -63,6 +73,17 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 - BRy removida dos fluxos ativos da plataforma: configurações, webhook, rotas de assinatura e fila de assinatura deixaram de ser expostos; documentos históricos permanecem preservados no banco, documentos comuns seguem disponíveis para impressão/manual e prescrições Memed continuam sendo emitidas pelo provedor oficial (`api/secure-profile.js`, `src/components/Settings.jsx`, `src/components/ClinicalDocuments.jsx`, `src/components/ClinicalWorkspaceViews.jsx`, `src/components/MemedIntegrationSettings.jsx`, `.env.example`).
 
 ### Fixed
+
+- E2E do Copilot: a validação da central de auditoria agora aguarda a resposta real do histórico antes de verificar os eventos exibidos.
+
+- Copilot: tabelas de obrigações e recomendações agora aparecem corretamente nas visualizações, mesmo quando as linhas usam `source`, `priority` ou `action` em vez de um campo `label`.
+
+- Copilot: seleção de métrica nos gráficos ganhou semântica acessível de grupo e estado selecionado, melhorando navegação por teclado e leitores de tela.
+
+- Atendimento clínico: receitas Memed gravadas diretamente com `encounter_id` agora aparecem no resumo da finalização e no card como prescrições, mesmo quando o vínculo auxiliar ainda não foi criado.
+- Prontuário: o resumo dos cards de receitas Memed antigas agora usa o conteúdo da receita mesmo quando o registro histórico ainda possui o tipo técnico antigo de pedido de exames.
+
+- Prescrição Memed: registros emitidos pela Memed não são mais classificados como pedidos de exames por causa de texto incidental na resposta do provedor. A ficha também mostra os medicamentos e a posologia no próprio modal quando a Memed não consegue devolver a URL da receita, e a impressão usa o tipo correto (`api/_lib/memed.js`, `src/components/ClinicalDocuments.jsx`, `src/lib/clinicalDocuments.js`, `src/components/ClinicalRecords.css`).
 
 - Memed: o vínculo de profissional agora tenta as variações normalizadas do CRM com UF, aceitando entradas como `24638rs`, `24638 RS` e `24638/RS`; antes a consulta era enviada literalmente e podia não localizar uma conta existente (`api/_lib/memed.js`, `tests/unit/memedIntegration.spec.js`).
 
@@ -1688,6 +1709,16 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 - `Sales.jsx`: ao selecionar um procedimento, o campo "Valor total" agora é preenchido automaticamente com o preço base cadastrado, eliminando a necessidade de informar o valor manualmente a cada registro.
 
 ## [Unreleased] - 2026-10-05
+### Fixed
+- **Memed — formulário inline sem layout**: o bloco de dados faltantes do paciente agora usa a grade, tipografia, foco, contraste e botão do módulo Clínico, com adaptação para telas pequenas (`src/components/ClinicalRevamp.css`).
+- **Memed — dados obrigatórios do paciente no próprio modal**: quando faltarem e-mail, telefone, nascimento ou CPF, a prescrição agora exibe um formulário inline, salva os dados no cadastro do paciente e retoma a abertura da Memed sem redirecionar para outra tela (`src/components/MemedPrescriptionPanel.jsx`).
+- **Memed — abertura bloqueada por `setWorkplace`**: a definição do local de atendimento agora é opcional e não bloqueia a prescrição quando o módulo oficial entra em timeout em produção; o paciente continua sendo enviado e o módulo é aberto.
+- **Memed — CRM/UF zerados no cadastro assistido**: corrigida a leitura do resultado normalizado do registro profissional; o cadastro agora envia o número do CRM e a UF reais do Perfil, em vez de acessar propriedades de array inexistentes.
+- **Memed — fallback para CRM separado**: a integração agora também lê número e UF separados do Perfil e extrai identificadores de registros com pontuação/espaços, evitando falso erro de CRM ausente (`api/_lib/memed.js`).
+- **Memed — leitura do CRM do Perfil**: o cadastro agora reconhece o formato canônico salvo pelas Configurações (`CRM-UF número`), além dos formatos compactos aceitos anteriormente (`api/_lib/memed.js`).
+- **Memed — orientação de dados obrigatórios**: após uma tentativa de cadastro, a tela agora oferece acesso direto ao Perfil profissional e explica quais dados são usados quando a Memed informa que um campo está faltando (`src/components/MemedIntegrationSettings.jsx`).
+- **Memed — cadastro assistido do prescritor em produção**: quando CPF/CRM não são encontrados pelas credenciais da clínica, a tela oferece cadastro explícito usando os dados do Perfil profissional; o backend mantém as chaves protegidas, usa o payload `board` documentado pela Memed e grava o vínculo somente após o retorno com token (`api/_lib/memed.js`, `src/components/MemedIntegrationSettings.jsx`, `src/lib/memedClient.js`).
+
 ### Added
 - Especificação técnica do assistente financeiro com IA v2 (`docs/superpowers/specs/2026-10-05-ai-financial-assistant-v2-design.md`), cobrindo consultas server-side com autenticação e RLS, function calling, privacidade, fallback transparente, rate limit persistente, observabilidade, rollout e critérios de aceite.
 - Assistente financeiro com ferramentas server-side para resumo, comparação de períodos, despesas, procedimentos, produtos, obrigações, metas e previsões (`api/_lib/financialAssistant.js`), usando os mesmos cálculos do dashboard e sem enviar nomes de pacientes. Inclui migração de cota diária e telemetria sem conteúdo financeiro (`supabase/ai_assistant_schema.sql`) e testes unitários de segurança e consistência (`tests/unit/financialAssistant.spec.js`).
