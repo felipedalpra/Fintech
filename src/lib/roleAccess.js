@@ -42,5 +42,5 @@ export function canRoleAccess(role, sectionId, { clinicalAccess = false } = {}) 
 }
 
 export function canIssueClinicalPrescription(role, { clinicalAccess = false } = {}) {
-  return role === 'admin' && clinicalAccess === true
+  return Boolean(role) && clinicalAccess === true
 }

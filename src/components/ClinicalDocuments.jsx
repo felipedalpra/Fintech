@@ -145,7 +145,7 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
     if (!initialProtocolApplication || profileLoading) return
     const type = initialProtocolApplication.destination === 'prescription' ? SIMPLE_PRESCRIPTION : EXAM_REQUEST
     if (type === SIMPLE_PRESCRIPTION && !canPrescribe) {
-      setError('Somente o perfil administrador pode emitir receitas.')
+      setError('Seu usuário precisa ter acesso clínico para emitir receitas.')
       onProtocolApplicationConsumed?.()
       return
     }
@@ -174,7 +174,7 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
 
   function begin(type) {
     if (type === SIMPLE_PRESCRIPTION && !canPrescribe) {
-      setError('Somente o perfil administrador pode emitir receitas.')
+      setError('Seu usuário precisa ter acesso clínico para emitir receitas.')
       return
     }
     setEditingType(type)
@@ -487,7 +487,7 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
       {error && <div className="clinical-form-error" role="alert">{error}</div>}
       {profileLoading && <div className="clinical-document-access-note">Carregando dados profissionais e o timbre da clínica…</div>}
       <div className="clinical-document-access-note">Escolha uma ação acima para emitir o documento e acompanhe tudo nesta ficha.</div>
-      {!canPrescribe && <div className="clinical-document-access-note">Receitas podem ser emitidas somente por usuários com perfil administrador. Você ainda pode consultar o histórico e emitir pedidos de exames.</div>}
+      {!canPrescribe && <div className="clinical-document-access-note">Receitas podem ser emitidas por usuários com acesso clínico. Você ainda pode consultar o histórico e emitir pedidos de exames.</div>}
       {canPrescribe && memedStatus.integration?.available && !memedStatus.linked && <div className="clinical-document-access-note">A Memed está disponível para esta clínica. Vincule o profissional responsável em Configurações.</div>}
 
       {records.length === 0 ? (

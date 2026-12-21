@@ -26,6 +26,17 @@ test('backend Memed usa somente rotas documentadas e não expõe chaves ao front
   expect(frontend).not.toContain('api-key')
 })
 
+test('Memed usa o vínculo único da clínica para todos os usuários com acesso clínico', () => {
+  const backend = read('api/_lib/memed.js')
+  const access = read('src/lib/roleAccess.js')
+  expect(backend).toContain('async function getClinicLinkedMemedPrescriber(admin, ownerId)')
+  expect(backend).toContain(".eq('user_id', ownerId)")
+  expect(backend).toContain(".eq('status', 'linked')")
+  expect(backend).toContain('const linkedUserId = linked.professional_user_id || scope.ownerId')
+  expect(backend).toContain('professionalId:scope.ownerId')
+  expect(access).toContain('Boolean(role) && clinicalAccess === true')
+})
+
 test('vínculo Memed aceita CRM com UF em caixa baixa, separador ou espaços', () => {
   const backend = read('api/_lib/memed.js')
   expect(backend).toContain('function memedIdentifierCandidates(value)')

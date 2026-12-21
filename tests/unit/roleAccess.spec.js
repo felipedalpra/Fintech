@@ -62,10 +62,11 @@ test('acesso clínico é independente do cargo administrativo', () => {
   expect(canRoleAccess('concierge', 'clinical-records')).toBe(false)
 })
 
-test('somente admin com acesso clínico pode prescrever', () => {
+test('qualquer usuário com acesso clínico pode prescrever', () => {
   expect(canIssueClinicalPrescription('admin', { clinicalAccess:true })).toBe(true)
   expect(canIssueClinicalPrescription('admin', { clinicalAccess:false })).toBe(false)
-  expect(canIssueClinicalPrescription('gestao', { clinicalAccess:true })).toBe(false)
-  expect(canIssueClinicalPrescription('equipe', { clinicalAccess:true })).toBe(false)
-  expect(canIssueClinicalPrescription('concierge', { clinicalAccess:true })).toBe(false)
+  expect(canIssueClinicalPrescription('gestao', { clinicalAccess:true })).toBe(true)
+  expect(canIssueClinicalPrescription('equipe', { clinicalAccess:true })).toBe(true)
+  expect(canIssueClinicalPrescription('concierge', { clinicalAccess:true })).toBe(true)
+  expect(canIssueClinicalPrescription('gestao', { clinicalAccess:false })).toBe(false)
 })
