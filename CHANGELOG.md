@@ -83,6 +83,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- WhatsApp: a atualização ao vivo agora usa assinaturas independentes para mensagens, estados de conversa e números, com reconexão progressiva quando o WebSocket do Supabase cai; uma assinatura instável não derruba as demais nem força reinicializações repetidas do Inbox (`src/components/WhatsAppInbox.jsx`).
+
 - Copiloto financeiro: saudações com vocativo, como “Oi coruja” e “Olá assistente”, deixam de cair no bloqueio de escopo (`api/_lib/financialAssistant.js`, `tests/unit/financialAssistant.spec.js`).
 
 - Copiloto financeiro: a tabela exportável do resumo mensal agora inclui os indicadores principais (receita, despesas, lucro, margem, caixa realizado e saldo projetado), além das despesas por categoria.

@@ -227,6 +227,7 @@ export function WhatsAppInbox() {
   const numbersRef = useRef([])
   const pendingRealtimeIdsRef = useRef(new Set())
   const realtimeBatchTimerRef = useRef(null)
+  const realtimeStatusRef = useRef('connecting')
   const messageChangeCounterRef = useRef(0)
   const messageChangedVersionRef = useRef(new Map())
   const activeOwnerIdRef = useRef(ownerId)
@@ -511,31 +512,85 @@ export function WhatsAppInbox() {
   }
   useEffect(() => {
     if (!ownerId) return undefined
-    const channel = supabase.channel(`whatsapp-inbox-${ownerId}`)
-      .on('postgres_changes', { event:'*', schema:'public', table:'whatsapp_messages', filter:`user_id=eq.${ownerId}` }, queueRealtimeMessage)
-      .on('postgres_changes', { event:'*', schema:'public', table:'whatsapp_conversation_states', filter:`user_id=eq.${ownerId}` }, applyRealtimeConversationState)
-      .on('postgres_changes', { event:'*', schema:'public', table:'whatsapp_numbers', filter:`user_id=eq.${ownerId}` }, applyRealtimeNumber)
-      .subscribe(status => {
-        if (status === 'SUBSCRIBED') setRealtimeState('subscribed')
-        else if (['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) setRealtimeState('offline')
-      })
+    let active = true
+    let generation = 0
+    let reconnectTimer = null
+    let reconnectAttempt = 0
+    let channels = []
+    const statusByTable = new Map()
+    const subscriptions = [
+      ['messages', 'whatsapp_messages', queueRealtimeMessage],
+      ['states', 'whatsapp_conversation_states', applyRealtimeConversationState],
+      ['numbers', 'whatsapp_numbers', applyRealtimeNumber],
+    ]
+    const setAggregateStatus = () => {
+      const statuses = Array.from(statusByTable.values())
+      const next = statuses.length && statuses.every(status => status === 'subscribed')
+        ? 'subscribed'
+        : statuses.some(status => status === 'offline')
+          ? 'offline'
+          : 'connecting'
+      realtimeStatusRef.current = next
+      setRealtimeState(next)
+    }
+    const removeChannels = () => {
+      const previous = channels
+      channels = []
+      previous.forEach(channel => { void supabase.removeChannel(channel) })
+    }
+    const scheduleReconnect = () => {
+      if (!active || reconnectTimer) return
+      const delay = Math.min(30_000, 1_000 * (2 ** reconnectAttempt))
+      reconnectAttempt += 1
+      reconnectTimer = window.setTimeout(() => {
+        reconnectTimer = null
+        connect()
+      }, delay)
+    }
+    function connect() {
+      if (!active) return
+      const currentGeneration = ++generation
+      removeChannels()
+      statusByTable.clear()
+      subscriptions.forEach(([key]) => statusByTable.set(key, 'connecting'))
+      setAggregateStatus()
+      channels = subscriptions.map(([key, table, handler]) => supabase
+        .channel(`whatsapp-inbox-${ownerId}-${key}`)
+        .on('postgres_changes', { event:'*', schema:'public', table, filter:`user_id=eq.${ownerId}` }, handler)
+        .subscribe(status => {
+          if (!active || currentGeneration !== generation) return
+          if (status === 'SUBSCRIBED') {
+            statusByTable.set(key, 'subscribed')
+            reconnectAttempt = 0
+            setAggregateStatus()
+          } else if (['CHANNEL_ERROR', 'TIMED_OUT', 'CLOSED'].includes(status)) {
+            statusByTable.set(key, 'offline')
+            setAggregateStatus()
+            scheduleReconnect()
+          }
+        }))
+    }
+    connect()
     const authorizationPoll = window.setInterval(() => {
       // O Realtime já entrega novas mensagens. O fallback só deve trabalhar
       // quando a conexão realmente estiver offline, evitando reloads completos
       // a cada ciclo mesmo com o canal conectado.
-      if (realtimeState === 'offline' && !document.hidden) {
+      if (realtimeStatusRef.current === 'offline' && !document.hidden) {
         void processPendingMedia().then(() => load({ silent:true }))
       }
     }, WHATSAPP_REALTIME_FALLBACK_POLL_MS)
     return () => {
+      active = false
+      if (reconnectTimer) window.clearTimeout(reconnectTimer)
       window.clearInterval(authorizationPoll)
       if (realtimeBatchTimerRef.current) window.clearTimeout(realtimeBatchTimerRef.current)
       realtimeBatchTimerRef.current = null
       pendingRealtimeIdsRef.current.clear()
+      removeChannels()
+      realtimeStatusRef.current = 'connecting'
       setRealtimeState('connecting')
-      supabase.removeChannel(channel)
     }
-  }, [applyRealtimeConversationState, applyRealtimeNumber, load, ownerId, processPendingMedia, queueRealtimeMessage, realtimeState])
+  }, [applyRealtimeConversationState, applyRealtimeNumber, load, ownerId, processPendingMedia, queueRealtimeMessage])
 
   const numberLabel = useMemo(() => Object.fromEntries(numbers.map(number => [number.id, number.label])), [numbers])
   const numberOwner = useMemo(() => Object.fromEntries(numbers.map(number => [number.id, number.assigned_user_id || null])), [numbers])
