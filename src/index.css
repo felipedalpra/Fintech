@@ -1,19 +1,46 @@
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html, body, #root { height: 100%; }
+
+@font-face { font-family:'Geologica'; font-style:normal; font-weight:400 500; font-display:swap; src:url('/fonts/geologica-latin.woff2') format('woff2'); }
+@font-face { font-family:'Inter'; font-style:normal; font-weight:400 600; font-display:swap; src:url('/fonts/inter-latin.woff2') format('woff2'); }
+
+:root {
+  --sm-deep:#073B2C;
+  --sm-forest:#0F5A45;
+  --sm-lime:#C5F24A;
+  --sm-night:#04231A;
+  --sm-mint:#CDE3D5;
+  --sm-mist:#E8EDE3;
+  --sm-offwhite:#F3F5EE;
+  --sm-chart-1:#1E8A63;
+  --sm-chart-2:#2F6FD0;
+  --sm-chart-3:#D0683A;
+  --sm-chart-4:#8A4FA8;
+  --sm-chart-5:#B08A14;
+  font-variant-numeric: tabular-nums;
+}
+
 body {
-  background: #070B12;
-  color: #F1F5F9;
-  font-family: 'DM Sans', 'Segoe UI', system-ui, sans-serif;
+  background: var(--sm-night);
+  color: var(--sm-offwhite);
+  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
+button, input, textarea, select { font-variant-numeric: tabular-nums; }
+h1, h2, h3, h4, h5, h6 { font-family:'Geologica', 'Inter', sans-serif; font-weight:500; line-height:1.1; }
 ::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: #070B12; }
-::-webkit-scrollbar-thumb { background: #1C2537; border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: #2A3655; }
+::-webkit-scrollbar-track { background: var(--sm-night); }
+::-webkit-scrollbar-thumb { background: #3E8A6C; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #70B896; }
 input[type=number]::-webkit-inner-spin-button { opacity: 0.4; }
-select option { background: #0D1220; color: #F1F5F9; }
+select option { background: var(--sm-deep); color: var(--sm-offwhite); }
 
-html[data-theme='light'] ::-webkit-scrollbar-track { background: #DFE7F1; }
-html[data-theme='light'] ::-webkit-scrollbar-thumb { background: #A7B8CC; }
-html[data-theme='light'] ::-webkit-scrollbar-thumb:hover { background: #8EA3BA; }
-html[data-theme='light'] select option { background: #F1F5FA; color: #0B1A2B; }
+html[data-theme='light'] ::-webkit-scrollbar-track { background: var(--sm-mist); }
+html[data-theme='light'] ::-webkit-scrollbar-thumb { background: #8AA992; }
+html[data-theme='light'] ::-webkit-scrollbar-thumb:hover { background: #0F5A45; }
+html[data-theme='light'] select option { background: var(--sm-offwhite); color: var(--sm-deep); }
+
+html[data-theme='dark'] .brand-logo__wordmark--light,
+html[data-theme='dark'] .brand-logo__symbol--light { display:none !important; }
+html[data-theme='dark'] .brand-logo__wordmark--dark,
+html[data-theme='dark'] .brand-logo__symbol--dark { display:block !important; }

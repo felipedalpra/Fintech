@@ -151,10 +151,10 @@ export function WhatsAppChat({ patient }) {
     form: { display: 'flex', gap: 8, padding: 10, borderTop: `1px solid ${C.border}`, background: C.surface },
     input: { flex: 1, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: '9px 12px', color: C.text, fontSize: 13, outline: 'none', fontFamily: 'inherit' },
     btn: { padding: '9px 16px', borderRadius: 10, background: C.accent, color: '#fff', border: 'none', fontSize: 13, fontWeight: 700, cursor: sending ? 'not-allowed' : 'pointer', opacity: sending ? 0.6 : 1, fontFamily: 'inherit' },
-    err: { color: C.red || '#ef4444', fontSize: 12, padding: '6px 10px' },
+    err: { color: C.red || '#D0683A', fontSize: 12, padding: '6px 10px' },
     mediaImg: { maxWidth: 180, maxHeight: 200, borderRadius: 8, display: 'block', cursor: 'pointer' },
     mediaAudio: { width: 210, height: 34 },
-    mediaDoc: { display: 'flex', alignItems: 'center', gap: 8, color: C.accentLight || '#60a5fa', textDecoration: 'none', fontSize: 13, fontWeight: 600 },
+    mediaDoc: { display: 'flex', alignItems: 'center', gap: 8, color: C.accentLight || '#3FB585', textDecoration: 'none', fontSize: 13, fontWeight: 600 },
     cap: { fontSize: 12.5, marginTop: 5, color: C.text, whiteSpace: 'pre-wrap', wordBreak: 'break-word' },
   }
 
@@ -188,7 +188,7 @@ export function WhatsAppChat({ patient }) {
           : renderMessages.map(m => (
                 <div key={m.id} style={s.row(m.direction)}>
                   <div>
-                    <div style={{ ...s.bubble(m.direction), position:'relative' }}>{renderBody(m)}{reactions.get(m.provider_message_id) && <span aria-label={`Reação ${reactions.get(m.provider_message_id)}`} style={{ position:'absolute', right:7, bottom:-9, padding:'2px 5px', borderRadius:12, background:'#24343c', fontSize:14 }}>{reactions.get(m.provider_message_id)}</span>}</div>
+                    <div style={{ ...s.bubble(m.direction), position:'relative' }}>{renderBody(m)}{reactions.get(m.provider_message_id) && <span aria-label={`Reação ${reactions.get(m.provider_message_id)}`} style={{ position:'absolute', right:7, bottom:-9, padding:'2px 5px', borderRadius:12, background:'#3E8A6C', fontSize:14 }}>{reactions.get(m.provider_message_id)}</span>}</div>
                     <div style={s.meta}>
                       {numberLabel[m.whatsapp_number_id] || (m.whatsapp_number_id ? 'Número removido' : 'Histórico legado')} · {fmtTime(m.created_at)}{m.direction === 'outbound' && m.status === 'failed' ? ' · falhou' : ''}
                     </div>

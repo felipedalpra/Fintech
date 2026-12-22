@@ -24,17 +24,17 @@ export function ComparisonSection() {
     <section style={{ padding:isMobile ? '10px 0 64px' : '12px 0 82px' }}>
       <div className="reveal" style={{ marginBottom:20 }}>
         <div style={{ fontSize:12, color:'#2DD4BF', fontWeight:700, textTransform:'uppercase', letterSpacing:'0.1em', marginBottom:10 }}>Antes x depois</div>
-        <h2 style={{ margin:'0 0 10px', fontSize:'clamp(26px, 4vw, 48px)', lineHeight:1.06, letterSpacing:'-0.04em', color:'#F3FBFF', maxWidth:860 }}>
+        <h2 style={{ margin:'0 0 10px', fontSize:'clamp(26px, 4vw, 48px)', lineHeight:1.06, letterSpacing:'-0.04em', color:'#F3F5EE', maxWidth:860 }}>
           Arraste e compare seu financeiro atual com um fluxo organizado
         </h2>
       </div>
 
       <div className="reveal" style={{ position:'relative', borderRadius:isMobile ? 20 : 28, overflow:'hidden', border:'1px solid rgba(255,255,255,0.14)', minHeight:isMobile ? 300 : 360, background:'linear-gradient(160deg, rgba(9, 19, 30, 0.92), rgba(15, 30, 40, 0.86))' }}>
         <div style={{ position:'absolute', inset:0, padding:isMobile ? '18px 14px' : '26px clamp(18px, 3vw, 30px)', background:'linear-gradient(120deg, rgba(12, 42, 46, 0.36), rgba(9, 32, 54, 0.28))' }}>
-          <Row title="Depois" tone="#5EEAD4" items={AFTER} />
+          <Row title="Depois" tone="#3FB585" items={AFTER} />
         </div>
         <div style={{ position:'absolute', inset:0, padding:isMobile ? '18px 14px' : '26px clamp(18px, 3vw, 30px)', background:'linear-gradient(120deg, rgb(83, 28, 37), rgb(42, 18, 25))', clipPath:`polygon(0 0, ${meter} 0, ${meter} 100%, 0 100%)`, zIndex:2 }}>
-          <Row title="Antes" tone="#FDA4AF" items={BEFORE} />
+          <Row title="Antes" tone="#D0683A" items={BEFORE} />
         </div>
 
         <div style={{ position:'absolute', top:0, bottom:0, left:meter, width:2, background:'rgba(255,255,255,0.86)', boxShadow:'0 0 24px rgba(255,255,255,0.52)', zIndex:3 }} />

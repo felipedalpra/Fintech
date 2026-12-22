@@ -389,8 +389,8 @@ export function MetaAdsDashboard() {
             {syncedAt && (lastRun?.ok === false
               // Com a última tentativa falhada, "Sincronizado" seria falso: o número na tela
               // é o da sincronização ANTERIOR, e é isso que a linha tem que dizer.
-              ? <span style={{ ...s.fresh, color: C.yellow || '#F59E0B' }}>
-                  <span style={{ ...s.dot, background: C.yellow || '#F59E0B' }} /> Dados de {freshness(syncedAt)}
+              ? <span style={{ ...s.fresh, color: C.yellow || '#B08A14' }}>
+                  <span style={{ ...s.dot, background: C.yellow || '#B08A14' }} /> Dados de {freshness(syncedAt)}
                 </span>
               : <span style={s.fresh}><span style={s.dot} /> Sincronizado com o Meta · {freshness(syncedAt)}</span>)}
             <button
@@ -405,7 +405,7 @@ export function MetaAdsDashboard() {
             {/* A última tentativa, mesmo quando falhou: dado velho sem explicação é pior que
                 dado velho com o motivo ao lado. */}
             {lastRun?.ok === false && (
-              <span style={{ fontSize: 11.5, color: C.yellow || '#F59E0B' }}>
+              <span style={{ fontSize: 11.5, color: C.yellow || '#B08A14' }}>
                 {lastRun.error_code === 'rate_limit'
                   ? 'A Meta limitou as consultas na última tentativa — os números são da sincronização anterior. Tente de novo em alguns minutos.'
                   : lastRun.error_code === 'auth'
@@ -520,7 +520,7 @@ export function MetaAdsDashboard() {
                               {r.name}
                               {r.status && (
                                 <span style={{ marginLeft: 8, fontSize: 9.5, fontWeight: 700, textTransform: 'lowercase',
-                                  color: r.status === 'ACTIVE' ? (C.green || '#10B981') : C.textDim,
+                                  color: r.status === 'ACTIVE' ? (C.green || '#3FB585') : C.textDim,
                                   background: r.status === 'ACTIVE' ? 'rgba(16,185,129,.14)' : `${C.border}55`,
                                   padding: '2px 6px', borderRadius: 5 }}>
                                   {r.status === 'ACTIVE' ? 'ativo' : r.status === 'PAUSED' ? 'pausado' : String(r.status).toLowerCase()}
@@ -640,7 +640,7 @@ function AnalysisView({ uid, period, setPeriod, customRange, findings = [] }) {
       {findings.length > 0 && (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 10, marginBottom: 16 }} data-testid="rule-findings">
           {findings.slice(0, 6).map((f, index) => {
-            const cor = f.tone === 'bad' ? (C.red || '#EF4444') : (C.green || '#10B981')
+            const cor = f.tone === 'bad' ? (C.red || '#D0683A') : (C.green || '#3FB585')
             return (
               <div key={`${f.kind}-${f.ref_id}-${index}`} style={{ padding: 12, borderRadius: 12, border: `1px solid ${cor}44`, background: `${cor}10` }}>
                 <div style={{ fontSize: 11, fontWeight: 800, color: cor, textTransform: 'uppercase', letterSpacing: '0.06em' }}>
@@ -710,7 +710,7 @@ function Kpi({ label, value, hint, cmp, hero = false }) {
     hint: { fontSize: 11, color: C.textSub, marginTop: 3 },
   }
   const temVariacao = cmp && cmp.pct != null && cmp.direction !== 'flat'
-  const cor = cmp?.good === true ? (C.green || '#10B981') : cmp?.good === false ? (C.red || '#EF4444') : C.textSub
+  const cor = cmp?.good === true ? (C.green || '#3FB585') : cmp?.good === false ? (C.red || '#D0683A') : C.textSub
   return (
     <div style={s.box}>
       <div style={s.label}>{label}</div>

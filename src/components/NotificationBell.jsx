@@ -269,7 +269,7 @@ function useCrmAlerts(enabled = false) {
         : (opp?.patients?.full_name || (opp?.title && opp.title !== 'Oportunidade' ? opp.title : 'Oportunidade'))
       const text = String(note.body || '').replace(/\s+/g, ' ').trim()
       list.push({
-        k: `mention-${isTask ? 'task-' : ''}${note.id}`, type: 'Menções', color: C.accent || '#3b82f6', icon: I.at,
+        k: `mention-${isTask ? 'task-' : ''}${note.id}`, type: 'Menções', color: C.accent || '#3FB585', icon: I.at,
         title: `${memberName(teamLabel, note.author_id)} mencionou você · ${where}`,
         desc: `“${text.length > 80 ? `${text.slice(0, 80)}…` : text}”`,
         go: isTask ? `tarefas?task=${note.task_id}&tab=comments` : `funnel?opp=${note.opportunity_id}&tab=atualizacoes`,
@@ -278,24 +278,24 @@ function useCrmAlerts(enabled = false) {
     opps.forEach(opportunity => {
       const sla = slaForLead(opportunity)
       if (sla.state === 'late') list.push({
-        k: `sla-${opportunity.id}`, type: '1ª resposta', color: C.red || '#EF4444', icon: I.warn,
+        k: `sla-${opportunity.id}`, type: '1ª resposta', color: C.red || '#D0683A', icon: I.warn,
         title: itemLabel(opportunity), desc: `${sla.minutes} min sem resposta · alvo ${SLA_CONFIG.targetMin} min`, go: 'funnel',
       })
     })
     g.atrasadas.forEach(task => list.push({
-      k: `task-${task.id}`, type: 'Tarefa atrasada', color: C.red || '#EF4444', icon: I.warn,
+      k: `task-${task.id}`, type: 'Tarefa atrasada', color: C.red || '#D0683A', icon: I.warn,
       title: task.title || 'Tarefa sem título',
       desc: `${task.patients?.full_name || task.opportunities?.title || 'Pendência do CRM'} · venceu em ${shortDate(task.due_date)}`,
       go: 'tarefas',
     }))
     opps.filter(opportunity => !opportunity.responsible_user_id).forEach(opportunity => list.push({
-      k: `owner-${opportunity.id}`, type: 'Sem responsável', color: C.green || '#10B981', icon: I.user,
+      k: `owner-${opportunity.id}`, type: 'Sem responsável', color: C.green || '#3FB585', icon: I.user,
       title: itemLabel(opportunity), desc: 'Distribua este lead para a equipe', go: 'funnel',
     }))
     opps.forEach(opportunity => {
       const days = daysSince(opportunity.stage_entered_at) || 0
       if (days >= STALE_DAYS) list.push({
-        k: `stale-${opportunity.id}`, type: 'Parada no funil', color: C.yellow || '#F59E0B', icon: I.clock,
+        k: `stale-${opportunity.id}`, type: 'Parada no funil', color: C.yellow || '#B08A14', icon: I.clock,
         title: itemLabel(opportunity), desc: `${days} dias em ${stageLabel(opportunity.stage)}`, go: 'funnel',
       })
     })
@@ -334,7 +334,7 @@ export function NotificationBell({ data, summary, onNavigate, canFinance = true 
 
   const finTotal = canFinance ? fin.total : 0
   const total = finTotal + surgery.total + crm.total
-  const dangerCount = (canFinance ? fin.dangerCount : 0) + surgery.dangerCount + crm.groupedAlerts.filter(a => a.color === (C.red || '#EF4444')).reduce((s, a) => s + a.items.length, 0)
+  const dangerCount = (canFinance ? fin.dangerCount : 0) + surgery.dangerCount + crm.groupedAlerts.filter(a => a.color === (C.red || '#D0683A')).reduce((s, a) => s + a.items.length, 0)
   const badgeColor = dangerCount > 0 ? C.red : total > 0 ? C.yellow : null
 
   useEffect(() => {

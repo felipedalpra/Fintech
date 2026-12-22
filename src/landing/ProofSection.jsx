@@ -12,28 +12,28 @@ const TESTIMONIALS = [
     author: 'Dra. Mariana Ribeiro',
     role: 'Cirurgiã plástica · São Paulo',
     initials: 'MR',
-    avatarColor: '#14B8A6',
+    avatarColor: '#3FB585',
   },
   {
     quote: 'Fechávamos o mês em dois dias de planilha. Hoje em 2 horas. A equipe administrativa parou de atrasar o repasse dos números para os sócios.',
     author: 'Carolina Mello',
     role: 'Gestão administrativa · Clínica Lumina, RJ',
     initials: 'CM',
-    avatarColor: '#8B5CF6',
+    avatarColor: '#A97BD0',
   },
   {
     quote: 'Antecipei um trimestre de pressão financeira com 6 semanas de antecedência. Sem o caixa diário visível, teria percebido tarde demais.',
     author: 'Dr. Paulo Siqueira',
     role: 'Cirurgião plástico · Belo Horizonte',
     initials: 'PS',
-    avatarColor: '#0EA5E9',
+    avatarColor: '#2F6FD0',
   },
 ]
 
 const STARS = (
   <div style={{ display:'flex', gap:3, marginBottom:14 }}>
     {[1,2,3,4,5].map(i => (
-      <svg key={i} width="14" height="14" viewBox="0 0 24 24" fill="#FDE68A" stroke="none">
+      <svg key={i} width="14" height="14" viewBox="0 0 24 24" fill="#C5F24A" stroke="none">
         <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
       </svg>
     ))}
@@ -54,15 +54,15 @@ export function ProofSection() {
     <section style={{ padding:'10px 0 82px' }}>
       <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap:18, alignItems:'start' }}>
         <div className="reveal">
-          <div style={{ fontSize:12, color:'#67E8F9', fontWeight:700, textTransform:'uppercase', letterSpacing:'0.1em', marginBottom:10 }}>Prova social</div>
-          <h2 style={{ margin:'0 0 12px', fontSize:'clamp(30px, 4vw, 48px)', lineHeight:1.04, letterSpacing:'-0.04em', color:'#F4FCFF' }}>
+          <div style={{ fontSize:12, color:'#C5F24A', fontWeight:700, textTransform:'uppercase', letterSpacing:'0.1em', marginBottom:10 }}>Prova social</div>
+          <h2 style={{ margin:'0 0 12px', fontSize:'clamp(30px, 4vw, 48px)', lineHeight:1.04, letterSpacing:'-0.04em', color:'#F3F5EE' }}>
             Números e relatos para reduzir incerteza
           </h2>
 
           <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(170px, 1fr))', gap:10 }}>
             {STATS.map((item, index) => (
               <article key={item.label} className="reveal" style={{ padding:14, borderRadius:16, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.12)', transitionDelay:`${index * 80}ms` }}>
-                <div style={{ fontSize:11, color:'#8CA6B2', textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:5 }}>{item.label}</div>
+                <div style={{ fontSize:11, color:'#9CC2AE', textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:5 }}>{item.label}</div>
                 <div style={{ fontSize:31, lineHeight:1, color:'#E8F8FF', fontWeight:900, letterSpacing:'-0.04em' }}>
                   <CountUp to={item.value} delay={index * 120} />{item.suffix}
                 </div>
@@ -73,7 +73,7 @@ export function ProofSection() {
 
         <div className="reveal" style={{ padding:'24px clamp(18px, 3vw, 24px)', borderRadius:22, border:'1px solid rgba(255,255,255,0.12)', background:'linear-gradient(145deg, rgba(18,22,38,0.88), rgba(8,20,36,0.9))' }}>
           {STARS}
-          <p style={{ margin:'0 0 18px', color:'#F2FBFF', fontSize:18, lineHeight:1.55 }}>&ldquo;{testimonial.quote}&rdquo;</p>
+          <p style={{ margin:'0 0 18px', color:'#F3F5EE', fontSize:18, lineHeight:1.55 }}>&ldquo;{testimonial.quote}&rdquo;</p>
           <div style={{ display:'flex', alignItems:'center', gap:12 }}>
             <div style={{
               width:38,
@@ -91,8 +91,8 @@ export function ProofSection() {
               {testimonial.initials}
             </div>
             <div>
-              <div style={{ color:'#D4EAF4', fontSize:13, fontWeight:700 }}>{testimonial.author}</div>
-              <div style={{ color:'#7A9BAA', fontSize:12, marginTop:2 }}>{testimonial.role}</div>
+              <div style={{ color:'#CDE3D5', fontSize:13, fontWeight:700 }}>{testimonial.author}</div>
+              <div style={{ color:'#9CC2AE', fontSize:12, marginTop:2 }}>{testimonial.role}</div>
             </div>
           </div>
           <div style={{ display:'flex', gap:8, marginTop:18 }}>
@@ -107,7 +107,7 @@ export function ProofSection() {
                   height:10,
                   borderRadius:999,
                   border:'none',
-                  background:index === active ? '#67E8F9' : 'rgba(255,255,255,0.28)',
+                  background:index === active ? '#C5F24A' : 'rgba(255,255,255,0.28)',
                   cursor:'pointer',
                   transition:'all 0.22s ease',
                 }}

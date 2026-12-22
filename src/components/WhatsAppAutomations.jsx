@@ -126,7 +126,7 @@ export function WhatsAppAutomations() {
     textarea: { width: '100%', boxSizing: 'border-box', background: C.bg, border: `1px solid ${C.border}`, borderRadius: 8, color: C.text, padding: '9px 11px', fontSize: 12.5, fontFamily: 'inherit', resize: 'vertical', lineHeight: 1.4 },
     vars: { fontSize: 10.5, color: C.textDim, marginTop: 4 },
     foot: { display: 'flex', alignItems: 'center', gap: 12, marginTop: 4 },
-    saved: { fontSize: 12, color: C.green || '#16a34a' },
+    saved: { fontSize: 12, color: C.green || '#3FB585' },
   }
 
   const Toggle = ({ checked, onChange }) => (
@@ -146,7 +146,7 @@ export function WhatsAppAutomations() {
       <div style={s.card}>
         <FInput label="Número de envio" value={cfg.whatsapp_number_id}
           onChange={v => set('whatsapp_number_id', v)} options={numberOptions} />
-        {unavailableNumber && <div style={{ ...s.vars, marginTop:8, color:C.yellow || '#f59e0b' }}>“{unavailableNumber.label || unavailableNumber.phone}” está indisponível, mas continua configurado. As automações ficam pausadas e retomam quando a conexão voltar; escolha outro número apenas se quiser substituir o remetente.</div>}
+        {unavailableNumber && <div style={{ ...s.vars, marginTop:8, color:C.yellow || '#B08A14' }}>“{unavailableNumber.label || unavailableNumber.phone}” está indisponível, mas continua configurado. As automações ficam pausadas e retomam quando a conexão voltar; escolha outro número apenas se quiser substituir o remetente.</div>}
         {!hasNumber && (
           <div style={{ ...s.vars, marginTop: 8 }}>
             Sem um número selecionado, nada é enviado — as configurações ficam salvas e prontas.
@@ -155,7 +155,7 @@ export function WhatsAppAutomations() {
         )}
       </div>
 
-      {error && <div style={{ color: C.red || '#ef4444', fontSize: 12, marginBottom: 10 }}>{error}</div>}
+      {error && <div style={{ color: C.red || '#D0683A', fontSize: 12, marginBottom: 10 }}>{error}</div>}
 
       {/* Lembrete */}
       <div style={s.card}>

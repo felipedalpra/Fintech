@@ -39,13 +39,13 @@ export class ErrorBoundary extends Component {
       }}>
         <div style={{ fontSize: 36 }}>⚠</div>
         <h2 style={{ margin: 0, fontSize: 20, fontWeight: 700 }}>Algo deu errado</h2>
-        <p style={{ margin: 0, color: '#94A3B8', fontSize: 14, maxWidth: 400 }}>
+        <p style={{ margin: 0, color: '#9CC2AE', fontSize: 14, maxWidth: 400 }}>
           Ocorreu um erro inesperado. Tente recarregar a página.
         </p>
         {this.state.error?.message && (
           <pre style={{
             background: '#1E293B',
-            border: '1px solid #334155',
+            border: '1px solid #315C4B',
             borderRadius: 8,
             padding: '12px 16px',
             fontSize: 12,
@@ -63,9 +63,9 @@ export class ErrorBoundary extends Component {
             style={{
               padding: '10px 20px',
               borderRadius: 8,
-              border: '1px solid #334155',
+              border: '1px solid #315C4B',
               background: 'transparent',
-              color: '#94A3B8',
+              color: '#9CC2AE',
               cursor: 'pointer',
               fontFamily: 'inherit',
               fontSize: 14,
@@ -79,7 +79,7 @@ export class ErrorBoundary extends Component {
               padding: '10px 20px',
               borderRadius: 8,
               border: 'none',
-              background: '#6366F1',
+              background: '#A97BD0',
               color: '#fff',
               cursor: 'pointer',
               fontFamily: 'inherit',

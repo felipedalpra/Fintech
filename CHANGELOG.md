@@ -9,6 +9,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ### Fixed
 
+- Identidade visual: alinhados tokens globais, fontes locais Geologica/Inter, logos SVG oficiais, favicon, metadados, landing page e intake público ao novo manual SurgiMetrics (`src/theme.js`, `src/index.css`, `src/components/BrandLogo.jsx`, `src/landing/`, `src/pages/PublicClinicalIntake.css`, `public/assets/brand/`).
+
 - Dashboard: corrigida a legibilidade no modo claro; cabeçalho, gráfico, tooltip, legendas e indicadores agora usam contraste e superfícies adequados ao tema claro (`src/components/Dashboard.css`).
 
 - Memed: a consulta do histórico agora inicia com uma janela de 10 anos, aceita coleções JSON:API em diferentes formatos e informa quando existem prescrições fora do período selecionado, evitando o diagnóstico enganoso de histórico vazio.

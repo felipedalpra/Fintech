@@ -38,12 +38,12 @@ export function LedgerCheck({ data }) {
     tdR: { padding: '8px 10px', textAlign: 'right', color: C.text, borderBottom: `1px solid ${C.border}`, fontVariantNumeric: 'tabular-nums' },
     tdL: { padding: '8px 10px', color: C.text, borderBottom: `1px solid ${C.border}` },
     note: { fontSize: 11.5, color: C.textDim, marginTop: 10, lineHeight: 1.5 },
-    badge: ok => ({ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, padding: '6px 12px', borderRadius: 999, color: ok ? (C.green || '#16a34a') : (C.red || '#ef4444'), background: `${ok ? (C.green || '#16a34a') : (C.red || '#ef4444')}18` }),
+    badge: ok => ({ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 700, padding: '6px 12px', borderRadius: 999, color: ok ? (C.green || '#3FB585') : (C.red || '#D0683A'), background: `${ok ? (C.green || '#3FB585') : (C.red || '#D0683A')}18` }),
     issue: severity => ({ padding:'10px 12px', borderRadius:10, border:`1px solid ${severity === 'blocking' ? C.red : C.yellow}44`, background:`${severity === 'blocking' ? C.red : C.yellow}0D` }),
   }
 
   const diffCell = diff => (
-    <span style={{ color: Math.abs(diff) < 0.01 ? (C.green || '#16a34a') : (C.red || '#ef4444'), fontWeight: 700 }}>
+    <span style={{ color: Math.abs(diff) < 0.01 ? (C.green || '#3FB585') : (C.red || '#D0683A'), fontWeight: 700 }}>
       {Math.abs(diff) < 0.01 ? '✓ 0,00' : fmt(diff)}
     </span>
   )

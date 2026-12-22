@@ -68,7 +68,7 @@ export function OpportunityTimeline({ ownerId, opp, userId }) {
           onChange={e => setNote(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') submitNote() }} />
         <button type="button" style={s.btn} onClick={submitNote} disabled={saving || !note.trim()}>Anotar</button>
       </div>
-      {error && <div style={{ color: C.red || '#ef4444', fontSize: 12, marginBottom: 8 }}>{error}</div>}
+      {error && <div style={{ color: C.red || '#D0683A', fontSize: 12, marginBottom: 8 }}>{error}</div>}
       {loading
         ? <div style={{ color: C.textSub, fontSize: 13, padding: 20, textAlign: 'center' }}>Carregando timeline…</div>
         : events.length === 0

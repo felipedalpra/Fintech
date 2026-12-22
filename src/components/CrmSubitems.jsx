@@ -54,7 +54,7 @@ function SubitemRow({ task, members, memberLabel, today, width, onUpdate }) {
           aria-label={done ? `Reabrir ${task.title}` : `Concluir ${task.title}`}
           onClick={() => onUpdate({ status: done ? 'pendente' : 'feita' })}
           style={{ width: 18, height: 18, borderRadius: '50%', padding: 0, cursor: 'pointer', display: 'grid', placeItems: 'center', color: '#fff', transition: 'background .12s, border-color .12s',
-            border: `2px solid ${done ? '#16a34a' : (C.borderBright || C.border)}`, background: done ? '#16a34a' : 'transparent' }}>
+            border: `2px solid ${done ? '#3FB585' : (C.borderBright || C.border)}`, background: done ? '#3FB585' : 'transparent' }}>
           {done && <Ico d={ICONS.check} size={10} sw={3.5} />}
         </button>
       </div>

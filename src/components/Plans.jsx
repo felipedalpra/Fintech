@@ -6,7 +6,7 @@ import { Card, Btn, FInput, Modal, ConfirmModal } from './UI.jsx'
 import { FilterBar } from './FilterBar.jsx'
 import { findChartAccount, postingAccountOptions } from '../lib/chartOfAccounts.js'
 
-const COLORS = ['#0EA5E9', '#10B981', '#F97316', '#EC4899', '#8B5CF6', '#F59E0B', '#22C55E', '#EF4444']
+const COLORS = ['#0EA5E9', '#3FB585', '#F97316', '#EC4899', '#A97BD0', '#B08A14', '#22C55E', '#D0683A']
 
 export function Plans({ data, setData }) {
   const defaultRevenueAccount = findChartAccount(data?.chartAccounts || [], { systemKey:'revenue_surgery_default', direction:'receivable' })

@@ -119,7 +119,7 @@ export function MeuDia({ data = {} }) {
   }, [data, hoje])
 
   if (loading) return <div style={{ color: C.textSub, fontSize: 14, padding: '40px 0', textAlign: 'center' }}>Carregando seu dia…</div>
-  if (error) return <div style={{ color: C.red || '#ef4444', fontSize: 14, padding: 24 }}>Erro: {error}</div>
+  if (error) return <div style={{ color: C.red || '#D0683A', fontSize: 14, padding: 24 }}>Erro: {error}</div>
 
   const go = id => navigate(`/app/${id}`)
   const grid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }
@@ -130,10 +130,10 @@ export function MeuDia({ data = {} }) {
     <div style={grid}>
       <OperationalOnboarding data={data} />
       <div style={{ gridColumn:'1 / -1', display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))', gap:10 }}>
-        <QuickCard label="Conversas não lidas" value={unreadChats} color={C.green || '#10B981'} onClick={() => go('inbox')} />
+        <QuickCard label="Conversas não lidas" value={unreadChats} color={C.green || '#3FB585'} onClick={() => go('inbox')} />
         <QuickCard label="Agenda de hoje" value={todayEvents.length} color={C.accent} onClick={() => go('calendar')} />
-        <QuickCard label="Tarefas pendentes" value={hojeTarefas.length} color={C.yellow || '#F59E0B'} onClick={() => go('tarefas')} />
-        {canAccess('data-quality') && <QuickCard label="Qualidade financeira" value="Revisar" color={C.purple || '#8B5CF6'} onClick={() => go('data-quality')} />}
+        <QuickCard label="Tarefas pendentes" value={hojeTarefas.length} color={C.yellow || '#B08A14'} onClick={() => go('tarefas')} />
+        {canAccess('data-quality') && <QuickCard label="Qualidade financeira" value="Revisar" color={C.purple || '#A97BD0'} onClick={() => go('data-quality')} />}
       </div>
       <Panel title="Tarefas de hoje" count={hojeTarefas.length} color={C.accent} icon={I.clock} onHeader={() => go('tarefas')}
         empty="Nada pra hoje. 🎉">
@@ -141,32 +141,32 @@ export function MeuDia({ data = {} }) {
           const late = groups.atrasadas.includes(t)
           return (
             <Row key={t.id}>
-              <span style={{ width: 9, height: 9, borderRadius: '50%', background: late ? (C.red || '#EF4444') : C.accent, flexShrink: 0 }} />
+              <span style={{ width: 9, height: 9, borderRadius: '50%', background: late ? (C.red || '#D0683A') : C.accent, flexShrink: 0 }} />
               <span style={rowText}>{t.title}{(t.patients?.full_name || t.opportunities?.title) ? ` · ${t.patients?.full_name || t.opportunities?.title}` : ''}</span>
-              <Pill color={late ? (C.red || '#EF4444') : C.accent}>{late ? (t.due_date ? fmtDue(t.due_date) : 'atrasada') : 'hoje'}</Pill>
+              <Pill color={late ? (C.red || '#D0683A') : C.accent}>{late ? (t.due_date ? fmtDue(t.due_date) : 'atrasada') : 'hoje'}</Pill>
             </Row>
           )
         })}
       </Panel>
 
-      <Panel title="Leads novos p/ mim" count={leadsNovos.length} color={C.green || '#10B981'} icon={I.user} onHeader={() => go('funnel')}
+      <Panel title="Leads novos p/ mim" count={leadsNovos.length} color={C.green || '#3FB585'} icon={I.user} onHeader={() => go('funnel')}
         empty="Nenhum lead novo hoje.">
         {leadsNovos.map(o => (
           <Row key={o.id}>
             <Avatar label={opportunityPerson(o).name} />
             <span style={rowText}>{opportunityPerson(o).name}{o.title && o.title !== 'Oportunidade' ? ` · ${o.title}` : ''}</span>
-            {fmtBRL(o.value) && <Pill color={C.green || '#10B981'}>{fmtBRL(o.value)}</Pill>}
+            {fmtBRL(o.value) && <Pill color={C.green || '#3FB585'}>{fmtBRL(o.value)}</Pill>}
           </Row>
         ))}
       </Panel>
 
-      <Panel title="Paradas há +7 dias" count={parados.length} color={C.yellow || '#F59E0B'} icon={I.warn} onHeader={() => go('funnel')}
+      <Panel title="Paradas há +7 dias" count={parados.length} color={C.yellow || '#B08A14'} icon={I.warn} onHeader={() => go('funnel')}
         empty="Nada parado. 👏">
         {parados.map(o => (
           <Row key={o.id}>
             <Avatar label={opportunityPerson(o).name} />
             <span style={rowText}>{opportunityPerson(o).name}{o.title && o.title !== 'Oportunidade' ? ` · ${o.title}` : ''}</span>
-            <Pill color={C.yellow || '#F59E0B'}>{daysSince(o.stage_entered_at)} dias</Pill>
+            <Pill color={C.yellow || '#B08A14'}>{daysSince(o.stage_entered_at)} dias</Pill>
           </Row>
         ))}
       </Panel>

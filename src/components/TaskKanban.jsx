@@ -164,13 +164,13 @@ const TaskCard = memo(function TaskCard({ task, today, ws, stageId, dragging, on
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       style={{
         position: 'relative', padding: '8px 9px 7px', borderRadius: 8, cursor: 'pointer',
-        background: hover ? (C.cardHover || C.card) : C.card, border: `1px solid ${overdue ? (C.red || '#e2445c') + '77' : hover ? (C.borderBright || C.border) : C.border}`,
+        background: hover ? (C.cardHover || C.card) : C.card, border: `1px solid ${overdue ? (C.red || '#D0683A') + '77' : hover ? (C.borderBright || C.border) : C.border}`,
         boxShadow: dropHint ? `0 -3px 0 0 ${C.accent}` : hover ? '0 8px 20px -12px rgba(0,0,0,.55)' : 'none',
         opacity: dragging ? 0.4 : done ? 0.72 : 1, transition: 'box-shadow .12s, background .12s, opacity .12s',
       }}>
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 7 }}>
         <button type="button" aria-label={done ? 'Reabrir' : 'Concluir'} onClick={e => { e.stopPropagation(); actions.toggle(task) }}
-          style={{ width: 16, height: 16, marginTop: 1, borderRadius: '50%', border: `1.8px solid ${done ? (C.green || '#00c875') : (C.borderBright || C.border)}`, background: done ? (C.green || '#00c875') : 'transparent', color: '#fff', flexShrink: 0, cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 0 }}>
+          style={{ width: 16, height: 16, marginTop: 1, borderRadius: '50%', border: `1.8px solid ${done ? (C.green || '#3FB585') : (C.borderBright || C.border)}`, background: done ? (C.green || '#3FB585') : 'transparent', color: '#fff', flexShrink: 0, cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 0 }}>
           {done && <Ico d={ICONS.check} size={9} sw={3.5} />}
         </button>
         <div title={task.title} style={{ flex: 1, minWidth: 0, fontSize: 12.8, fontWeight: 650, lineHeight: 1.3, color: done ? C.textSub : C.text, textDecoration: done ? 'line-through' : 'none', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden', wordBreak: 'break-word' }}>
@@ -187,13 +187,13 @@ const TaskCard = memo(function TaskCard({ task, today, ws, stageId, dragging, on
           <span title={[person, opp].filter(Boolean).join(' · ')} data-testid="task-card-patient"
             style={{ display: 'inline-flex', alignItems: 'center', gap: 4, minWidth: 0, flex: '0 1 auto', fontSize: 11, fontWeight: 650, color: C.textSub, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             <Ico d={ICONS.user} size={10} />
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{person}{person && opp ? ' · ' : ''}{opp && <span style={{ color: C.purple || '#a25ddc' }}>{opp}</span>}</span>
+            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{person}{person && opp ? ' · ' : ''}{opp && <span style={{ color: C.purple || '#A97BD0' }}>{opp}</span>}</span>
           </span>
         )}
         {avulsa && <Chip>avulsa</Chip>}
         {task.task_type && task.task_type !== 'outro' && <span style={{ flexShrink: 0 }}><Chip color={C.accent} title="Categoria">{categoryLabel(task.task_type)}</Chip></span>}
       </div>
-      {flash && <div style={{ paddingLeft: 23, marginTop: 4 }}><Chip color={C.yellow || '#F59E0B'}>tentativa registrada · segue pendente</Chip></div>}
+      {flash && <div style={{ paddingLeft: 23, marginTop: 4 }}><Chip color={C.yellow || '#B08A14'}>tentativa registrada · segue pendente</Chip></div>}
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', columnGap: 3, rowGap: 4, marginTop: 6, minHeight: 22 }} onClick={e => e.stopPropagation()}>
         <PriorityPill priority={task.priority} compact />
         <DuePill task={task} today={today} compact />

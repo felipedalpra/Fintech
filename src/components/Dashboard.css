@@ -32,7 +32,7 @@
 
 .dashboard-eyebrow {
   display: block;
-  color: var(--dashboard-text-sub, #94a3b8);
+  color: var(--dashboard-text-sub, #9CC2AE);
   font-size: 10px;
   font-weight: 800;
   letter-spacing: .14em;
@@ -42,14 +42,14 @@
 
 .dashboard-hero h2 {
   margin: 7px 0 5px;
-  color: var(--dashboard-text, #f1f5f9);
+  color: var(--dashboard-text, #F3F5EE);
   font-size: clamp(24px, 3vw, 36px);
   letter-spacing: -.045em;
 }
 
 .dashboard-hero p {
   margin: 0;
-  color: var(--dashboard-text-sub, #94a3b8);
+  color: var(--dashboard-text-sub, #9CC2AE);
   font-size: 13px;
 }
 
@@ -63,7 +63,7 @@
 .dashboard-hero-number span,
 .dashboard-hero-number small {
   display: block;
-  color: var(--dashboard-text-sub, #94a3b8);
+  color: var(--dashboard-text-sub, #9CC2AE);
   font-size: 11px;
 }
 
@@ -102,7 +102,7 @@
 
 .dashboard-card-heading h3 {
   margin: 5px 0 0;
-  color: var(--dashboard-text, #f1f5f9);
+  color: var(--dashboard-text, #F3F5EE);
   font-size: 18px;
   letter-spacing: -.025em;
 }
@@ -124,8 +124,8 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #00c68a;
-  box-shadow: 0 0 10px #00c68a;
+  background: #3FB585;
+  box-shadow: 0 0 10px #3FB585;
 }
 
 .dashboard-card-icon {
@@ -135,7 +135,7 @@
   place-items: center;
   border: 1px solid rgba(58, 129, 245, .4);
   border-radius: 9px;
-  color: #60a5fa;
+  color: #3FB585;
   font-weight: 800;
 }
 
@@ -168,7 +168,7 @@
 }
 
 .dashboard-chart-line.revenue { stroke: #00c6a7; }
-.dashboard-chart-line.expense { stroke: #ff5b68; stroke-width: 2.5; }
+.dashboard-chart-line.expense { stroke: #D0683A; stroke-width: 2.5; }
 
 .dashboard-chart-dot {
   stroke-width: 2;
@@ -176,8 +176,8 @@
   transition: r .16s ease;
 }
 
-.dashboard-chart-dot.revenue-dot { fill: #07131a; stroke: #00c6a7; }
-.dashboard-chart-dot.expense-dot { fill: #07131a; stroke: #ff5b68; }
+.dashboard-chart-dot.revenue-dot { fill: #04231A; stroke: #00c6a7; }
+.dashboard-chart-dot.expense-dot { fill: #04231A; stroke: #D0683A; }
 .dashboard-chart-guide { stroke: rgba(255,255,255,.35); stroke-dasharray: 4 5; }
 .dashboard-chart-label { fill: #718596; font-size: 12px; text-transform: capitalize; }
 
@@ -190,7 +190,7 @@
   border-radius: 10px;
   background: rgba(7, 11, 18, .94);
   box-shadow: 0 10px 25px rgba(0,0,0,.35);
-  color: #dbeafe;
+  color: #CDE3D5;
   font-size: 11px;
   backdrop-filter: blur(12px);
 }
@@ -208,20 +208,20 @@
 .dashboard-tooltip-dot.revenue,
 .dashboard-chart-legend i.revenue { background: #00c6a7; }
 .dashboard-tooltip-dot.expense,
-.dashboard-chart-legend i.expense { background: #ff5b68; }
+.dashboard-chart-legend i.expense { background: #D0683A; }
 
 .dashboard-chart-legend {
   display: flex;
   align-items: center;
   gap: 18px;
   margin-top: 2px;
-  color: var(--dashboard-text-sub, #94a3b8);
+  color: var(--dashboard-text-sub, #9CC2AE);
   font-size: 11px;
 }
 
 .dashboard-chart-legend span { display: inline-flex; align-items: center; }
-.dashboard-chart-hint { margin-left: auto; color: var(--dashboard-text-dim, #667b83); }
-.dashboard-chart-empty { display: grid; min-height: 250px; place-items: center; color: var(--dashboard-text-dim, #667b83); font-size: 13px; text-align: center; }
+.dashboard-chart-hint { margin-left: auto; color: var(--dashboard-text-dim, #9CC2AE); }
+.dashboard-chart-empty { display: grid; min-height: 250px; place-items: center; color: var(--dashboard-text-dim, #9CC2AE); font-size: 13px; text-align: center; }
 
 /* O dashboard usa alguns efeitos visuais que foram desenhados para o fundo escuro.
    No tema claro, eles viravam um bloco escuro e o tooltip/legendas perdiam contraste.
@@ -239,7 +239,7 @@ html[data-theme='light'] .dashboard-hero p,
 html[data-theme='light'] .dashboard-hero-number span,
 html[data-theme='light'] .dashboard-hero-number small,
 html[data-theme='light'] .dashboard-card-heading h3 {
-  color: #31465e;
+  color: #315C4B;
 }
 
 html[data-theme='light'] .dashboard-hero h2 {
@@ -273,12 +273,12 @@ html[data-theme='light'] .dashboard-chart-line.expense {
 }
 
 html[data-theme='light'] .dashboard-chart-dot.revenue-dot {
-  fill: #f7fafe;
+  fill: #F3F5EE;
   stroke: #007098;
 }
 
 html[data-theme='light'] .dashboard-chart-dot.expense-dot {
-  fill: #f7fafe;
+  fill: #F3F5EE;
   stroke: #bd0018;
 }
 
@@ -287,14 +287,14 @@ html[data-theme='light'] .dashboard-chart-guide {
 }
 
 html[data-theme='light'] .dashboard-chart-label {
-  fill: #50657a;
+  fill: #315C4B;
 }
 
 html[data-theme='light'] .dashboard-chart-tooltip {
   border-color: rgba(0, 71, 182, .32);
   background: rgba(247, 250, 254, .98);
   box-shadow: 0 10px 25px rgba(15, 23, 42, .16);
-  color: #31465e;
+  color: #315C4B;
 }
 
 html[data-theme='light'] .dashboard-chart-tooltip strong {
@@ -313,7 +313,7 @@ html[data-theme='light'] .dashboard-chart-legend i.expense {
 
 html[data-theme='light'] .dashboard-chart-hint,
 html[data-theme='light'] .dashboard-chart-empty {
-  color: #50657a;
+  color: #315C4B;
 }
 
 @media (max-width: 700px) {

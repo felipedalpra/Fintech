@@ -119,7 +119,7 @@ export function CareTracks() {
         Nenhuma tarefa é criada para cirurgia que já passou, e desativar uma esteira não apaga o que já foi gerado.
       </div>
 
-      {error && <div role="alert" style={{ color: C.red || '#ef4444', fontSize: 12.5, marginBottom: 12 }}>{error}</div>}
+      {error && <div role="alert" style={{ color: C.red || '#D0683A', fontSize: 12.5, marginBottom: 12 }}>{error}</div>}
 
       {tracks.length === 0 && <div style={{ ...s.muted, marginBottom: 12 }}>Nenhuma esteira criada ainda.</div>}
 

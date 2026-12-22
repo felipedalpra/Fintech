@@ -68,14 +68,14 @@ export function LandingPage() {
   }
 
   return (
-    <div style={{ minHeight:'100vh', color:'#E6F4FA', overflow:'hidden', background:'radial-gradient(circle at 15% 10%, #123341 0%, transparent 24%), radial-gradient(circle at 85% 0%, #3f1a2a 0%, transparent 26%), linear-gradient(180deg, #030a12 0%, #07131f 40%, #071a24 100%)' }}>
+    <div style={{ minHeight:'100vh', color:'#E6F4FA', overflow:'hidden', background:'radial-gradient(circle at 15% 10%, #0F5A45 0%, transparent 24%), radial-gradient(circle at 85% 0%, #073B2C 0%, transparent 26%), linear-gradient(180deg, #04231A 0%, #073B2C 40%, #04231A 100%)' }}>
       <style>{`
         :root {
           --surface: rgba(8, 19, 30, 0.84);
           --border-soft: rgba(255,255,255,0.12);
-          --primary: #14b8a6;
-          --accent: #38bdf8;
-          --hot: #fb7185;
+          --primary: #3FB585;
+          --accent: #C5F24A;
+          --hot: #D0683A;
           --text: #f2fbff;
           --muted: #9db4c1;
         }
@@ -125,7 +125,7 @@ export function LandingPage() {
         <div style={{ maxWidth:1180, margin:'0 auto', padding:isMobile ? '14px 16px' : '16px 24px', display:'flex', alignItems:'center', justifyContent:'space-between', gap:20 }}>
           <BrandLogo size="sm" />
           {isMobile ? (
-            <button type="button" onClick={() => setMenuOpen(current => !current)} style={{ width:42, height:42, borderRadius:12, border:'1px solid rgba(255,255,255,0.14)', background:'rgba(255,255,255,0.04)', color:'#EAF4F8', cursor:'pointer', fontSize:18 }}>
+            <button type="button" onClick={() => setMenuOpen(current => !current)} style={{ width:42, height:42, borderRadius:12, border:'1px solid rgba(255,255,255,0.14)', background:'rgba(255,255,255,0.04)', color:'#F3F5EE', cursor:'pointer', fontSize:18 }}>
               {menuOpen ? '×' : '☰'}
             </button>
           ) : (
@@ -137,8 +137,8 @@ export function LandingPage() {
               <a href="#simulador" style={navLink}>Simulador</a>
               <a href="#planos" style={navLink}>Planos</a>
               <a href="#faq" style={navLink}>FAQ</a>
-              <Link to="/login" style={{ ...navLink, padding:'9px 13px', border:'1px solid rgba(255,255,255,0.16)', borderRadius:999, color:'#EAF5FA' }}>Login</Link>
-              <a href="#planos" style={{ ...navLink, padding:'9px 13px', border:'1px solid rgba(255,255,255,0.2)', borderRadius:999, color:'#EAFAFF' }}>Teste grátis</a>
+              <Link to="/login" style={{ ...navLink, padding:'9px 13px', border:'1px solid rgba(255,255,255,0.16)', borderRadius:999, color:'#F3F5EE' }}>Login</Link>
+              <a href="#planos" style={{ ...navLink, padding:'9px 13px', border:'1px solid rgba(255,255,255,0.2)', borderRadius:999, color:'#F3F5EE' }}>Teste grátis</a>
             </nav>
           )}
         </div>
@@ -153,8 +153,8 @@ export function LandingPage() {
               <a href="#simulador" onClick={() => setMenuOpen(false)} style={mobileNavLink}>Simulador</a>
               <a href="#planos" onClick={() => setMenuOpen(false)} style={mobileNavLink}>Planos</a>
               <a href="#faq" onClick={() => setMenuOpen(false)} style={mobileNavLink}>FAQ</a>
-              <Link to="/login" onClick={() => setMenuOpen(false)} style={{ ...mobileNavLink, textAlign:'center', border:'1px solid rgba(255,255,255,0.16)', borderRadius:12, color:'#EAF5FA' }}>Login</Link>
-              <a href="#planos" onClick={() => setMenuOpen(false)} style={{ ...mobileNavLink, textAlign:'center', border:'1px solid rgba(255,255,255,0.2)', borderRadius:12, color:'#EAF8FF' }}>Teste grátis</a>
+              <Link to="/login" onClick={() => setMenuOpen(false)} style={{ ...mobileNavLink, textAlign:'center', border:'1px solid rgba(255,255,255,0.16)', borderRadius:12, color:'#F3F5EE' }}>Login</Link>
+              <a href="#planos" onClick={() => setMenuOpen(false)} style={{ ...mobileNavLink, textAlign:'center', border:'1px solid rgba(255,255,255,0.2)', borderRadius:12, color:'#F3F5EE' }}>Teste grátis</a>
             </nav>
           </div>
         )}
@@ -218,14 +218,14 @@ export function LandingPage() {
 }
 
 const navLink = {
-  color:'#B6CAD3',
+  color:'#CDE3D5',
   textDecoration:'none',
   fontSize:14,
   fontWeight:700,
 }
 
 const mobileNavLink = {
-  color:'#DCEAF0',
+  color:'#CDE3D5',
   textDecoration:'none',
   fontSize:14,
   fontWeight:700,

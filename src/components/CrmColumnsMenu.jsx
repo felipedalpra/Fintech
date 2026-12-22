@@ -124,7 +124,7 @@ export function CrmFieldEditor({ open, field, onClose, onSave, onArchive }) {
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {draft.options.map((o, i) => (
                 <div key={o.id} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-                  <input type="color" value={o.color || '#3b82f6'} aria-label={`Cor da opção ${i + 1}`} onChange={e => setOption(i, { color: e.target.value })}
+                  <input type="color" value={o.color || '#3FB585'} aria-label={`Cor da opção ${i + 1}`} onChange={e => setOption(i, { color: e.target.value })}
                     style={{ width: 34, height: 32, padding: 0, border: `1px solid ${C.border}`, borderRadius: 8, background: 'transparent', cursor: 'pointer' }} />
                   <input value={o.label} aria-label={`Nome da opção ${i + 1}`} onChange={e => setOption(i, { label: e.target.value })} placeholder={`Opção ${i + 1}`} style={{ ...input, flex: 1 }} />
                   <button type="button" aria-label={`Remover opção ${i + 1}`} onClick={() => removeOption(i)}

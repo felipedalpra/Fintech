@@ -26,7 +26,7 @@ export function FAQ() {
     <section style={{ padding:'12px 0 82px' }}>
       <div className="reveal" style={{ marginBottom:20 }}>
         <div style={{ fontSize:12, color:'#C4B5FD', fontWeight:700, textTransform:'uppercase', letterSpacing:'0.1em', marginBottom:10 }}>FAQ</div>
-        <h2 style={{ margin:'0 0 10px', fontSize:'clamp(30px, 4vw, 48px)', lineHeight:1.04, letterSpacing:'-0.04em', color:'#F4FCFF' }}>
+        <h2 style={{ margin:'0 0 10px', fontSize:'clamp(30px, 4vw, 48px)', lineHeight:1.04, letterSpacing:'-0.04em', color:'#F3F5EE' }}>
           Perguntas rápidas antes de começar
         </h2>
       </div>
@@ -39,7 +39,7 @@ export function FAQ() {
               <button
                 type="button"
                 onClick={() => setOpen(expanded ? -1 : index)}
-                style={{ width:'100%', textAlign:'left', padding:'16px 18px', background:'transparent', border:'none', color:'#F2FBFF', fontSize:18, fontWeight:700, cursor:'pointer', display:'flex', justifyContent:'space-between', alignItems:'center', gap:10 }}
+                style={{ width:'100%', textAlign:'left', padding:'16px 18px', background:'transparent', border:'none', color:'#F3F5EE', fontSize:18, fontWeight:700, cursor:'pointer', display:'flex', justifyContent:'space-between', alignItems:'center', gap:10 }}
               >
                 <span>{item.q}</span>
                 <span style={{ color:'#A9C2CD' }}>{expanded ? '−' : '+'}</span>

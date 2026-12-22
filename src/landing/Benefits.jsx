@@ -4,7 +4,7 @@ const ITEMS = [
   {
     title: 'Margem por cirurgia',
     text: 'Veja onde o lucro cresce e onde vaza — por procedimento, não só no consolidado.',
-    color: '#67E8F9',
+    color: '#C5F24A',
     delay: 0,
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -16,7 +16,7 @@ const ITEMS = [
   {
     title: 'Caixa previsível',
     text: 'Antecipe semanas de pressão financeira antes que elas cheguem.',
-    color: '#86EFAC',
+    color: '#3FB585',
     delay: 80,
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -30,7 +30,7 @@ const ITEMS = [
   {
     title: 'Menos operação manual',
     text: 'Pare de conciliar planilhas paralelas. Recorrências, despesas e metas no mesmo lugar.',
-    color: '#FDE68A',
+    color: '#C5F24A',
     delay: 160,
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -42,7 +42,7 @@ const ITEMS = [
   {
     title: 'Mais tempo clínico',
     text: 'Troque retrabalho financeiro por foco no paciente e na qualidade técnica.',
-    color: '#FDA4AF',
+    color: '#D0683A',
     delay: 240,
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -59,8 +59,8 @@ export function Benefits() {
   return (
     <section style={{ padding:'16px 0 82px' }}>
       <div className="reveal" style={{ marginBottom:20 }}>
-        <div style={{ fontSize:12, color:'#5EEAD4', fontWeight:700, textTransform:'uppercase', letterSpacing:'0.1em', marginBottom:10 }}>Benefícios centrais</div>
-        <h2 style={{ margin:'0 0 10px', fontSize:'clamp(30px, 4vw, 48px)', lineHeight:1.04, letterSpacing:'-0.04em', color:'#F3FBFF', maxWidth:860 }}>
+        <div style={{ fontSize:12, color:'#3FB585', fontWeight:700, textTransform:'uppercase', letterSpacing:'0.1em', marginBottom:10 }}>Benefícios centrais</div>
+        <h2 style={{ margin:'0 0 10px', fontSize:'clamp(30px, 4vw, 48px)', lineHeight:1.04, letterSpacing:'-0.04em', color:'#F3F5EE', maxWidth:860 }}>
           Troque texto longo por clareza visual e ação diária
         </h2>
       </div>

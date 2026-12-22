@@ -95,10 +95,10 @@ export function MetaConnection() {
     card: { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 12, padding: 16, marginBottom: 14, display: 'flex', flexDirection: 'column', gap: 12 },
     label: { fontSize: 11, fontWeight: 700, color: C.textDim, letterSpacing: '0.06em', textTransform: 'uppercase', marginBottom: 4, display: 'block' },
     note: { fontSize: 11.5, color: C.textDim, lineHeight: 1.5 },
-    status: ok => ({ fontSize: 12, fontWeight: 700, color: ok ? (C.green || '#16a34a') : C.textSub }),
+    status: ok => ({ fontSize: 12, fontWeight: 700, color: ok ? (C.green || '#3FB585') : C.textSub }),
     select: { width: '100%', boxSizing: 'border-box', background: C.bg, border: `1px solid ${C.border}`, borderRadius: 8, padding: '8px 10px', color: C.text, fontSize: 13 },
   }
-  const toneColor = { ok:C.green || '#16a34a', warn:C.yellow || '#eab308', bad:C.red || '#ef4444' }
+  const toneColor = { ok:C.green || '#3FB585', warn:C.yellow || '#B08A14', bad:C.red || '#D0683A' }
   const status = cfg?.status || 'desconectado'
   const statusMeta = STATUS_META[status] || STATUS_META.desconectado
 
@@ -109,7 +109,7 @@ export function MetaConnection() {
         (Lead Ads) entram automaticamente no funil</strong> em "Primeiro Contato", etiquetados com a
         campanha de origem.
       </div>
-      {error && <div style={{ color: C.red || '#ef4444', fontSize: 12, marginBottom: 10 }}>{error}</div>}
+      {error && <div style={{ color: C.red || '#D0683A', fontSize: 12, marginBottom: 10 }}>{error}</div>}
       {result && <div style={{ color: toneColor[result.tone], fontSize: 12, marginBottom: 10 }}>{result.text}</div>}
 
       <div style={s.card}>

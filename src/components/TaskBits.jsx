@@ -34,10 +34,10 @@ export function DuePill({ task, today, compact = false }) {
   const overdue = isTaskOverdue(task, today)
   const isToday = String(task.due_date).slice(0, 10) === today && !isTaskDone(task)
   const hora = String(task.due_time || '').slice(0, 5)
-  const color = overdue ? (C.red || '#e2445c') : isToday ? C.accent : C.textSub
+  const color = overdue ? (C.red || '#D0683A') : isToday ? C.accent : C.textSub
   return (
     <span data-testid="task-due" title={overdue ? 'Prazo vencido' : 'Prazo'}
-      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: compact ? 11 : 12, fontWeight: 700, padding: compact ? '2px 5px' : '3px 8px', borderRadius: 6, whiteSpace: 'nowrap', color, background: overdue ? (C.red || '#e2445c') + '1f' : isToday ? C.accent + '1a' : C.surface, border: `1px solid ${overdue ? (C.red || '#e2445c') + '55' : C.border}`, textDecoration: isTaskDone(task) ? 'line-through' : 'none' }}>
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: compact ? 11 : 12, fontWeight: 700, padding: compact ? '2px 5px' : '3px 8px', borderRadius: 6, whiteSpace: 'nowrap', color, background: overdue ? (C.red || '#D0683A') + '1f' : isToday ? C.accent + '1a' : C.surface, border: `1px solid ${overdue ? (C.red || '#D0683A') + '55' : C.border}`, textDecoration: isTaskDone(task) ? 'line-through' : 'none' }}>
       {overdue ? <Ico d={ICONS.warn} size={11} sw={2.4} /> : <Ico d={ICONS.calendar} size={11} />}
       {dueLabel(task.due_date, today)}{hora ? ` · ${hora}` : ''}
     </span>
@@ -69,7 +69,7 @@ export function ChecklistBadge({ progress }) {
   const complete = progress.done === progress.total
   return (
     <span data-testid="task-checklist-progress" title="Subtarefas concluídas"
-      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700, color: complete ? (C.green || '#00c875') : C.textSub, fontVariantNumeric: 'tabular-nums' }}>
+      style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700, color: complete ? (C.green || '#3FB585') : C.textSub, fontVariantNumeric: 'tabular-nums' }}>
       <Ico d={ICONS.check} size={11} sw={2.6} />{progress.done}/{progress.total}
     </span>
   )
@@ -86,7 +86,7 @@ export function WhatsAppLink({ task, size = 26 }) {
   return (
     <a href={href} target="_blank" rel="noreferrer" title={`Abrir conversa com ${task.patients?.full_name || 'o paciente'}`}
       data-testid={`task-whatsapp-${task.id}`} onClick={e => e.stopPropagation()}
-      style={{ width: size, height: size, borderRadius: 7, border: `1px solid ${C.border}`, color: C.green || '#10B981', display: 'grid', placeItems: 'center', textDecoration: 'none', flexShrink: 0 }}>
+      style={{ width: size, height: size, borderRadius: 7, border: `1px solid ${C.border}`, color: C.green || '#3FB585', display: 'grid', placeItems: 'center', textDecoration: 'none', flexShrink: 0 }}>
       <WhatsAppGlyph size={13} />
     </a>
   )
@@ -113,7 +113,7 @@ export function OutcomeButton({ task, onOutcome, compact = false, iconOnly = fal
           <button key={option.key} type="button" onClick={e => { e.stopPropagation(); setOpen(false); onOutcome(task, option.key) }}
             style={{ display: 'flex', width: '100%', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '8px 10px', borderRadius: 8, border: 'none', background: 'transparent', color: C.text, fontSize: 12.5, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}>
             {option.label}
-            <span style={{ fontSize: 10.5, fontWeight: 700, color: option.closes ? (C.green || '#10B981') : (C.yellow || '#F59E0B') }}>
+            <span style={{ fontSize: 10.5, fontWeight: 700, color: option.closes ? (C.green || '#3FB585') : (C.yellow || '#B08A14') }}>
               {option.closes ? 'encerra' : 'segue'}
             </span>
           </button>

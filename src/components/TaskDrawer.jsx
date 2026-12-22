@@ -55,7 +55,7 @@ export function TaskDrawer({ task, ws, ownerId, userId, today, actions, onClose,
         <div style={{ padding: '14px 18px 10px', borderBottom: `1px solid ${C.border}`, display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
             <button type="button" aria-label={done ? 'Reabrir' : 'Concluir'} onClick={() => actions.toggle(task)}
-              style={{ width: 22, height: 22, marginTop: 4, borderRadius: '50%', border: `2px solid ${done ? (C.green || '#00c875') : (C.borderBright || C.border)}`, background: done ? (C.green || '#00c875') : 'transparent', color: '#fff', cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 0, flexShrink: 0 }}>
+              style={{ width: 22, height: 22, marginTop: 4, borderRadius: '50%', border: `2px solid ${done ? (C.green || '#3FB585') : (C.borderBright || C.border)}`, background: done ? (C.green || '#3FB585') : 'transparent', color: '#fff', cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 0, flexShrink: 0 }}>
               {done && <Ico d={ICONS.check} size={12} sw={3.4} />}
             </button>
             <EditableTitle key={task.id} value={task.title} onSave={v => actions.patch(task, { title: v })} />
@@ -105,7 +105,7 @@ export function TaskDrawer({ task, ws, ownerId, userId, today, actions, onClose,
               {person && <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}><Ico d={ICONS.user} size={12} />{person}</span>}
               {task.opportunity_id && (
                 <Link to={`/app/funnel?opp=${task.opportunity_id}&tab=atualizacoes`} onClick={onClose}
-                  style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: C.purple || '#a25ddc', fontWeight: 700, textDecoration: 'none' }}>
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: C.purple || '#A97BD0', fontWeight: 700, textDecoration: 'none' }}>
                   <Ico d={ICONS.open} size={11} />{opp || 'Oportunidade'} no CRM
                 </Link>
               )}
@@ -235,7 +235,7 @@ function Checklist({ task, ownerId, ws, disabled, toast }) {
       {progress && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
           <span style={{ flex: 1, height: 6, borderRadius: 3, background: C.border, overflow: 'hidden' }}>
-            <span style={{ display: 'block', height: '100%', width: `${(progress.done / progress.total) * 100}%`, background: C.green || '#00c875', transition: 'width .2s' }} />
+            <span style={{ display: 'block', height: '100%', width: `${(progress.done / progress.total) * 100}%`, background: C.green || '#3FB585', transition: 'width .2s' }} />
           </span>
           <span style={{ fontSize: 11.5, fontWeight: 700, color: C.textSub, fontVariantNumeric: 'tabular-nums' }}>{progress.done}/{progress.total}</span>
         </div>
@@ -243,7 +243,7 @@ function Checklist({ task, ownerId, ws, disabled, toast }) {
       {error && <div role="alert" style={{ color: C.red, fontSize: 12 }}>{error}</div>}
       {items.map(item => (
         <div key={item.id} data-testid="task-checklist-item" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '4px 6px', borderRadius: 7, background: C.surface, border: `1px solid ${C.border}` }}>
-          <input type="checkbox" checked={item.done} aria-label={`Concluir ${item.title}`} onChange={() => toggle(item)} style={{ accentColor: C.green || '#00c875', cursor: 'pointer' }} />
+          <input type="checkbox" checked={item.done} aria-label={`Concluir ${item.title}`} onChange={() => toggle(item)} style={{ accentColor: C.green || '#3FB585', cursor: 'pointer' }} />
           <input defaultValue={item.title} aria-label="Subtarefa" onBlur={e => rename(item, e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}
             style={{ flex: 1, minWidth: 0, border: 'none', background: 'transparent', color: item.done ? C.textSub : C.text, textDecoration: item.done ? 'line-through' : 'none', fontSize: 13, fontFamily: 'inherit', outline: 'none' }} />

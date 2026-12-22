@@ -2,7 +2,7 @@ const FEATURES = [
   {
     title: 'Painel executivo',
     text: 'Visão instantânea de receita, custo e lucro.',
-    color: '#67E8F9',
+    color: '#C5F24A',
     delay: 0,
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -32,7 +32,7 @@ const FEATURES = [
   {
     title: 'Cirurgias e consultas',
     text: 'Ticket, margem e performance por procedimento.',
-    color: '#86EFAC',
+    color: '#3FB585',
     delay: 160,
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -47,7 +47,7 @@ const FEATURES = [
   {
     title: 'DRE inteligente',
     text: 'Leitura consolidada com menos retrabalho.',
-    color: '#FDE68A',
+    color: '#C5F24A',
     delay: 240,
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
@@ -61,13 +61,13 @@ const FEATURES = [
   {
     title: 'Metas e alertas',
     text: 'Sinalização de risco e oportunidades em tempo real.',
-    color: '#FDA4AF',
+    color: '#D0683A',
     delay: 320,
     icon: (
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/>
         <path d="M13.73 21a2 2 0 01-3.46 0"/>
-        <circle cx="18" cy="5" r="3" fill="#FDA4AF" stroke="none"/>
+        <circle cx="18" cy="5" r="3" fill="#D0683A" stroke="none"/>
       </svg>
     ),
   },
@@ -91,10 +91,10 @@ export function Features() {
       <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(280px, 100%), 1fr))', gap:18, alignItems:'start' }}>
         <div className="reveal">
           <div style={{ fontSize:12, color:'#F9A8D4', fontWeight:700, textTransform:'uppercase', letterSpacing:'0.1em', marginBottom:10 }}>Funcionalidades chave</div>
-          <h2 style={{ margin:'0 0 10px', fontSize:'clamp(30px, 4vw, 48px)', lineHeight:1.04, letterSpacing:'-0.04em', color:'#F2FBFF' }}>
+          <h2 style={{ margin:'0 0 10px', fontSize:'clamp(30px, 4vw, 48px)', lineHeight:1.04, letterSpacing:'-0.04em', color:'#F3F5EE' }}>
             Recursos que movem o ponteiro do negócio
           </h2>
-          <p style={{ margin:0, color:'#A7C0CB', fontSize:16, lineHeight:1.65, maxWidth:560 }}>
+          <p style={{ margin:0, color:'#9CC2AE', fontSize:16, lineHeight:1.65, maxWidth:560 }}>
             Tudo foi desenhado para leitura rápida e decisão com menos fricção.
           </p>
         </div>

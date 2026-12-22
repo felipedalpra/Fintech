@@ -22,7 +22,7 @@ import { seriesScale } from '../lib/metaSeries.js'
 //   min-width 0), e o espaçamento entre elas diminui conforme o período fica mais denso, para
 //   que a largura total nunca dependa de quantos dias existem — só do espaço disponível.
 
-export const SERIES_COLORS = { spend: '#3B82F6', leads: '#059669', clicks: '#8B5CF6', cpl: '#D97706' }
+export const SERIES_COLORS = { spend: '#3FB585', leads: '#059669', clicks: '#A97BD0', cpl: '#D97706' }
 
 function diaCurto(iso) {
   const [, mes, dia] = String(iso).split('-')

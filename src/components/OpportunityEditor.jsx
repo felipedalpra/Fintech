@@ -161,7 +161,7 @@ export function OpportunityEditor({ open, onClose, opp, stages, members, ownerId
           <FInput label="Motivo da perda" value={lostReason} onChange={setLostReason}
             options={LOSS_REASONS.map(r => ({ v: r, l: r }))} placeholder="Selecione o motivo" />
         )}
-        {error && <div style={{ color: C.red || '#ef4444', fontSize: 12 }}>{error}</div>}
+        {error && <div style={{ color: C.red || '#D0683A', fontSize: 12 }}>{error}</div>}
 
         <div style={{ display: 'flex', gap: 10, justifyContent: 'space-between', alignItems: 'center', marginTop: 4, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', gap: 8 }}>

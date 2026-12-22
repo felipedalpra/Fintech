@@ -96,7 +96,7 @@ export function FollowupRules() {
         Quando uma oportunidade <strong>entra</strong> num estágio, as tarefas abaixo são criadas automaticamente
         (vencimento = dia da entrada + os dias configurados). Vale para qualquer forma de mover — manual, arrastar ou IA.
       </div>
-      {error && <div style={{ color: C.red || '#ef4444', fontSize: 12, marginBottom: 10 }}>{error}</div>}
+      {error && <div style={{ color: C.red || '#D0683A', fontSize: 12, marginBottom: 10 }}>{error}</div>}
 
       {byStage.length === 0
         ? <div style={{ color: C.textDim, fontSize: 13, padding: '8px 0 16px' }}>Nenhuma regra ainda. Crie a primeira abaixo.</div>

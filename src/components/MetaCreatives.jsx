@@ -116,7 +116,7 @@ export default function MetaCreatives({ uid, since, until, periodLabel }) {
       borderTop: `1px solid ${C.border}` },
     mLab: { fontSize: 9.5, fontWeight: 700, color: C.textDim, letterSpacing: '.07em', textTransform: 'uppercase' },
     mVal: { fontSize: 13, fontWeight: 700, color: C.text, fontVariantNumeric: 'tabular-nums', marginTop: 2 },
-    semDado: { fontSize: 11, color: C.yellow || '#F59E0B', marginTop: 'auto', paddingTop: 10, borderTop: `1px solid ${C.border}` },
+    semDado: { fontSize: 11, color: C.yellow || '#B08A14', marginTop: 'auto', paddingTop: 10, borderTop: `1px solid ${C.border}` },
     vazio: { textAlign: 'center', padding: '48px 20px', color: C.textSub, background: C.card,
       border: `1px solid ${C.border}`, borderRadius: 16, lineHeight: 1.6 },
     erro: { background: 'rgba(239,68,68,.1)', border: '1px solid rgba(239,68,68,.3)', borderRadius: 12,
