@@ -223,6 +223,99 @@
 .dashboard-chart-hint { margin-left: auto; color: var(--dashboard-text-dim, #667b83); }
 .dashboard-chart-empty { display: grid; min-height: 250px; place-items: center; color: var(--dashboard-text-dim, #667b83); font-size: 13px; text-align: center; }
 
+/* O dashboard usa alguns efeitos visuais que foram desenhados para o fundo escuro.
+   No tema claro, eles viravam um bloco escuro e o tooltip/legendas perdiam contraste.
+   Estes tokens mantêm a mesma hierarquia visual sem transportar cores do tema anterior. */
+html[data-theme='light'] .dashboard-hero {
+  border-color: color-mix(in srgb, #0047b6 30%, #9baaaF);
+  background:
+    radial-gradient(circle at 88% 18%, rgba(0, 112, 152, .12), transparent 30%),
+    linear-gradient(120deg, rgba(0, 71, 182, .09), rgba(247, 250, 254, .96) 52%, rgba(0, 122, 70, .07));
+  box-shadow: 0 14px 36px rgba(15, 23, 42, .08), inset 0 1px 0 rgba(255,255,255,.8);
+}
+
+html[data-theme='light'] .dashboard-eyebrow,
+html[data-theme='light'] .dashboard-hero p,
+html[data-theme='light'] .dashboard-hero-number span,
+html[data-theme='light'] .dashboard-hero-number small,
+html[data-theme='light'] .dashboard-card-heading h3 {
+  color: #31465e;
+}
+
+html[data-theme='light'] .dashboard-hero h2 {
+  color: #0b1a2b;
+}
+
+html[data-theme='light'] .dashboard-hero-number {
+  border-left-color: rgba(49, 70, 94, .25);
+}
+
+html[data-theme='light'] .dashboard-live-pill {
+  border-color: rgba(0, 122, 70, .3);
+  color: #00643b;
+}
+
+html[data-theme='light'] .dashboard-live-pill i {
+  background: #007a46;
+  box-shadow: 0 0 8px rgba(0, 122, 70, .35);
+}
+
+html[data-theme='light'] .dashboard-chart-grid {
+  stroke: rgba(49, 70, 94, .18);
+}
+
+html[data-theme='light'] .dashboard-chart-line.revenue {
+  stroke: #007098;
+}
+
+html[data-theme='light'] .dashboard-chart-line.expense {
+  stroke: #bd0018;
+}
+
+html[data-theme='light'] .dashboard-chart-dot.revenue-dot {
+  fill: #f7fafe;
+  stroke: #007098;
+}
+
+html[data-theme='light'] .dashboard-chart-dot.expense-dot {
+  fill: #f7fafe;
+  stroke: #bd0018;
+}
+
+html[data-theme='light'] .dashboard-chart-guide {
+  stroke: rgba(49, 70, 94, .42);
+}
+
+html[data-theme='light'] .dashboard-chart-label {
+  fill: #50657a;
+}
+
+html[data-theme='light'] .dashboard-chart-tooltip {
+  border-color: rgba(0, 71, 182, .32);
+  background: rgba(247, 250, 254, .98);
+  box-shadow: 0 10px 25px rgba(15, 23, 42, .16);
+  color: #31465e;
+}
+
+html[data-theme='light'] .dashboard-chart-tooltip strong {
+  color: #0b1a2b;
+}
+
+html[data-theme='light'] .dashboard-tooltip-dot.revenue,
+html[data-theme='light'] .dashboard-chart-legend i.revenue {
+  background: #007098;
+}
+
+html[data-theme='light'] .dashboard-tooltip-dot.expense,
+html[data-theme='light'] .dashboard-chart-legend i.expense {
+  background: #bd0018;
+}
+
+html[data-theme='light'] .dashboard-chart-hint,
+html[data-theme='light'] .dashboard-chart-empty {
+  color: #50657a;
+}
+
 @media (max-width: 700px) {
   .dashboard-hero { align-items: flex-start; flex-direction: column; padding: 20px; }
   .dashboard-hero-number { width: 100%; min-width: 0; padding: 14px 0 0; border-top: 1px solid rgba(148, 163, 184, .25); border-left: 0; text-align: left; }
