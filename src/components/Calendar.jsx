@@ -32,7 +32,7 @@ import {
 } from '../lib/clinicalCalendar.js'
 import { buildCalendarFinancialPatch, createCalendarFinancialDraft } from '../lib/calendarFinancialDetails.js'
 import { withClinicalCostSettlementDefaults } from '../lib/clinicalCosts.js'
-import { CUSTOM_PROCEDURE_VALUE, resolveCustomProcedureFields } from '../lib/customProcedure.js'
+import { CUSTOM_PROCEDURE_VALUE, LOCATION_DETAIL_MAX_LENGTH, customProcedureNameError, resolveCustomProcedureFields } from '../lib/customProcedure.js'
 import './Calendar.css'
 
 const WEEKDAYS = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB']
@@ -359,6 +359,7 @@ function EventEditor({ open, draft, setDraft, event, procedures, canCreateSurger
               value={draft.locationDetail || ''}
               onChange={locationDetail => setDraft(current => ({ ...current, locationDetail }))}
               placeholder="Ex.: Hospital X, sala 2"
+              maxLength={LOCATION_DETAIL_MAX_LENGTH}
             />
           </div>
           {draft.type === 'consultation' ? (
@@ -381,6 +382,7 @@ function EventEditor({ open, draft, setDraft, event, procedures, canCreateSurger
                   value={draft.customProcedureName || ''}
                   onChange={customProcedureName => setDraft(current => ({ ...current, customProcedureName }))}
                   placeholder="Ex.: Mamoplastia + Braquioplastia"
+                  validator={customProcedureNameError}
                   required
                 />
               )}
@@ -560,6 +562,13 @@ export function Calendar({ data, setData, saveDataNow, google }) {
 
   async function saveEvent() {
     if (!draft.patient.trim() || !draft.date || !draft.startTime) return
+    const procedureNameError = draft.type === 'surgery' && draft.procedureId === CUSTOM_PROCEDURE_VALUE
+      ? customProcedureNameError(draft.customProcedureName)
+      : ''
+    if (procedureNameError) {
+      toast(procedureNameError, 'warning')
+      return
+    }
     if (financeOpen && draft.paymentStatus === 'pago' && !draft.paymentDate) {
       toast('Informe a data do recebimento para marcar como pago.', 'warning')
       return
