@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Btn } from './UI.jsx'
 import { ClinicalIcon } from './ClinicalIcons.jsx'
 import { ClinicalConsultationContextPanel } from './ClinicalConsultationContextPanel.jsx'
@@ -37,7 +38,7 @@ export function ClinicalConsultationWorkspace({ patient, profile, profileStatus,
   const orderedFromServer = savedOrder.length
     ? savedOrder.map(id => TOOLS.find(tool => tool.id === id)).filter(Boolean).concat(TOOLS.filter(tool => !savedOrder.includes(tool.id)))
     : TOOLS
-  const [activeTool, setActiveTool] = useState(savedState.activeTool || 'summary')
+  const [activeTool, setActiveTool] = useState('summary')
   const [orderedTools, setOrderedTools] = useState(orderedFromServer)
   const [saveState, setSaveState] = useState(encounter?.version ? 'Rascunho recuperado' : 'Preparando salvamento')
   const [finishing, setFinishing] = useState(false)
@@ -45,7 +46,15 @@ export function ClinicalConsultationWorkspace({ patient, profile, profileStatus,
   const [showReview, setShowReview] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(true)
   const [contextMode, setContextMode] = useState('history')
-  const [finished, setFinished] = useState(false)
+  const [finished, setFinished] = useState(encounter?.status === 'finalized')
+
+  // Cada início ou retomada abre a visão clínica geral. O último campo salvo
+  // continua preservado nos dados, mas não pode esconder as demais etapas do
+  // atendimento para o próximo usuário que abrir a sessão.
+  useEffect(() => {
+    setActiveTool('summary')
+    setFinished(encounter?.status === 'finalized')
+  }, [encounter?.id])
 
   useEffect(() => {
     const previousHtmlOverflow = document.documentElement.style.overflow
@@ -102,8 +111,28 @@ export function ClinicalConsultationWorkspace({ patient, profile, profileStatus,
     clinical_asset:'Foto ou arquivo',
   }
 
-  return (
-    <section className="clinical-consultation-workspace" data-testid="clinical-consultation-workspace" data-immersive="true">
+  return createPortal((
+    <section
+      className="clinical-consultation-workspace"
+      data-testid="clinical-consultation-workspace"
+      data-immersive="true"
+      style={{
+        '--clinical-bg':'var(--bg)',
+        '--clinical-surface':'var(--surface)',
+        '--clinical-card':'var(--surface)',
+        '--clinical-hover':'var(--surface-2)',
+        '--clinical-border':'var(--border)',
+        '--clinical-border-bright':'var(--action)',
+        '--clinical-text':'var(--text)',
+        '--clinical-sub':'var(--text-2)',
+        '--clinical-dim':'var(--text-2)',
+        '--clinical-accent':'var(--action)',
+        '--clinical-green':'var(--positive)',
+        '--clinical-yellow':'var(--warning)',
+        '--clinical-red':'var(--negative)',
+        '--clinical-purple':'#A97BD0',
+      }}
+    >
       <header className="clinical-consultation-header">
         <button type="button" className="clinical-consultation-back" onClick={onExit} aria-label="Voltar para a ficha">←</button>
         <div className="clinical-consultation-patient">
@@ -182,5 +211,5 @@ export function ClinicalConsultationWorkspace({ patient, profile, profileStatus,
       {showReview && <div className="clinical-review-overlay" role="dialog" aria-modal="true" aria-labelledby="clinical-review-title"><div className="clinical-review-dialog"><span className="clinical-eyebrow">Finalização do atendimento</span><h2 id="clinical-review-title">Revise antes de finalizar</h2><p>Confira os dados antes de concluir. Registros do prontuário e documentos já emitidos continuam preservados, e cada etapa pode ser acompanhada na Central de Documentos.</p><div className="clinical-review-list"><span>Paciente identificado</span><span>Rascunho salvo com sucesso</span><span>{encounterLinks.length} registro(s) vinculado(s) a este atendimento</span>{encounterDocuments.total > 0 && <span>{encounterDocuments.total} documento(s) · {encounterDocuments.pending + encounterDocuments.attention} pendente(s) de emissão ou assinatura</span>}</div>{reviewError && <div className="clinical-form-error" role="alert">{reviewError}</div>}<div className="clinical-review-actions"><Btn variant="ghost" disabled={finishing} onClick={() => setShowReview(false)}>Continuar atendimento</Btn><Btn disabled={finishing} onClick={async () => { setFinishing(true); setReviewError(''); try { await onFinish?.(); setFinished(true); setShowReview(false) } catch (nextError) { setReviewError(nextError.message || 'Não foi possível finalizar o atendimento.') } finally { setFinishing(false) } }}>{finishing ? 'Finalizando…' : 'Finalizar atendimento'}</Btn></div></div></div>}
       {finished && <div className="clinical-review-overlay clinical-delivery-overlay" role="dialog" aria-modal="true" aria-labelledby="clinical-delivery-title"><div className="clinical-review-dialog clinical-delivery-dialog"><span className="clinical-eyebrow">Atendimento concluído</span><h2 id="clinical-delivery-title">Registros preservados e prontos para entrega</h2><p>O atendimento foi finalizado. A emissão, assinatura, impressão e compartilhamento continuam como estados independentes e podem ser acompanhados na Central de Documentos.</p><div className="clinical-review-list"><span>{encounterLinks.length} registro(s) consolidado(s) no atendimento</span><span>{encounterDocuments.total || 0} documento(s) vinculado(s)</span><span>{encounterDocuments.signed || 0} documento(s) assinado(s) · {encounterDocuments.pending || 0} pendente(s)</span></div><div className="clinical-review-actions"><Btn variant="ghost" onClick={onExit}>Voltar para a clínica</Btn><Btn onClick={() => onOpenTab('documents')}>Abrir Central de Documentos</Btn></div></div></div>}
     </section>
-  )
+  ), document.body)
 }

@@ -68,7 +68,7 @@ export function LandingPage() {
   }
 
   return (
-    <div style={{ minHeight:'100vh', color:'#E6F4FA', overflow:'hidden', background:'radial-gradient(circle at 15% 10%, #0F5A45 0%, transparent 24%), radial-gradient(circle at 85% 0%, #073B2C 0%, transparent 26%), linear-gradient(180deg, #04231A 0%, #073B2C 40%, #04231A 100%)' }}>
+    <div className="landing-brand-shell" style={{ minHeight:'100vh', color:'#F3F5EE', overflow:'hidden', background:'#04231A' }}>
       <style>{`
         :root {
           --surface: rgba(8, 19, 30, 0.84);
@@ -162,11 +162,11 @@ export function LandingPage() {
 
       <main>
         <div className="landing-shell" style={{ maxWidth:1180, margin:'0 auto', padding:isMobile ? '0 16px' : '0 24px', position:'relative' }}>
-          <div style={{ position:'absolute', top:130, left:-150, width:320, height:320, borderRadius:'50%', background:'radial-gradient(circle, rgba(20,184,166,0.2), transparent 70%)', filter:'blur(10px)', pointerEvents:'none', animation:'floatOrb 10s ease-in-out infinite' }} />
-          <div style={{ position:'absolute', top:720, right:-120, width:290, height:290, borderRadius:'50%', background:'radial-gradient(circle, rgba(251,113,133,0.18), transparent 70%)', filter:'blur(14px)', pointerEvents:'none', animation:'floatOrb 9s ease-in-out 1s infinite' }} />
+          <div style={{ position:'absolute', top:130, left:-150, width:320, height:320, borderRadius:'50%', background:'#0F5A45', opacity:.18, pointerEvents:'none', animation:'floatOrb 10s ease-in-out infinite' }} />
+          <div style={{ position:'absolute', top:720, right:-120, width:290, height:290, borderRadius:'50%', background:'#134636', opacity:.22, pointerEvents:'none', animation:'floatOrb 9s ease-in-out 1s infinite' }} />
 
           <Hero />
-          <div className="landing-divider" style={{ height:1, background:'linear-gradient(90deg, transparent, rgba(255,255,255,0.24), transparent)', animation:'pulseLine 4s ease-in-out infinite' }} />
+          <div className="landing-divider" style={{ height:1, background:'rgba(205,227,213,0.24)', animation:'pulseLine 4s ease-in-out infinite' }} />
 
           <HowItWorks />
           <div id="beneficios"><Benefits /></div>

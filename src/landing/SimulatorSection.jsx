@@ -44,7 +44,7 @@ export function SimulatorSection() {
         </h2>
       </div>
 
-      <div className="reveal" style={{ borderRadius:26, border:'1px solid rgba(255,255,255,0.12)', background:'linear-gradient(145deg, rgba(17,16,31,0.84), rgba(10,25,38,0.88))', padding:isMobile ? '20px 16px' : 'clamp(18px, 3vw, 28px)' }}>
+      <div className="reveal" style={{ borderRadius:26, border:'1px solid rgba(205,227,213,0.22)', background:'#072E22', padding:isMobile ? '20px 16px' : 'clamp(18px, 3vw, 28px)' }}>
 
         <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap:isMobile ? 18 : 14 }}>
           <Input label="Cirurgias por mês" value={surgeries} min={1} max={60} step={1} onChange={setSurgeries} isMobile={isMobile} format="number" />

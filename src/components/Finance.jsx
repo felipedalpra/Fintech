@@ -1478,6 +1478,17 @@ export function Finance({ data, setData, saveDataNow, applyServerConfirmedData, 
     <div style={{ display:'flex', flexDirection:'column', gap:20 }}>
       <FinancialDrilldownModal detail={detail} onClose={closeDrilldown} />
       <div style={{ marginBottom:2 }}>
+        {tab === 'overview' && (
+          <section className="brand-finance-hero" aria-label="Resumo financeiro">
+            <img src="/assets/brand/fotos/foto-mesa.jpg" alt="Equipe analisando a rotina financeira da clínica" />
+            <div className="brand-finance-hero__veil" />
+            <div className="brand-finance-hero__content">
+              <span>Caixa do período</span>
+              <strong>{money(m.cashBalance)}</strong>
+              <small>{periodLabel || 'Período selecionado'} · resultado operacional à vista</small>
+            </div>
+          </section>
+        )}
         <div style={{ background:C.bg, border:`1px solid ${C.border}66`, borderRadius:18, padding:16 }}>
           <div style={{ marginBottom:12 }}>
             <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8, marginBottom:8 }}>

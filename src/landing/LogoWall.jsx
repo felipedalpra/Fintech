@@ -25,8 +25,8 @@ export function LogoWall() {
       </div>
 
       <div style={{ position:'relative' }}>
-        <div style={{ position:'absolute', left:0, top:0, bottom:0, width:80, background:'linear-gradient(90deg, #073B2C, transparent)', zIndex:2, pointerEvents:'none' }} />
-        <div style={{ position:'absolute', right:0, top:0, bottom:0, width:80, background:'linear-gradient(270deg, #073B2C, transparent)', zIndex:2, pointerEvents:'none' }} />
+        <div style={{ position:'absolute', left:0, top:0, bottom:0, width:80, background:'#073B2C', opacity:.9, zIndex:2, pointerEvents:'none' }} />
+        <div style={{ position:'absolute', right:0, top:0, bottom:0, width:80, background:'#073B2C', opacity:.9, zIndex:2, pointerEvents:'none' }} />
 
         <div style={{ display:'flex', gap:12, animation:'marqueeScroll 28s linear infinite', width:'max-content' }}>
           {DOUBLED.map((clinic, i) => (

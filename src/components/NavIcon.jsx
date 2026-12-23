@@ -6,7 +6,30 @@ const BASE = {
   strokeLinejoin: 'round',
 }
 
+const BRAND_ICONS = {
+  dashboard:'icone-hoje.svg',
+  procedures:'icone-cirurgias.svg',
+  surgery:'icone-cirurgias.svg',
+  consultations:'icone-agenda.svg',
+  calendar:'icone-agenda.svg',
+  finance:'icone-financeiro.svg',
+  taxes:'icone-dre.svg',
+  goals:'icone-metas.svg',
+  reports:'icone-dre.svg',
+  patients:'icone-pacientes.svg',
+  clinico:'icone-prontuario.svg',
+  chat:'icone-whatsapp.svg',
+  tasks:'icone-tarefas.svg',
+  settings:'icone-configuracoes.svg',
+  billing:'icone-acesso-restrito.svg',
+  funnel:'icone-relacionamento.svg',
+  automacoes:'icone-alertas.svg',
+}
+
 export function NavIcon({ name, size = 14, style }) {
+  if (BRAND_ICONS[name]) {
+    return <img className="brand-nav-icon" src={`/assets/brand/icones/${BRAND_ICONS[name]}`} width={size} height={size} style={{ display:'block', flexShrink:0, objectFit:'contain', ...style }} alt="" aria-hidden="true" />
+  }
   const props = { ...BASE, width: size, height: size, viewBox: '0 0 24 24', style: { display: 'block', flexShrink: 0, ...style }, 'aria-hidden': 'true' }
 
   switch (name) {

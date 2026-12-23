@@ -90,7 +90,7 @@ export function Hero() {
 
   return (
     <section style={{ padding:'clamp(50px, 8vw, 94px) 0 clamp(50px, 7vw, 72px)', position:'relative', overflow:'hidden' }}>
-      <div style={{ position:'absolute', inset:0, background:'radial-gradient(circle at 12% 16%, rgba(45, 212, 191, 0.18), transparent 30%), radial-gradient(circle at 84% 10%, rgba(251, 113, 133, 0.18), transparent 28%), radial-gradient(circle at 54% 82%, rgba(56, 189, 248, 0.12), transparent 34%)' }} />
+      <div style={{ position:'absolute', inset:0, background:'#04231A', opacity:.45 }} />
 
       <div style={{ position:'relative', display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(min(320px, 100%), 1fr))', gap:26, alignItems:'center' }}>
         <div className="reveal">
@@ -115,7 +115,8 @@ export function Hero() {
         </div>
 
         <div className="reveal" style={{ display:'grid', gap:12 }}>
-          <div style={{ padding:'20px clamp(16px, 2.8vw, 24px)', borderRadius:26, background:'linear-gradient(145deg, rgba(8,18,28,0.96), rgba(13,28,39,0.92))', border:'1px solid rgba(255,255,255,0.14)', boxShadow:'0 24px 70px rgba(0,0,0,0.3)' }}>
+          <img className="landing-brand-photo" src="/assets/brand/fotos/foto-consultorio.jpg" alt="Consultório de cirurgia plástica com luz natural" />
+          <div style={{ padding:'20px clamp(16px, 2.8vw, 24px)', borderRadius:26, background:'#072E22', border:'1px solid rgba(205,227,213,0.22)', boxShadow:'0 24px 70px rgba(0,0,0,0.3)' }}>
             <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom:14 }}>
               <BrandLogo size="md" />
               <div style={{ padding:'7px 10px', borderRadius:999, background:'rgba(52,211,153,0.16)', color:'#3FB585', fontSize:11, fontWeight:800, letterSpacing:'0.08em', textTransform:'uppercase' }}>
@@ -183,11 +184,11 @@ export function Hero() {
               )}
             </div>
 
-            <div style={{ border:'1px solid rgba(255,255,255,0.12)', borderRadius:14, padding:12, background:'linear-gradient(135deg, rgba(45,212,191,0.12), rgba(56,189,248,0.12))' }}>
+            <div style={{ border:'1px solid rgba(205,227,213,0.2)', borderRadius:14, padding:12, background:'#0C3A2C' }}>
               <div style={{ fontSize:11, color:'#B3CBD6', textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:8 }}>{tab.chartLabel}</div>
               <div style={{ height:54, display:'grid', alignItems:'end', gridTemplateColumns:`repeat(${tab.chart.length}, 1fr)`, gap:5 }}>
                 {tab.chart.map((h, i) => (
-                  <div key={i} style={{ height:`${h}px`, borderRadius:5, background:`linear-gradient(180deg, ${tab.chartColors[i]}CC, ${tab.chartColors[i]})`, animation:`pulseBar 1.8s ease-in-out ${i * 0.12}s infinite`, transition:'height 0.4s ease' }} />
+                  <div key={i} style={{ height:`${h}px`, borderRadius:5, background:tab.chartColors[i], animation:`pulseBar 1.8s ease-in-out ${i * 0.12}s infinite`, transition:'height 0.4s ease' }} />
                 ))}
               </div>
             </div>

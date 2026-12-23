@@ -138,9 +138,16 @@ export function UserRoleProvider({ children }) {
         setRole(membership.role)
         setIsOwner(false)
         setClinicalAccess(membership.clinical_access === true)
-        setProfessionalName(membership.professional_name || '')
-        setProfessionalRegistration(membership.professional_registration || '')
-        setProfessionalCouncil(membership.professional_council || 'CRM')
+        // A identidade clínica configurada pelo owner é a identidade da clínica.
+        // Membros podem ter uma identidade própria, mas não devem receber um
+        // aviso de configuração pendente só porque sua linha ainda está vazia.
+        // A RPC é security-definer e retorna vazio quando o papel não pode ler
+        // o perfil do owner, portanto o fallback é seguro e não interrompe o login.
+        const { data:ownerProfile } = await supabase.rpc('clinic_owner_profile')
+        const owner = Array.isArray(ownerProfile) ? ownerProfile[0] : ownerProfile
+        setProfessionalName(membership.professional_name || owner?.professional_name || '')
+        setProfessionalRegistration(membership.professional_registration || owner?.professional_registration || '')
+        setProfessionalCouncil(membership.professional_council || owner?.professional_council || 'CRM')
         // data_owner_id() é SECURITY DEFINER — funciona mesmo sem leitura direta em clinics
         let res = await supabase.rpc('data_owner_id')
         if (!res.data) {

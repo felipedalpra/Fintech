@@ -25,7 +25,7 @@ import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useUserRole } from '../context/UserRoleContext.jsx'
 import { canIssueClinicalPrescription } from '../lib/roleAccess.js'
-import { fetchSecureProfile } from '../lib/secureProfileClient.js'
+import { fetchClinicalOwnerProfile, fetchSecureProfile } from '../lib/secureProfileClient.js'
 import { formatDateBR, today, uid } from '../utils.js'
 import {
   buildClinicalDaySchedule,
@@ -184,7 +184,11 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
         })
         setEncounter(loadedEncounter)
         setEncounterStatus('ready')
-        setConsultationWorkspace(loadedEncounter.status !== 'finalized')
+        // A URL de um atendimento sempre representa a tela completa do atendimento.
+        // Mesmo finalizado, ele precisa abrir todas as etapas em modo de leitura;
+        // cair na ficha simples fazia algumas contas (como a Sumary) enxergarem
+        // apenas a aba de Anamnese.
+        setConsultationWorkspace(true)
       })
       .catch(nextError => {
         if (!active) return
@@ -198,13 +202,16 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
     let active = true
     setSecureProfileStatus('loading')
     setIdentitySyncError('')
-    fetchSecureProfile()
-      .then(async payload => {
+    Promise.allSettled([fetchSecureProfile(), fetchClinicalOwnerProfile()])
+      .then(async ([currentResult, ownerResult]) => {
         if (!active) return
-        setSecureProfile(payload?.profile || null)
+        const currentPayload = currentResult.status === 'fulfilled' ? currentResult.value : null
+        const ownerPayload = ownerResult.status === 'fulfilled' ? ownerResult.value : null
+        const effectiveProfile = ownerPayload?.profile || currentPayload?.profile || null
+        setSecureProfile(effectiveProfile)
         const nextAuthor = {
-          name:payload?.profile?.doctor?.fullName || '',
-          registration:payload?.profile?.doctor?.registrationId || '',
+          name:effectiveProfile?.doctor?.fullName || '',
+          registration:effectiveProfile?.doctor?.registrationId || '',
           council:'CRM',
         }
         // O servidor resolve o autor do documento pelo banco (`clinical_author_
@@ -218,7 +225,7 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
         // policy de `clinic_members` so permite ler a propria linha. A RPC
         // grava a identidade de quem chamou, seja dona ou membro, e so as tres
         // colunas de identidade.
-        if (nextAuthor.name && nextAuthor.registration) {
+        if (isOwner && nextAuthor.name && nextAuthor.registration) {
           setSecureProfileStatus('syncing')
           const { data:identitySynced, error:syncError } = await supabase.rpc('sync_clinical_professional_identity', {
             p_name:nextAuthor.name,
@@ -476,6 +483,14 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
     enterConsultationWorkspace(patient, { sourceType:'standalone', sourceId:null })
   }
 
+  function openClinicalTab(nextTab) {
+    if (consultationWorkspace) {
+      setConsultationWorkspace(false)
+      if (location.search) navigate(location.pathname, { replace:true })
+    }
+    setTab(nextTab)
+  }
+
   async function resumeEncounter(item) {
     if (!item?.id) return
     setSelected(null)
@@ -483,6 +498,10 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
     setEncounterStatus('loading')
     setConsultationWorkspace(false)
     setError('')
+    // Troca a rota no primeiro clique. Antes ela só mudava depois do RPC;
+    // durante essa espera a Central permanecia na mesma tela e o usuário
+    // precisava clicar novamente para perceber a retomada.
+    navigate(`/app/clinical-encounters?encounter=${encodeURIComponent(item.id)}`, { replace:true })
     try {
       const loadedEncounter = await getClinicalEncounter(item.id)
       const patient = patients.find(patientRow => patientRow.id === loadedEncounter.patient_id)
@@ -494,8 +513,11 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
       })
       setEncounter(loadedEncounter)
       setEncounterStatus('ready')
-      setConsultationWorkspace(loadedEncounter.status !== 'finalized')
-      navigate(`/app/clinical-encounters?encounter=${encodeURIComponent(loadedEncounter.id)}`, { replace:true })
+      // Retomar pela Central deve abrir o workspace completo para qualquer conta.
+      // O estado finalizado continua sendo tratado como somente leitura no workspace.
+      setConsultationWorkspace(true)
+      // A rota já foi definida antes da leitura; não é necessário um segundo
+      // navigate que possa disputar a remontagem do módulo clínico.
     } catch (nextError) {
       setEncounterStatus('error')
       setError(nextError.message || 'Não foi possível recuperar o atendimento clínico.')
@@ -516,6 +538,12 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
   }, [daySchedule, selected])
   const selectedIndex = selected ? workspaceIndex.patientItems.find(item => item.id === selected.id) : null
   const selectedTimeline = selected ? workspaceIndex.timelineByPatient.get(selected.id) || [] : []
+  // O atendimento carregado é a fonte de verdade para a tela imersiva. O
+  // booleano local pode ser perdido durante a remontagem da rota; se existe
+  // um encontro, nunca devemos voltar silenciosamente para a ficha simples
+  // (que mostra apenas a aba atualmente selecionada, normalmente Anamnese).
+  const encounterRouteId = new URLSearchParams(location.search).get('encounter')
+  const showConsultationWorkspace = consultationWorkspace || Boolean(encounter?.id && encounterRouteId === encounter.id)
   const themeVars = {
     '--clinical-bg':C.bg,
     '--clinical-surface':C.surface,
@@ -593,10 +621,19 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
       {moduleView === 'documents' && <ClinicalDocumentsCenter index={workspaceIndex} patients={patients} clinicName={clinicName} viewerId={user?.id} loading={workspaceStatus === 'loading'} unavailableSources={workspaceSources.unavailableSources} canPrescribe={canIssueClinicalPrescription(role, { clinicalAccess })} onCreateDocument={(patient, documentType) => selectPatient(patient, 'prescriptions', { documentType })} onAttachDocument={patient => selectPatient(patient, 'files', { assetAction:'upload-document' })} onOpenPatient={selectPatient} onRefresh={loadWorkspaceIndex} autoOpenDocumentId={autoOpenSignatureId} onAutoOpenDocumentConsumed={() => { setAutoOpenSignatureId(''); if (location.search) navigate(location.pathname, { replace:true }) }} />}
       {moduleView === 'patient' && selected && (
         <div className="clinical-patient-workspace">
-          {!consultationWorkspace && <PatientHeader patient={selected} profile={clinicalProfile} profileStatus={profileStatus} appointments={selectedAppointments} clinicName={clinicName} onOpenTab={setTab} onStartConsultation={() => enterConsultationWorkspace()} onStartPrescription={() => { setTab('prescriptions'); setDocumentDraftType('simple_prescription') }} />}
+          <PatientHeader patient={selected} profile={clinicalProfile} profileStatus={profileStatus} appointments={selectedAppointments} clinicName={clinicName} onOpenTab={openClinicalTab} onStartConsultation={() => enterConsultationWorkspace()} onStartPrescription={() => { openClinicalTab('prescriptions'); setDocumentDraftType('simple_prescription') }} consultationWorkspace={consultationWorkspace} />
           {clinicalAccessStatus === 'auditing' && <div className="clinical-loading">Abrindo ficha com auditoria…</div>}
           {clinicalAccessStatus === 'error' && <ClinicalOpenError onRetry={() => setOpenAttempt(value => value + 1)} />}
-          {clinicalAccessStatus === 'ready' && consultationWorkspace && (
+          {clinicalAccessStatus === 'ready' && (
+            <nav className="clinical-tabs" aria-label="Ficha clínica do paciente">
+              {CLINICAL_TABS.map(item => (
+                <button key={item.id} type="button" className={tab === item.id && !showConsultationWorkspace ? 'is-active' : ''} onClick={() => openClinicalTab(item.id)}>
+                  {item.label}
+                </button>
+              ))}
+            </nav>
+          )}
+          {clinicalAccessStatus === 'ready' && showConsultationWorkspace && (
             <ClinicalConsultationWorkspace
               patient={selected}
               profile={clinicalProfile}
@@ -635,15 +672,8 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
               renderHistory={() => <div className="clinical-history-items">{selectedTimeline.slice(0, 5).map(item => <div key={item.id || `${item.date}-${item.label}`}><strong>{item.label}</strong><small>{item.date || 'Sem data'}</small></div>)}</div>}
             />
           )}
-          {clinicalAccessStatus === 'ready' && !consultationWorkspace && (
+          {clinicalAccessStatus === 'ready' && !showConsultationWorkspace && (
             <>
-              <nav className="clinical-tabs" aria-label="Ficha clínica do paciente">
-                {CLINICAL_TABS.map(item => (
-                  <button key={item.id} type="button" className={tab === item.id ? 'is-active' : ''} onClick={() => setTab(item.id)}>
-                    {item.label}
-                  </button>
-                ))}
-              </nav>
               <div className="clinical-tab-content">
                 {tab === 'overview' && <ClinicalPatientSummary profile={clinicalProfile} profileStatus={profileStatus} patientIndex={selectedIndex} timeline={selectedTimeline} workspaceLoading={workspaceStatus === 'loading'} unavailableSources={workspaceSources.unavailableSources} onOpenTab={setTab} onRefresh={loadWorkspaceIndex} />}
                 {tab === 'record' && <MedicalRecord patientId={selected.id} userId={ownerId} actorId={user?.id} author={author} />}
