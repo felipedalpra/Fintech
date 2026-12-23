@@ -7,6 +7,10 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 
 ## [Unreleased] - 2026-12-02
 
+### Added
+- Pacientes: a aba Financeiro da ficha lista os recebimentos da planilha (ou lançados à mão) ligados ao paciente, fora do saldo das cirurgias e com aviso de possível repetido; o “último pagamento” passa a considerá-los (`src/components/Patients.jsx`, `src/lib/patientReceivables.js`).
+- Importar lançamentos: cada entrada sugere o paciente pelo nome e só é ligada depois de confirmada; a aba “Entradas sem paciente” permite ligar o que já foi importado. Requer `supabase/financial_import_patient_link.sql` antes da publicação (`src/components/FinancialImport.jsx`, `src/components/RevenuePatientPicker.jsx`, `src/components/RevenuePatientReview.jsx`, `src/lib/revenuePatientMatch.js`, `src/lib/financialImportStore.js`).
+
 ### Fixed
 - Cirurgias e Agenda: nome de procedimento digitado com mais de 160 caracteres agora é avisado no formulário, antes de salvar; antes o banco recusava a gravação e a cirurgia ficava só na tela. O campo “Local/hospital” passa a respeitar o mesmo limite, também em Consultas (`src/lib/customProcedure.js`, `src/components/Sales.jsx`, `src/components/Calendar.jsx`, `src/components/Consultations.jsx`).
 

@@ -204,7 +204,19 @@ export async function approveFinancialImportLines({ batchId, items = [] }) {
   if (!validateApprovalConfirmation(items, data || [])) {
     return { error:new Error('O banco nao confirmou todas as linhas deste bloco de importacao.') }
   }
-  return { rows:data }
+  return { rows:data, unlinkedSourceIds:await unconfirmedPatientLinks(items) }
+}
+
+// O paciente é gravado pela mesma RPC, mas um banco sem financial_import_patient_link.sql o ignora
+// em silêncio. Sem reler, a tela mostraria um vínculo que some ao recarregar.
+async function unconfirmedPatientLinks(items) {
+  const expected = new Map(items
+    .filter(item => item.proposal.record.patientId)
+    .map(item => [item.proposal.record.id, item.proposal.record.patientId]))
+  if (!expected.size) return []
+  const { data, error } = await supabase.from('extra_revenues').select('id, patient_id').in('id', [...expected.keys()])
+  const saved = new Map(error ? [] : (data || []).map(row => [row.id, row.patient_id]))
+  return [...expected].filter(([id, patientId]) => saved.get(id) !== patientId).map(([id]) => id)
 }
 
 // Reabre um lote concluído, para que rejeições possam ser revistas depois de recarregar a página.

@@ -139,7 +139,8 @@ export function proposalForStatementLine(line, accounts = [], fileName = '', cla
     importObservation:observation,
   }
   const record = isRevenue
-    ? { ...common, date, receivedDate:date, status:'recebido' }
+    // Só o paciente CONFIRMADO por uma pessoa na revisão chega aqui; a sugestão nunca entra.
+    ? { ...common, date, receivedDate:date, status:'recebido', ...(metadata.patientId ? { patientId:metadata.patientId } : {}) }
     : { ...common, paymentDate:date, status:'pago' }
   return {
     collection:isRevenue ? 'extraRevenues' : 'expenses',

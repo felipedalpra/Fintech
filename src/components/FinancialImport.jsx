@@ -2,6 +2,10 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { C } from '../theme.js'
 import { fmt, formatDateBR } from '../utils.js'
 import { Btn, Card, Modal } from './UI.jsx'
+import { RevenuePatientPicker } from './RevenuePatientPicker.jsx'
+import { RevenuePatientReview } from './RevenuePatientReview.jsx'
+import { fetchActivePatients } from '../lib/patientNames.js'
+import { suggestRevenuePatient } from '../lib/revenuePatientMatch.js'
 import { useToast } from '../context/ToastContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useUserRole } from '../context/UserRoleContext.jsx'
@@ -29,7 +33,7 @@ function reviewLabel(item, rejected, approved) {
   return { text:'Novo', color:C.accentLight }
 }
 
-export function FinancialImport({ data, applyServerConfirmedData }) {
+export function FinancialImport({ data, saveDataNow, applyServerConfirmedData }) {
   const { toast } = useToast()
   const { user } = useAuth()
   const { ownerId } = useUserRole()
@@ -63,6 +67,9 @@ export function FinancialImport({ data, applyServerConfirmedData }) {
   const [history, setHistory] = useState([])
   const [historyLoading, setHistoryLoading] = useState(false)
   const [historyError, setHistoryError] = useState('')
+  const [patients, setPatients] = useState([])
+  const [patientsStatus, setPatientsStatus] = useState('loading')
+  const [savingPatient, setSavingPatient] = useState(false)
   const [cancelTarget, setCancelTarget] = useState(null)
   const [cancelReason, setCancelReason] = useState('')
   const [discardTarget, setDiscardTarget] = useState(null)
@@ -98,6 +105,55 @@ export function FinancialImport({ data, applyServerConfirmedData }) {
     acc[status] = (acc[status] || 0) + 1
     return acc
   }, {}), [reviewItems, rejectedIds, approvedIds])
+
+  useEffect(() => {
+    if (!ownerId) return undefined
+    let active = true
+    fetchActivePatients(ownerId).then(result => {
+      if (!active) return
+      setPatients(result.patients)
+      setPatientsStatus(result.error ? 'error' : 'ready')
+    }).catch(() => { if (active) setPatientsStatus('error') })
+    return () => { active = false }
+  }, [ownerId])
+
+  const suggestionByLine = useMemo(() => new Map(lines
+    .filter(line => line.amount > 0)
+    .map(line => {
+      const metadata = metadataOf(line)
+      const byReference = suggestRevenuePatient(metadata.reference, patients)
+      return [line.id, byReference.status !== 'none' ? byReference : suggestRevenuePatient([line.description, metadata.observation], patients)]
+    })), [lines, patients])
+  const confirmWithoutPatient = confirmItems.filter(item => item.line.amount > 0
+    && !metadataOf(item.line).patientId
+    && (suggestionByLine.get(item.line.id)?.status || 'none') !== 'none').length
+
+  // Confirma (ou desfaz) o paciente de UMA linha. A escolha fica gravada no lote, então sobrevive
+  // a fechar a aba, e só vira vínculo no financeiro quando a linha é aprovada.
+  async function pickLinePatient(line, patientId) {
+    if (savingPatient || busy) return false
+    if (!batch || !user?.id || !reviewPersisted) {
+      setError('A revisão não está persistida. O paciente não foi confirmado.')
+      return false
+    }
+    const metadata = { ...metadataOf(line) }
+    delete metadata.patientId
+    if (patientId) metadata.patientId = patientId
+    const updatedLine = { ...line, sourceMetadata:metadata }
+    setSavingPatient(true)
+    try {
+      const result = await saveLineEdit({ batchId:batch.id, lineId:line.id, line:updatedLine, actorId:user.id })
+      if (result?.schemaMissing || result?.error) {
+        setError(`O paciente não foi confirmado. ${result?.error?.message || 'Recarregue a página antes de continuar.'}`)
+        return false
+      }
+      setLines(current => current.map(item => (item.id === line.id ? updatedLine : item)))
+      setError('')
+      return true
+    } finally {
+      setSavingPatient(false)
+    }
+  }
 
   async function refreshHistory() {
     if (!ownerId) return
@@ -434,6 +490,7 @@ export function FinancialImport({ data, applyServerConfirmedData }) {
     const overallTotal = retrying ? importProgress.total : confirmItems.length
     const creations = confirmItems.map(item => ({ ...item, reviewStatus:'new' }))
     let completed = baseCompleted
+    let unlinkedCount = 0
     setBusy(true)
     setError('')
     setImportProgress({ status:'running', completed, total:overallTotal })
@@ -452,7 +509,13 @@ export function FinancialImport({ data, applyServerConfirmedData }) {
         // O estado local muda somente DEPOIS da transacao confirmar origem + linha do lote.
         // Esta funcao tambem incorpora as origens no baseline da sessao, impedindo que o autosave
         // as interprete como ausentes e tente arquiva-las.
-        applyServerConfirmedData(current => mergeApprovedStatementRecords(current, chunk))
+        const unlinked = new Set(approved.unlinkedSourceIds || [])
+        applyServerConfirmedData(current => mergeApprovedStatementRecords(current, chunk.map(item => (
+          unlinked.has(item.proposal.record.id)
+            ? { ...item, proposal:{ ...item.proposal, record:{ ...item.proposal.record, patientId:null } } }
+            : item
+        ))))
+        unlinkedCount += unlinked.size
         const ids = chunk.map(item => item.line.id)
         completed += ids.length
         setApprovedIds(current => [...new Set([...current, ...ids])])
@@ -469,6 +532,7 @@ export function FinancialImport({ data, applyServerConfirmedData }) {
       setImportProgress({ status:'complete', completed:overallTotal, total:overallTotal })
       refreshHistory().catch(() => {})
       toast(`${overallTotal} lançamento(s) importados e confirmados no financeiro.`)
+      if (unlinkedCount) setError(`${unlinkedCount} entrada(s) foram importadas, mas o banco não confirmou o paciente. Ligue-as em “Entradas sem paciente”.`)
     } catch (caught) {
       const remaining = creations.slice(completed - baseCompleted)
       setConfirmItems(remaining)
@@ -576,6 +640,7 @@ export function FinancialImport({ data, applyServerConfirmedData }) {
           <div style={s.row}>
             <Btn variant={view === 'history' ? 'primary' : 'ghost'} onClick={() => { viewTouchedRef.current = true; setView('history') }}>Histórico de importações</Btn>
             <Btn variant={view === 'new' ? 'primary' : 'ghost'} onClick={() => { viewTouchedRef.current = true; setView('new') }}>+ Nova importação</Btn>
+            <Btn variant={view === 'patients' ? 'primary' : 'ghost'} onClick={() => { viewTouchedRef.current = true; setView('patients') }}>Entradas sem paciente</Btn>
           </div>
           <div style={s.muted}>{history.length} importação(ões) registrada(s)</div>
         </div>
@@ -619,6 +684,10 @@ export function FinancialImport({ data, applyServerConfirmedData }) {
           })}
         </div>
       </Card>}
+
+      {view === 'patients' && patientsStatus === 'loading' && <Card><div style={s.muted}>Carregando pacientes…</div></Card>}
+      {view === 'patients' && patientsStatus === 'error' && <Card><div role="alert" style={{ color:C.red, fontSize:13 }}>Não foi possível carregar os pacientes. Recarregue a página para ligar as entradas.</div></Card>}
+      {view === 'patients' && patientsStatus === 'ready' && <RevenuePatientReview data={data} saveDataNow={saveDataNow} patients={patients} />}
 
       {view === 'new' && <>
 
@@ -700,6 +769,14 @@ export function FinancialImport({ data, applyServerConfirmedData }) {
                   <div style={{ ...s.muted, marginTop:4 }}>{metadata.category || 'Sem categoria'} · {metadata.costCenter || 'Sem centro de custo'}{metadata.reference ? ` · ${metadata.reference}` : ''}</div>
                   {item.proposal.reasons.map(reason => <div key={reason} style={{ color:C.yellow, fontSize:11.5, marginTop:3 }}>⚠ {reason}</div>)}
                   {existing && <div style={{ color:C.green, fontSize:11.5, marginTop:4 }}>Correspondência existente: {existing.description || existing.category} · {formatDateBR(existing.competence_date)}</div>}
+                  {item.line.amount > 0 && canApprove && patientsStatus === 'ready' && <RevenuePatientPicker
+                    patientId={metadata.patientId || null}
+                    suggestion={suggestionByLine.get(item.line.id)}
+                    patients={patients}
+                    disabled={busy || savingPatient}
+                    rowLabel={`linha ${item.line.lineIndex}`}
+                    onPick={patientId => pickLinePatient(item.line, patientId)}
+                  />}
                 </div>
                 <div><div style={{ color:item.line.amount > 0 ? C.green : C.red, fontWeight:900, fontSize:16 }}>{fmt(item.line.amount)}</div><div style={{ ...s.muted, marginTop:4 }}>{item.line.amount > 0 ? 'Receita recebida' : 'Despesa paga'} · {item.proposal.accountName}</div></div>
                 <div style={{ ...s.row, justifyContent:isMobile ? 'flex-start' : 'flex-end' }}>
@@ -742,6 +819,7 @@ export function FinancialImport({ data, applyServerConfirmedData }) {
             <div style={s.muted}>Serão criados {confirmItems.length} lançamento(s) no razão canônico. Os que já existem, foram rejeitados ou parecem transferências não entram nesta confirmação.</div>
             <Card style={{ padding:14 }}><strong style={{ color:C.text }}>Entradas {fmt(confirmItems.filter(item => item.line.amount > 0).reduce((sum, item) => sum + item.line.amount, 0))}</strong><div style={{ color:C.red, fontWeight:800, marginTop:5 }}>Saídas {fmt(confirmItems.filter(item => item.line.amount < 0).reduce((sum, item) => sum + Math.abs(item.line.amount), 0))}</div></Card>
             <div style={{ color:C.yellow, fontSize:12 }}>Competência, vencimento e caixa usarão a data da planilha. Edite a linha antes de aprovar caso alguma dessas datas precise ser diferente.</div>
+            {confirmWithoutPatient > 0 && <div style={{ color:C.yellow, fontSize:12 }}>{confirmWithoutPatient} entrada(s) têm paciente sugerido, mas ainda não confirmado. Elas serão importadas sem paciente; dá para ligar depois em “Entradas sem paciente”.</div>}
             <div style={{ ...s.row, justifyContent:'flex-end' }}><Btn variant="ghost" onClick={closeImportModal}>Cancelar</Btn><Btn variant="success" onClick={approveConfirmed}>Confirmar e salvar</Btn></div>
           </>}
           {importProgress && <div aria-live="polite" data-testid="financial-import-progress" style={{ textAlign:'center', padding:'8px 0 2px' }}>
