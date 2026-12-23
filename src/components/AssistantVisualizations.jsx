@@ -24,7 +24,7 @@ function VisualizationCard({ visualization }) {
     const headers = (report.columns || []).map(column => `<th>${escapeHtml(column.label)}</th>`).join('')
     const popup = window.open('', '_blank', 'noopener,noreferrer,width=960,height=700')
     if (!popup) return
-    popup.document.write(`<html><head><title>${escapeHtml(report.title)}</title><style>body{font:14px Arial;padding:28px;color:#111827}table{border-collapse:collapse;width:100%;margin-top:18px}th,td{border:1px solid #d1d5db;padding:8px;text-align:left}th{background:#2563eb;color:white}</style></head><body><h1>${escapeHtml(report.title)}</h1><p>${escapeHtml(report.description || '')}</p><p>Período: ${escapeHtml(report.period?.label || '')}</p><table><thead><tr>${headers}</tr></thead><tbody>${rows}</tbody></table></body></html>`)
+    popup.document.write(`<html><head><title>${escapeHtml(report.title)}</title><style>body{font:14px Arial;padding:28px;color:#04231A}table{border-collapse:collapse;width:100%;margin-top:18px}th,td{border:1px solid #d1d5db;padding:8px;text-align:left}th{background:#2563eb;color:white}</style></head><body><h1>${escapeHtml(report.title)}</h1><p>${escapeHtml(report.description || '')}</p><p>Período: ${escapeHtml(report.period?.label || '')}</p><table><thead><tr>${headers}</tr></thead><tbody>${rows}</tbody></table></body></html>`)
     popup.document.close(); popup.focus(); popup.print()
   }
   return <section aria-label={visualization.title || 'Visualização'} style={{ padding:12, borderRadius:12, border:`1px solid ${C.border}`, background:`${C.card}cc` }}>

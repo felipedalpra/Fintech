@@ -2,12 +2,14 @@ import {
   decryptPayload,
   encryptPayload,
   fetchEncryptedProfile,
+  getAdminSupabase,
   getAuthenticatedUser,
   insertProfileAuditLog,
   profileMeta,
   sanitizeProfilePayload,
   saveEncryptedProfile,
 } from './_lib/secureProfile.js'
+import { resolveClinicOwner, sharedClinicProfile } from './_lib/clinicOwnerProfile.js'
 import { memedPrescriberAction } from './_lib/memed.js'
 
 // Endpoint consolidado do perfil seguro e da integração Memed.
@@ -16,6 +18,7 @@ import { memedPrescriberAction } from './_lib/memed.js'
 //
 // Roteado por ?action=
 //   get | save                        -> perfil seguro (autenticado)
+//   owner-profile                     -> identidade da clínica, sem dados pessoais (acesso clínico)
 //   memed                             -> integração Memed autenticada
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -41,6 +44,14 @@ export default async function handler(req, res) {
       const record = await fetchEncryptedProfile(user.id)
       const profile = record?.encrypted_payload ? decryptPayload(record.encrypted_payload) : null
       return res.status(200).json({ profile })
+    }
+
+    if (action === 'owner-profile') {
+      const user = await getAuthenticatedUser(req)
+      const { ownerId, clinicName } = await resolveClinicOwner(getAdminSupabase(), user.id)
+      const record = await fetchEncryptedProfile(ownerId)
+      const profile = record?.encrypted_payload ? decryptPayload(record.encrypted_payload) : null
+      return res.status(200).json({ profile:sharedClinicProfile(profile), clinicName })
     }
 
     if (action === 'memed') {

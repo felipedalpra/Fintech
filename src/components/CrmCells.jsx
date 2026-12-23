@@ -168,7 +168,7 @@ export function MenuItem({ children, onClick, active, color, danger, disabled, t
         border: 'none', textAlign: 'left', fontSize: 12.5, fontWeight: active ? 700 : 500, fontFamily: 'inherit',
         cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1,
         background: active ? C.accent + '1c' : hover ? C.cardHover : 'transparent',
-        color: danger ? (C.red || '#ef4444') : active ? C.accent : (color || C.text),
+        color: danger ? (C.red || '#D0683A') : active ? C.accent : (color || C.text),
       }}>
       {children}
     </button>
@@ -305,7 +305,7 @@ export function DateCell({ value, onCommit, readOnly, overdueBefore, testId }) {
       title={overdue ? 'Prazo vencido' : undefined}
       style={cellBase({ justifyContent: 'center', cursor: readOnly ? 'default' : 'pointer' })}>
       {value
-        ? <span style={{ padding: '3px 10px', borderRadius: 12, fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums', background: overdue ? (C.red || '#ef4444') : C.surface, color: overdue ? '#fff' : C.text, border: overdue ? 'none' : `1px solid ${C.border}` }}>
+        ? <span style={{ padding: '3px 10px', borderRadius: 12, fontSize: 12, fontWeight: 700, fontVariantNumeric: 'tabular-nums', background: overdue ? (C.red || '#D0683A') : C.surface, color: overdue ? '#fff' : C.text, border: overdue ? 'none' : `1px solid ${C.border}` }}>
             {overdue && '⚠ '}{fmtDate(value)}
           </span>
         : <Placeholder />}
@@ -323,7 +323,7 @@ export function DateTimeCell({ value }) {
 
 export function DaysCell({ value }) {
   const d = daysSince(value)
-  return <ReadOnlyCell align="center">{d == null ? <Placeholder /> : <span style={{ color: d >= 7 ? (C.yellow || '#f59e0b') : C.textSub, fontWeight: 600 }}>{d}d</span>}</ReadOnlyCell>
+  return <ReadOnlyCell align="center">{d == null ? <Placeholder /> : <span style={{ color: d >= 7 ? (C.yellow || '#B08A14') : C.textSub, fontWeight: 600 }}>{d}d</span>}</ReadOnlyCell>
 }
 
 const CONTACT_SOURCE = { whatsapp: 'WhatsApp', tarefa: 'Tarefa concluída', nota: 'Observação' }
@@ -333,7 +333,7 @@ export function LastContactCell({ info, available }) {
   const d = daysSince(info.at)
   return (
     <ReadOnlyCell align="center" title={`${CONTACT_SOURCE[info.source] || 'Contato'} em ${fmtDateTime(info.at)}`}>
-      <span style={{ fontSize: 12.5, color: d != null && d > 5 ? (C.yellow || '#f59e0b') : C.textSub, fontWeight: 600 }}>{relativeDays(info.at)}</span>
+      <span style={{ fontSize: 12.5, color: d != null && d > 5 ? (C.yellow || '#B08A14') : C.textSub, fontWeight: 600 }}>{relativeDays(info.at)}</span>
     </ReadOnlyCell>
   )
 }
@@ -573,8 +573,8 @@ export function PersonCell({ opp, onOpen, groupColor, overdue, stale, leading, t
         <span style={{ fontSize: 13, fontWeight: 600, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{person.name}</span>
         {title && <span style={{ fontSize: 11, color: C.textSub, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{title}</span>}
       </button>
-      {overdue && <span title="Atrasada: tarefa ou prazo vencido" aria-label="Atrasada" style={{ color: C.red || '#ef4444', display: 'grid' }}><Ico d={ICONS.warn} size={14} /></span>}
-      {!overdue && stale && <span title="Parada há 7 dias ou mais nesta etapa" aria-label="Parada" style={{ color: C.yellow || '#f59e0b', display: 'grid' }}><Ico d={ICONS.clock} size={14} /></span>}
+      {overdue && <span title="Atrasada: tarefa ou prazo vencido" aria-label="Atrasada" style={{ color: C.red || '#D0683A', display: 'grid' }}><Ico d={ICONS.warn} size={14} /></span>}
+      {!overdue && stale && <span title="Parada há 7 dias ou mais nesta etapa" aria-label="Parada" style={{ color: C.yellow || '#B08A14', display: 'grid' }}><Ico d={ICONS.clock} size={14} /></span>}
       <button type="button" onClick={onOpen} aria-label={`Abrir ${person.name}`} tabIndex={-1}
         style={{ border: `1px solid ${C.border}`, background: C.surface, color: C.textSub, borderRadius: 6, padding: '2px 6px', fontSize: 11, fontWeight: 700, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4, opacity: hover ? 1 : 0, transition: 'opacity .12s', fontFamily: 'inherit' }}>
         <Ico d={ICONS.open} size={11} />Abrir

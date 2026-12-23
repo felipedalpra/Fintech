@@ -44,7 +44,7 @@ export function CrmStageSettings({ open, stages, onClose, onSave, insertAfterKey
     setRows(r => {
       const after = insertAfterKey ? r.findIndex(item => item.key === insertAfterKey) : -1
       const index = after >= 0 ? after + 1 : r.length
-      const stage = { key: `new_${Date.now()}_${Math.random().toString(36).slice(2)}`, label, color: '#64748b', probability: 0, position: index, system: false, isNew: true }
+      const stage = { key: `new_${Date.now()}_${Math.random().toString(36).slice(2)}`, label, color: '#9CC2AE', probability: 0, position: index, system: false, isNew: true }
       return [...r.slice(0, index), stage, ...r.slice(index)]
     })
     setNewLabel(''); setError(null)

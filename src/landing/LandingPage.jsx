@@ -68,14 +68,14 @@ export function LandingPage() {
   }
 
   return (
-    <div style={{ minHeight:'100vh', color:'#E6F4FA', overflow:'hidden', background:'radial-gradient(circle at 15% 10%, #123341 0%, transparent 24%), radial-gradient(circle at 85% 0%, #3f1a2a 0%, transparent 26%), linear-gradient(180deg, #030a12 0%, #07131f 40%, #071a24 100%)' }}>
+    <div className="landing-brand-shell" style={{ minHeight:'100vh', color:'#F3F5EE', overflow:'hidden', background:'#04231A' }}>
       <style>{`
         :root {
           --surface: rgba(8, 19, 30, 0.84);
           --border-soft: rgba(255,255,255,0.12);
-          --primary: #14b8a6;
-          --accent: #38bdf8;
-          --hot: #fb7185;
+          --primary: #3FB585;
+          --accent: #C5F24A;
+          --hot: #D0683A;
           --text: #f2fbff;
           --muted: #9db4c1;
         }
@@ -125,7 +125,7 @@ export function LandingPage() {
         <div style={{ maxWidth:1180, margin:'0 auto', padding:isMobile ? '14px 16px' : '16px 24px', display:'flex', alignItems:'center', justifyContent:'space-between', gap:20 }}>
           <BrandLogo size="sm" />
           {isMobile ? (
-            <button type="button" onClick={() => setMenuOpen(current => !current)} style={{ width:42, height:42, borderRadius:12, border:'1px solid rgba(255,255,255,0.14)', background:'rgba(255,255,255,0.04)', color:'#EAF4F8', cursor:'pointer', fontSize:18 }}>
+            <button type="button" onClick={() => setMenuOpen(current => !current)} style={{ width:42, height:42, borderRadius:12, border:'1px solid rgba(255,255,255,0.14)', background:'rgba(255,255,255,0.04)', color:'#F3F5EE', cursor:'pointer', fontSize:18 }}>
               {menuOpen ? '×' : '☰'}
             </button>
           ) : (
@@ -137,8 +137,8 @@ export function LandingPage() {
               <a href="#simulador" style={navLink}>Simulador</a>
               <a href="#planos" style={navLink}>Planos</a>
               <a href="#faq" style={navLink}>FAQ</a>
-              <Link to="/login" style={{ ...navLink, padding:'9px 13px', border:'1px solid rgba(255,255,255,0.16)', borderRadius:999, color:'#EAF5FA' }}>Login</Link>
-              <a href="#planos" style={{ ...navLink, padding:'9px 13px', border:'1px solid rgba(255,255,255,0.2)', borderRadius:999, color:'#EAFAFF' }}>Teste grátis</a>
+              <Link to="/login" style={{ ...navLink, padding:'9px 13px', border:'1px solid rgba(255,255,255,0.16)', borderRadius:999, color:'#F3F5EE' }}>Login</Link>
+              <a href="#planos" style={{ ...navLink, padding:'9px 13px', border:'1px solid rgba(255,255,255,0.2)', borderRadius:999, color:'#F3F5EE' }}>Teste grátis</a>
             </nav>
           )}
         </div>
@@ -153,8 +153,8 @@ export function LandingPage() {
               <a href="#simulador" onClick={() => setMenuOpen(false)} style={mobileNavLink}>Simulador</a>
               <a href="#planos" onClick={() => setMenuOpen(false)} style={mobileNavLink}>Planos</a>
               <a href="#faq" onClick={() => setMenuOpen(false)} style={mobileNavLink}>FAQ</a>
-              <Link to="/login" onClick={() => setMenuOpen(false)} style={{ ...mobileNavLink, textAlign:'center', border:'1px solid rgba(255,255,255,0.16)', borderRadius:12, color:'#EAF5FA' }}>Login</Link>
-              <a href="#planos" onClick={() => setMenuOpen(false)} style={{ ...mobileNavLink, textAlign:'center', border:'1px solid rgba(255,255,255,0.2)', borderRadius:12, color:'#EAF8FF' }}>Teste grátis</a>
+              <Link to="/login" onClick={() => setMenuOpen(false)} style={{ ...mobileNavLink, textAlign:'center', border:'1px solid rgba(255,255,255,0.16)', borderRadius:12, color:'#F3F5EE' }}>Login</Link>
+              <a href="#planos" onClick={() => setMenuOpen(false)} style={{ ...mobileNavLink, textAlign:'center', border:'1px solid rgba(255,255,255,0.2)', borderRadius:12, color:'#F3F5EE' }}>Teste grátis</a>
             </nav>
           </div>
         )}
@@ -162,11 +162,11 @@ export function LandingPage() {
 
       <main>
         <div className="landing-shell" style={{ maxWidth:1180, margin:'0 auto', padding:isMobile ? '0 16px' : '0 24px', position:'relative' }}>
-          <div style={{ position:'absolute', top:130, left:-150, width:320, height:320, borderRadius:'50%', background:'radial-gradient(circle, rgba(20,184,166,0.2), transparent 70%)', filter:'blur(10px)', pointerEvents:'none', animation:'floatOrb 10s ease-in-out infinite' }} />
-          <div style={{ position:'absolute', top:720, right:-120, width:290, height:290, borderRadius:'50%', background:'radial-gradient(circle, rgba(251,113,133,0.18), transparent 70%)', filter:'blur(14px)', pointerEvents:'none', animation:'floatOrb 9s ease-in-out 1s infinite' }} />
+          <div style={{ position:'absolute', top:130, left:-150, width:320, height:320, borderRadius:'50%', background:'#0F5A45', opacity:.18, pointerEvents:'none', animation:'floatOrb 10s ease-in-out infinite' }} />
+          <div style={{ position:'absolute', top:720, right:-120, width:290, height:290, borderRadius:'50%', background:'#134636', opacity:.22, pointerEvents:'none', animation:'floatOrb 9s ease-in-out 1s infinite' }} />
 
           <Hero />
-          <div className="landing-divider" style={{ height:1, background:'linear-gradient(90deg, transparent, rgba(255,255,255,0.24), transparent)', animation:'pulseLine 4s ease-in-out infinite' }} />
+          <div className="landing-divider" style={{ height:1, background:'rgba(205,227,213,0.24)', animation:'pulseLine 4s ease-in-out infinite' }} />
 
           <HowItWorks />
           <div id="beneficios"><Benefits /></div>
@@ -218,14 +218,14 @@ export function LandingPage() {
 }
 
 const navLink = {
-  color:'#B6CAD3',
+  color:'#CDE3D5',
   textDecoration:'none',
   fontSize:14,
   fontWeight:700,
 }
 
 const mobileNavLink = {
-  color:'#DCEAF0',
+  color:'#CDE3D5',
   textDecoration:'none',
   fontSize:14,
   fontWeight:700,

@@ -115,14 +115,14 @@ const Row = memo(function Row({ task, cols, ws, today, color, selected, onToggle
         return (
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%', height: '100%', paddingLeft: 6 }}>
             <button type="button" aria-label={done ? 'Reabrir' : 'Concluir'} onClick={() => actions.toggle(task)}
-              style={{ width: 16, height: 16, borderRadius: '50%', border: `1.8px solid ${done ? (C.green || '#00c875') : (C.borderBright || C.border)}`, background: done ? (C.green || '#00c875') : 'transparent', color: '#fff', flexShrink: 0, cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 0 }}>
+              style={{ width: 16, height: 16, borderRadius: '50%', border: `1.8px solid ${done ? (C.green || '#3FB585') : (C.borderBright || C.border)}`, background: done ? (C.green || '#3FB585') : 'transparent', color: '#fff', flexShrink: 0, cursor: 'pointer', display: 'grid', placeItems: 'center', padding: 0 }}>
               {done && <Ico d={ICONS.check} size={9} sw={3.5} />}
             </button>
             <div style={{ flex: 1, minWidth: 0, height: '100%', textDecoration: done ? 'line-through' : 'none', opacity: done ? 0.7 : 1 }}>
               <TextCell value={task.title} testId="task-cell-title" onCommit={v => actions.patch(task, { title: v })} />
             </div>
             {!person && !task.opportunity_id && <Chip>avulsa</Chip>}
-            {flash && <Chip color={C.yellow || '#F59E0B'}>tentativa registrada · segue pendente</Chip>}
+            {flash && <Chip color={C.yellow || '#B08A14'}>tentativa registrada · segue pendente</Chip>}
             <button type="button" aria-label="Abrir detalhes" title="Abrir detalhes" data-testid="task-row-open" onClick={() => onOpen(task)}
               style={{ border: `1px solid ${C.border}`, background: hover ? C.surface : 'transparent', color: C.textSub, borderRadius: 6, padding: '2px 6px', cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700, fontFamily: 'inherit', opacity: hover ? 1 : 0.55 }}>
               <Ico d={ICONS.open} size={11} />Abrir
@@ -147,7 +147,7 @@ const Row = memo(function Row({ task, cols, ws, today, color, selected, onToggle
         return (
           <ReadOnlyCell title={[person, opp].filter(Boolean).join(' · ') || undefined}>
             {person ? <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{person}</span> : null}
-            {opp ? <Chip color={C.purple || '#a25ddc'}>{opp}</Chip> : null}
+            {opp ? <Chip color={C.purple || '#A97BD0'}>{opp}</Chip> : null}
             {!person && !opp ? <span style={{ color: C.textDim }}>—</span> : null}
           </ReadOnlyCell>
         )

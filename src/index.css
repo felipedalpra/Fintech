@@ -1,19 +1,156 @@
+@import './brand-tokens.css';
+
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html, body, #root { height: 100%; }
+
+@font-face { font-family:'Geologica'; font-style:normal; font-weight:400 500; font-display:swap; src:url('/fonts/geologica-latin.woff2') format('woff2'); }
+@font-face { font-family:'Inter'; font-style:normal; font-weight:400 600; font-display:swap; src:url('/fonts/inter-latin.woff2') format('woff2'); }
+
+:root {
+  --sm-deep:#073B2C;
+  --sm-forest:#0F5A45;
+  --sm-lime:#C5F24A;
+  --sm-night:#04231A;
+  --sm-mint:#CDE3D5;
+  --sm-mist:#E8EDE3;
+  --sm-offwhite:#F3F5EE;
+  --sm-chart-1:#1E8A63;
+  --sm-chart-2:#2F6FD0;
+  --sm-chart-3:#D0683A;
+  --sm-chart-4:#8A4FA8;
+  --sm-chart-5:#B08A14;
+  font-variant-numeric: tabular-nums;
+}
 body {
-  background: #070B12;
-  color: #F1F5F9;
-  font-family: 'DM Sans', 'Segoe UI', system-ui, sans-serif;
+  background: var(--sm-night);
+  color: var(--sm-offwhite);
+  font-family: 'Inter', 'Segoe UI', system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
+button, input, textarea, select { font-variant-numeric: tabular-nums; }
+h1, h2, h3, h4, h5, h6 { font-family:'Geologica', 'Inter', sans-serif; font-weight:500; line-height:1.1; }
+html, body { background:var(--bg); color:var(--text); }
+button, input, textarea, select { font-family:var(--font-text, 'Inter'), 'Inter', sans-serif; }
 ::-webkit-scrollbar { width: 6px; height: 6px; }
-::-webkit-scrollbar-track { background: #070B12; }
-::-webkit-scrollbar-thumb { background: #1C2537; border-radius: 3px; }
-::-webkit-scrollbar-thumb:hover { background: #2A3655; }
+::-webkit-scrollbar-track { background: var(--sm-night); }
+::-webkit-scrollbar-thumb { background: #3E8A6C; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #70B896; }
 input[type=number]::-webkit-inner-spin-button { opacity: 0.4; }
-select option { background: #0D1220; color: #F1F5F9; }
+select option { background: var(--sm-deep); color: var(--sm-offwhite); }
 
-html[data-theme='light'] ::-webkit-scrollbar-track { background: #DFE7F1; }
-html[data-theme='light'] ::-webkit-scrollbar-thumb { background: #A7B8CC; }
-html[data-theme='light'] ::-webkit-scrollbar-thumb:hover { background: #8EA3BA; }
-html[data-theme='light'] select option { background: #F1F5FA; color: #0B1A2B; }
+html[data-theme='light'] ::-webkit-scrollbar-track { background: var(--sm-mist); }
+html[data-theme='light'] ::-webkit-scrollbar-thumb { background: #8AA992; }
+html[data-theme='light'] ::-webkit-scrollbar-thumb:hover { background: #0F5A45; }
+html[data-theme='light'] select option { background: var(--sm-offwhite); color: var(--sm-deep); }
+
+.brand-nav-icon { display:block; }
+html[data-theme='dark'] .brand-nav-icon {
+  filter: brightness(0) saturate(100%) invert(92%) sepia(8%) saturate(407%) hue-rotate(63deg) brightness(103%) contrast(93%);
+}
+.surgi-sidebar .brand-logo__wordmark--light,
+.surgi-sidebar .brand-logo__symbol--light { display:none !important; }
+.surgi-sidebar .brand-logo__wordmark--dark,
+.surgi-sidebar .brand-logo__symbol--dark { display:block !important; }
+.surgi-sidebar .brand-nav-icon { filter:brightness(0) saturate(100%) invert(92%) sepia(8%) saturate(407%) hue-rotate(63deg) brightness(103%) contrast(93%) !important; opacity:1; }
+.surgi-sidebar .surgi-subnav-item.is-active .brand-nav-icon { filter:brightness(0) saturate(100%) invert(86%) sepia(93%) saturate(820%) hue-rotate(26deg) brightness(104%) contrast(103%) !important; }
+.surgi-sidebar [style*='color'] { color:#CDE3D5 !important; }
+.surgi-sidebar button[style*='background'] { color:#F3F5EE !important; }
+.surgi-app-shell { background:var(--bg); }
+.surgi-main { position:relative; background:var(--bg); }
+.surgi-main::before { content:''; position:absolute; z-index:0; top:0; right:0; width:min(52vw,760px); height:640px; background:url('/assets/brand/grafismos/surgimetrics-grafismo-peca-claro.png') no-repeat top right / contain; opacity:.28; pointer-events:none; }
+[data-theme='dark'] .surgi-main::before { background-image:url('/assets/brand/grafismos/surgimetrics-grafismo-peca-verde.png'); opacity:.16; }
+/* Sem z-index aqui: ele prenderia modais/painéis fixos das páginas atrás da barra de áreas.
+   Os filhos já ficam acima do grafismo (::before) pela ordem no DOM. */
+.surgi-main > * { position:relative; }
+.surgi-command-bar { display:flex; align-items:center; gap:14px; min-height:58px; margin:-4px 0 22px; }
+.surgi-command-bar > button:first-child { display:flex; align-items:center; gap:12px; width:min(590px,100%); min-height:46px; padding:0 16px; border:0; border-radius:999px; background:var(--surface); color:var(--text-2); box-shadow:0 4px 16px rgba(7,59,44,.06); font:500 14px var(--font-text); cursor:pointer; text-align:left; }
+.surgi-command-bar > button:first-child span:first-child { color:var(--text); font-size:22px; line-height:1; }
+.surgi-command-bar > button:first-child kbd { margin-left:auto; padding:3px 8px; border-radius:6px; background:var(--surface-2); color:var(--text-2); font:500 11px var(--font-text); }
+.surgi-area-bar > div:first-child { gap:8px !important; }
+.surgi-area-tab { position:relative; transition:background .16s ease, border-color .16s ease, color .16s ease, transform .16s ease; }
+.surgi-area-tab:not(.is-active):hover { background:var(--surface-2) !important; border-color:var(--border) !important; color:var(--text) !important; transform:translateY(-1px); }
+.surgi-area-tab.is-active { box-shadow:inset 0 -2px 0 #C5F24A; }
+.surgi-area-tab + .surgi-area-tab { margin-left:2px; }
+html[data-theme='dark'] .surgi-area-tab { color:#CDE3D5 !important; }
+html[data-theme='dark'] .surgi-area-tab.is-active,
+html[data-theme='dark'] .surgi-area-tab:hover { color:#F3F5EE !important; }
+html[data-theme='dark'] .surgi-area-tab .brand-nav-icon { filter:brightness(0) invert(1) !important; opacity:1; }
+html[data-theme='dark'] .surgi-area-tab.is-active .brand-nav-icon { filter:brightness(0) saturate(100%) invert(86%) sepia(93%) saturate(820%) hue-rotate(26deg) brightness(104%) contrast(103%) !important; }
+.surgi-subnav-item { position:relative; transition:background .16s ease, border-color .16s ease, color .16s ease, transform .16s ease; }
+.surgi-subnav-item:not(.is-active):hover { background:rgba(205,227,213,.12) !important; border-color:rgba(205,227,213,.24) !important; color:#F3F5EE !important; transform:translateX(2px); }
+.surgi-subnav-item.is-active { background:rgba(205,227,213,.14) !important; border-color:rgba(205,227,213,.32) !important; color:#F3F5EE !important; box-shadow:inset 3px 0 0 #C5F24A; }
+.surgi-subnav-item + .surgi-subnav-item { margin-top:2px; }
+.surgi-global-control { width:36px; height:36px; display:grid; place-items:center; padding:0; border:1px solid var(--border); border-radius:999px; background:transparent; color:var(--text-2); font:600 15px var(--font-text); cursor:pointer; transition:background .16s ease, border-color .16s ease, color .16s ease, transform .16s ease; }
+.surgi-global-control:hover, .surgi-global-control.is-active { background:var(--surface-2); border-color:var(--action); color:var(--text); transform:translateY(-1px); }
+.surgi-sidebar__areas { display:grid; gap:4px; padding:14px 12px; border-bottom:1px solid rgba(205,227,213,.18); }
+.surgi-sidebar__areas button { position:relative; display:flex; align-items:center; gap:11px; width:100%; min-height:42px; padding:0 14px; border:0; border-radius:12px; background:transparent; color:#CDE3D5; font:600 14px var(--font-text); text-align:left; cursor:pointer; }
+.surgi-sidebar__areas button:hover, .surgi-sidebar__areas button.is-active { background:rgba(205,227,213,.12); color:#F3F5EE; }
+.surgi-sidebar__areas button.is-active::before { content:''; position:absolute; left:0; width:4px; height:22px; border-radius:0 4px 4px 0; background:#C5F24A; }
+.surgi-sidebar__areas .brand-nav-icon { filter:brightness(0) saturate(100%) invert(87%) sepia(11%) saturate(400%) hue-rotate(63deg) brightness(95%) contrast(90%); }
+.surgi-sidebar__areas button.is-active .brand-nav-icon { filter:brightness(0) saturate(100%) invert(88%) sepia(47%) saturate(1000%) hue-rotate(27deg) brightness(103%) contrast(102%); }
+@media (min-width:901px) { .surgi-sidebar { width:250px !important; } }
+@media (max-width:900px) { .surgi-sidebar__areas { display:none; } .surgi-command-bar { margin-top:0; } }
+.brand-finance-hero { position:relative; height:300px; min-height:300px; margin-bottom:16px; overflow:hidden; border:1px solid #0F5A45; border-radius:22px; background:#0F5A45; }
+.brand-finance-hero > img { width:100%; height:300px; min-height:0; display:block; object-fit:cover; object-position:center 48%; filter:saturate(.72) contrast(.94); }
+.brand-finance-hero__veil { position:absolute; inset:0; background:rgba(7,59,44,.76); }
+.brand-finance-hero__content { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:center; padding:clamp(24px,4vw,46px); color:#F3F5EE; }
+.brand-finance-hero__content span { font-size:11px; font-weight:700; letter-spacing:.13em; text-transform:uppercase; color:#CDE3D5; }
+.brand-finance-hero__content strong { margin:8px 0 6px; font:400 clamp(34px,5vw,58px)/1.05 'Geologica',sans-serif; letter-spacing:-.04em; }
+.brand-finance-hero__content small { color:#CDE3D5; font-size:13px; }
+@media (max-width:900px) { .brand-finance-hero, .brand-finance-hero > img { height:220px; min-height:220px; } }
+
+.landing-brand-shell { position: relative; isolation: isolate; }
+.landing-brand-shell::before { content:''; position:absolute; z-index:-1; top:180px; right:-180px; width:min(52vw,720px); height:720px; background:url('/assets/brand/grafismos/surgimetrics-grafismo-peca-floresta.png') no-repeat top right / contain; opacity:.26; pointer-events:none; }
+.landing-brand-photo { width:100%; height:240px; display:block; object-fit:cover; border-radius:22px 22px 22px 0; border:1px solid rgba(205,227,213,.22); }
+@media (max-width:700px) { .landing-brand-shell::before { width:100vw; right:-38vw; opacity:.14; } .landing-brand-photo { height:190px; } }
+
+html[data-theme='dark'] .brand-logo__wordmark--light,
+html[data-theme='dark'] .brand-logo__symbol--light { display:none !important; }
+html[data-theme='dark'] .brand-logo__wordmark--dark,
+html[data-theme='dark'] .brand-logo__symbol--dark { display:block !important; }
+
+/* Login follows the approved SurgiMetrics entrance screen: surgical image, lime mark and a calm form surface. */
+.login-page-shell { position:relative; min-height:100svh; background:#073B2C; }
+.login-hero-panel { position:relative; isolation:isolate; min-height:100svh; display:flex; flex-direction:column; justify-content:center; padding:clamp(42px,8vw,112px) clamp(32px,9.7vw,186px); overflow:hidden; background:#073B2C; }
+.login-hero-panel::before { content:''; position:absolute; inset:0; z-index:-1; background:linear-gradient(180deg,rgba(4,35,26,.56) 0%,rgba(4,35,26,.52) 34%,rgba(4,35,26,.9) 100%),url('/assets/brand/fotos/foto-maos.jpg') center/cover no-repeat; transform:scale(1.02); }
+.login-brand-lockup { position:relative; width:max-content; display:inline-flex; align-items:center; }
+.login-brand-lockup .brand-logo__wordmark--light { display:none !important; }
+.login-brand-lockup .brand-logo__wordmark--dark { display:block !important; width:auto; height:48px !important; }
+.login-brand-lime-symbol { position:absolute; left:0; top:0; width:44px; height:48px; object-fit:contain; }
+.login-hero-content { display:flex; flex-direction:column; justify-content:center; gap:clamp(80px,9vh,140px); max-width:760px; }
+.login-brand-descriptor { margin:16px 0 0; color:#CDE3D5; font:500 13px/1.3 var(--font-text); letter-spacing:.16em; text-transform:uppercase; }
+.login-tagline-wrap { display:grid; gap:26px; }
+.login-lime-rule { width:54px; height:3px; background:#C5F24A; }
+.login-hero-panel h2 { margin:0; max-width:620px; color:#F3F5EE; font:500 clamp(34px,4.2vw,64px)/1.12 var(--font-display); letter-spacing:-.035em; }
+.login-form-panel { position:absolute; inset:0; display:flex; align-items:center; justify-content:flex-end; padding:clamp(28px,6vw,84px) clamp(28px,9.7vw,186px) clamp(28px,6vw,84px) 50%; background:transparent; pointer-events:none; }
+.login-card { width:min(100%,615px) !important; max-width:615px !important; box-shadow:0 24px 60px rgba(4,35,26,.18) !important; border:0 !important; background:#FFFFFF !important; border-radius:30px !important; color:#073B2C; pointer-events:auto; }
+.login-form-heading { display:flex; align-items:center; justify-content:space-between; gap:16px; margin-bottom:30px; }
+.login-form-heading h1 { margin:0; color:#073B2C; font:500 clamp(30px,3vw,42px)/1.1 var(--font-display); letter-spacing:-.03em; }
+.login-form-heading a { color:#0F5A45; font:500 13px var(--font-text); text-decoration:none; }
+.login-form-subtitle { margin:-16px 0 28px; color:#5B6B63; font:400 15px/1.5 var(--font-text); }
+.login-card label { color:#073B2C !important; font:600 14px/1.35 var(--font-text) !important; letter-spacing:0 !important; text-transform:none !important; margin-bottom:8px !important; }
+.login-card input, .login-card select { min-height:56px; padding:14px 18px !important; border:1px solid #D8E0D4 !important; border-radius:14px !important; background:#FFFFFF !important; color:#073B2C !important; font:400 16px/1.2 var(--font-text) !important; box-shadow:none !important; }
+.login-card input::placeholder { color:#7A8E84; }
+.login-card input:focus, .login-card select:focus { border-color:#0F5A45 !important; box-shadow:0 0 0 3px rgba(15,90,69,.12) !important; }
+.login-card .login-submit { min-height:56px; border-radius:14px !important; background:#0F5A45 !important; color:#F3F5EE !important; font:600 16px var(--font-text) !important; }
+.login-card .login-submit:hover { opacity:1 !important; background:#073B2C !important; }
+.login-card button[style*='transparent'] { color:#0F5A45 !important; font-weight:600; }
+.login-card > div:last-child { margin-top:28px !important; padding-top:22px !important; border-top-color:#E8EDE3 !important; }
+@media (max-width:900px) {
+  .login-page-shell { display:block; }
+  .login-hero-panel { min-height:64svh; height:64svh; padding:clamp(42px,11vw,86px) clamp(28px,6.2vw,48px) clamp(74px,12vw,128px); }
+  .login-hero-content { height:100%; justify-content:space-between; gap:24px; }
+  .login-hero-panel h2 { font-size:clamp(32px,6.2vw,54px); }
+  .login-form-panel { position:relative; inset:auto; margin-top:-2px; min-height:36svh; padding:58px clamp(24px,6.2vw,48px) 44px; border-radius:52px 52px 0 0; background:#FFFFFF; pointer-events:auto; }
+  .login-card { max-width:none !important; padding:0 !important; background:transparent !important; box-shadow:none !important; border-radius:0 !important; }
+  .login-form-heading { margin-bottom:32px; }
+  .login-form-heading a { display:none; }
+}
+@media (max-width:520px) {
+  .login-brand-lockup .brand-logo__wordmark--dark { height:40px !important; }
+  .login-brand-lime-symbol { width:37px; height:40px; }
+  .login-hero-panel h2 { font-size:32px; }
+  .login-hero-break { display:none; }
+  .login-brand-descriptor { font-size:10px; letter-spacing:.12em; }
+}
+/* Login layout ends here. */

@@ -45,7 +45,7 @@
 .clinical-consultation-workspace[data-immersive="true"]{
   position:fixed;
   inset:0;
-  z-index:100;
+  z-index:2000;
   display:grid;
   grid-template-rows:auto auto minmax(0,1fr);
   width:100vw;

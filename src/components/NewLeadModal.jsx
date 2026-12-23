@@ -55,7 +55,7 @@ export function NewLeadModal({ open, onClose, ownerId, members, stage = 'primeir
             options={SOURCES.map(s => ({ v: s, l: s }))} creatable placeholder="Instagram, indicação…" />
           <FInput label="Responsável" value={form.responsible} onChange={v => set('responsible', v)} options={memberOpts} />
         </div>
-        {error && <div style={{ color: C.red || '#ef4444', fontSize: 12 }}>{error}</div>}
+        {error && <div style={{ color: C.red || '#D0683A', fontSize: 12 }}>{error}</div>}
         <div style={{ display: 'flex', gap: 8, justifyContent: 'space-between', alignItems: 'center', marginTop: 2 }}>
           <span style={hint}>{form.phone.trim() ? 'Se o telefone já for paciente, o lead é anexado a ele.' : ''}</span>
           <div style={{ display: 'flex', gap: 8 }}>

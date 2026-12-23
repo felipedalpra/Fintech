@@ -133,7 +133,7 @@ export function TasksPanel() {
   if (ws.loading) return <LoadingState />
   if (ws.error) {
     return (
-      <div role="alert" style={{ color: C.red || '#ef4444', fontSize: 14, padding: 24 }}>
+      <div role="alert" style={{ color: C.red || '#D0683A', fontSize: 14, padding: 24 }}>
         Erro ao carregar as tarefas: {ws.error}
         <div style={{ marginTop: 12 }}><Btn variant="ghost" onClick={ws.reload}>Tentar novamente</Btn></div>
       </div>
@@ -365,10 +365,10 @@ function Toolbar({ filters, setFilters, nFilters, ws, oppOptions, view, setView,
 // Indicadores compactos (uma faixa só, sem cards grandes).
 function StatStrip({ stats }) {
   const items = [
-    { n: stats.atrasadas, l: 'atrasadas', color: C.red || '#e2445c', d: ICONS.warn },
+    { n: stats.atrasadas, l: 'atrasadas', color: C.red || '#D0683A', d: ICONS.warn },
     { n: stats.hoje, l: 'para hoje', color: C.accent, d: ICONS.clock },
     { n: stats.abertas, l: 'abertas', color: C.textSub, d: ICONS.calendar },
-    { n: stats.feitasHoje, l: 'concluídas hoje', color: C.green || '#00c875', d: ICONS.check },
+    { n: stats.feitasHoje, l: 'concluídas hoje', color: C.green || '#3FB585', d: ICONS.check },
   ]
   return (
     <div data-testid="task-stats" style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
@@ -452,7 +452,7 @@ function BulkBar({ ids, ws, onClear, toast }) {
 function EmptyState({ onCreate }) {
   return (
     <div style={{ textAlign: 'center', padding: '48px 0' }}>
-      <div style={{ width: 56, height: 56, borderRadius: 16, margin: '0 auto 14px', display: 'grid', placeItems: 'center', background: (C.green || '#10B981') + '1e', color: C.green || '#10B981' }}><Ico d={ICONS.check} size={28} sw={2.4} /></div>
+      <div style={{ width: 56, height: 56, borderRadius: 16, margin: '0 auto 14px', display: 'grid', placeItems: 'center', background: (C.green || '#3FB585') + '1e', color: C.green || '#3FB585' }}><Ico d={ICONS.check} size={28} sw={2.4} /></div>
       <div style={{ color: C.text, fontSize: 15, fontWeight: 700, marginBottom: 4 }}>Nenhuma tarefa ainda</div>
       <div style={{ color: C.textSub, fontSize: 13, marginBottom: 12 }}>Crie a primeira tarefa da equipe.</div>
       <Btn onClick={onCreate}>Criar tarefa</Btn>
@@ -535,7 +535,7 @@ export function NewTaskModal({ ws, onClose, onCreated, initial = {}, opportuniti
         </div>
         {!followup && <PatientSelector userId={ws.ownerId} value={form.patient_id} onChange={(id, name) => setForm(f => ({ ...f, patient_id: id, patient_name: name || '' }))} />}
         {ws.ready && <FInput label="Descrição (opcional)" value={form.description} onChange={v => set('description', v)} placeholder="Detalhes da tarefa" />}
-        {error && <div style={{ color: C.red || '#ef4444', fontSize: 12 }}>{error}</div>}
+        {error && <div style={{ color: C.red || '#D0683A', fontSize: 12 }}>{error}</div>}
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
           <Btn variant="ghost" onClick={onClose}>Cancelar</Btn>
           <Btn onClick={save} disabled={saving || !form.title.trim()}>{saving ? 'Salvando…' : followup ? 'Criar follow-up' : 'Criar tarefa'}</Btn>

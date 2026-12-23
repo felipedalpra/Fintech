@@ -30,10 +30,10 @@ export function DataQualityCenter({ data }) {
   const summary = useMemo(() => buildDataQualitySummary(data), [data])
   const { audit, uncategorized, duplicates } = summary
   const cards = [
-    { label:'Bloqueios do razão', value:audit.blockers.length, color:C.red || '#ef4444', detail:'Datas ou situações que impedem plena fidedignidade.' },
-    { label:'Avisos do razão', value:audit.warnings.length, color:C.yellow || '#f59e0b', detail:'Dados preservados, mas que podem fragmentar análises.' },
+    { label:'Bloqueios do razão', value:audit.blockers.length, color:C.red || '#D0683A', detail:'Datas ou situações que impedem plena fidedignidade.' },
+    { label:'Avisos do razão', value:audit.warnings.length, color:C.yellow || '#B08A14', detail:'Dados preservados, mas que podem fragmentar análises.' },
     { label:'Sem categoria', value:uncategorized.length, color:C.accent, detail:'Receitas e despesas sem classificação explícita.' },
-    { label:'Possíveis duplicidades', value:duplicates.length, color:C.purple || '#8b5cf6', detail:'Mesmo texto, valor e data; revise antes de agir.' },
+    { label:'Possíveis duplicidades', value:duplicates.length, color:C.purple || '#A97BD0', detail:'Mesmo texto, valor e data; revise antes de agir.' },
   ]
   const issues = [
     ...audit.issues,

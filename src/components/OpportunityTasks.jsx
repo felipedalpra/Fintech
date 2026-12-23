@@ -77,8 +77,8 @@ export function OpportunityTasks({ ownerId, opportunityId, patientId, members, u
   const s = {
     row: done => ({ display: 'flex', alignItems: 'center', gap: 11, padding: '10px 12px', borderRadius: 11, border: `1px solid ${C.border}`, background: C.surface, marginBottom: 8, opacity: done ? 0.6 : 1 }),
     title: done => ({ flex: 1, fontSize: 13.5, fontWeight: 500, color: done ? C.textSub : C.text, textDecoration: done ? 'line-through' : 'none', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }),
-    due: late => ({ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, fontWeight: 700, padding: '3px 8px', borderRadius: 7, whiteSpace: 'nowrap', color: late ? (C.red || '#ef4444') : C.textSub, background: late ? (C.red || '#ef4444') + '22' : C.card }),
-    check: done => ({ width: 22, height: 22, borderRadius: '50%', border: `2px solid ${done ? (C.green || '#10B981') : (C.borderBright || C.border)}`, background: done ? (C.green || '#10B981') : 'transparent', color: '#fff', cursor: 'pointer', display: 'grid', placeItems: 'center', flexShrink: 0, padding: 0 }),
+    due: late => ({ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11.5, fontWeight: 700, padding: '3px 8px', borderRadius: 7, whiteSpace: 'nowrap', color: late ? (C.red || '#D0683A') : C.textSub, background: late ? (C.red || '#D0683A') + '22' : C.card }),
+    check: done => ({ width: 22, height: 22, borderRadius: '50%', border: `2px solid ${done ? (C.green || '#3FB585') : (C.borderBright || C.border)}`, background: done ? (C.green || '#3FB585') : 'transparent', color: '#fff', cursor: 'pointer', display: 'grid', placeItems: 'center', flexShrink: 0, padding: 0 }),
     del: { background: 'none', border: 'none', color: C.textDim, cursor: 'pointer', fontSize: 16, lineHeight: 1, padding: '0 2px', flexShrink: 0 },
     form: { display: 'grid', gridTemplateColumns: '1fr auto auto auto', gap: 8, alignItems: 'center', marginTop: 12 },
     input: { ...base.input, fontSize: 13 },
@@ -89,7 +89,7 @@ export function OpportunityTasks({ ownerId, opportunityId, patientId, members, u
 
   return (
     <div>
-      {error && <div style={{ color: C.red || '#ef4444', fontSize: 12, marginBottom: 8 }}>{error}</div>}
+      {error && <div style={{ color: C.red || '#D0683A', fontSize: 12, marginBottom: 8 }}>{error}</div>}
       {tasks.length === 0
         ? <div style={{ color: C.textDim, fontSize: 13, padding: '16px 0' }}>Nenhuma tarefa ainda.</div>
         : tasks.map(t => {
@@ -101,7 +101,7 @@ export function OpportunityTasks({ ownerId, opportunityId, patientId, members, u
                   {done && <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>}
                 </button>
                 <span style={s.title(done)}>{t.title}</span>
-                {t.status === 'aguardando' && <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 7, color: '#fff', background: '#6366f1', whiteSpace: 'nowrap' }}>Aguardando</span>}
+                {t.status === 'aguardando' && <span style={{ fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 7, color: '#fff', background: '#A97BD0', whiteSpace: 'nowrap' }}>Aguardando</span>}
                 {t.due_date && <span style={s.due(late)}>{late ? '⚠ ' : ''}{fmtDue(t.due_date)}</span>}
                 {t.assigned_user_id && <MiniAvatar label={memberLabel[t.assigned_user_id] || '—'} />}
                 <button type="button" style={s.del} onClick={() => remove(t)} title="Excluir">×</button>

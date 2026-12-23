@@ -35,7 +35,7 @@ if (typeof document !== 'undefined') {
 
 // `data-testid` é encaminhado de propósito: sem isso o atributo era descartado em silêncio e os
 // testes que miravam um Card nunca encontravam o elemento.
-export function Card({ children, style, glow, onClick, title, ariaLabel, 'data-testid':testId }) {
+export function Card({ children, style, className, glow, onClick, title, ariaLabel, 'data-testid':testId }) {
   const lightTheme = isLightHexColor(C.bg)
   const defaultShadow = lightTheme ? '0 10px 26px rgba(15,23,42,0.08)' : '0 2px 16px rgba(0,0,0,0.5)'
   const glowShadow = lightTheme
@@ -43,6 +43,7 @@ export function Card({ children, style, glow, onClick, title, ariaLabel, 'data-t
     : `0 0 32px ${glow}`
   const interactive = typeof onClick === 'function'
   return <div
+    className={className}
     onClick={onClick}
     onKeyDown={interactive ? event => {
       if (event.key === 'Enter' || event.key === ' ') {
@@ -61,7 +62,7 @@ export function Card({ children, style, glow, onClick, title, ariaLabel, 'data-t
 
 export function Btn({ children, onClick, variant='primary', disabled, style, ...buttonProps }) {
   const v = {
-    primary:{ background:C.accent,       color:'#fff',    border:'none' },
+    primary:{ background:C.accent,       color:C.onAction || '#fff',    border:'none' },
     ghost:  { background:'transparent',  color:C.textSub, border:`1px solid ${C.border}` },
     danger: { background:C.red+'20',     color:C.red,     border:`1px solid ${C.red}40` },
     success:{ background:C.green+'20',   color:C.green,   border:`1px solid ${C.green}40` },
@@ -165,7 +166,7 @@ export function Progress({ val, max, color=C.accent, h=7 }) {
   return (
     <div style={{ background:C.border, borderRadius:99, height:h, overflow:'hidden' }}>
       <div style={{ width:`${pct}%`, height:'100%', borderRadius:99, transition:'width 0.6s cubic-bezier(.4,0,.2,1)',
-        background: done?`linear-gradient(90deg,${C.green},${C.cyan})`:`linear-gradient(90deg,${color}CC,${color})`,
+        background: done ? C.result : color,
         boxShadow: lightTheme ? 'none' : `0 0 8px ${done?C.green:color}88` }} />
     </div>
   )

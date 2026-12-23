@@ -106,7 +106,7 @@ export function PublicClinicalIntake() {
 
   return (
     <main className="public-intake-page">
-      <header className="public-intake-brand"><img src="/assets/surgimetrics-logo.png" alt="SurgiMetrics" /></header>
+      <header className="public-intake-brand"><img src="/assets/brand/surgimetrics-horizontal-off-white.svg" alt="SurgiMetrics" /></header>
       <section className="public-intake-shell">
         {status === 'loading' && <div className="public-intake-state"><span className="public-intake-spinner" /><strong>Carregando formulário…</strong></div>}
         {status === 'error' && <div className="public-intake-state is-error"><span>!</span><strong>Formulário indisponível</strong><p>{error}</p></div>}

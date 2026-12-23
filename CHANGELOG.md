@@ -8,6 +8,51 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 ## [Unreleased] - 2026-12-02
 
 ### Fixed
+- Clínico: toda a equipe com acesso clínico agora emite prescrições, exames e demais registros com o nome e o CRM configurados na conta owner. A leitura desse perfil sempre falhava por um import ausente e o banco recusava quem não tinha identidade própria; os ajustes anteriores desta seção para a Sumary não chegavam a funcionar. CPF, data de nascimento e sexo do profissional não são enviados à equipe, e quem emitiu continua em `created_by`. **Requer aplicar `supabase/clinical_author_from_owner.sql`** (`api/secure-profile.js`, `api/_lib/clinicOwnerProfile.js`, `src/components/ClinicalRecords.jsx`, `src/context/UserRoleContext.jsx`, `tests/unit/clinicOwnerProfile.spec.js`, `tests/postgres/clinicalAuthorFromOwner.spec.sql`).
+
+- Pacientes: a ficha aberta pela lista não fica mais cortada pela barra superior; nome, “Editar dados” e o botão de fechar voltam a aparecer. O `z-index` nos filhos de `.surgi-main` prendia painéis e modais das páginas atrás da navegação (`src/index.css`, `tests/e2e/patient-drawer-layering.spec.js`).
+
+- Clínico: documentos emitidos por membros agora carregam o perfil seguro da clínica pelo owner, incluindo telefone/e-mail profissional, endereço, nome da clínica e logo configurados em Configurações; a Sumary deixa de aparecer como “Profissional não configurado” quando esses dados já existem na conta do owner (`api/secure-profile.js`, `src/lib/secureProfileClient.js`, `src/components/ClinicalRecords.jsx`).
+
+- Clínico: a leitura do perfil próprio e do perfil do owner agora é tolerante a falha parcial; uma indisponibilidade momentânea da consulta compartilhada não apaga os dados que já estão disponíveis nem deixa a emissão presa no carregamento (`src/components/ClinicalRecords.jsx`).
+
+- Clínico: “Retomar atendimento” agora muda para a rota do atendimento no primeiro clique, antes da leitura assíncrona; a Central não fica visualmente parada nem exige um segundo clique para abrir a sessão (`src/components/ClinicalRecords.jsx`).
+
+- Clínico: membros como a Sumary agora usam como fallback a identidade profissional já configurada pelo owner da clínica; o aviso de completar nome e registro deixa de aparecer apenas porque a linha individual do membro está vazia (`src/context/UserRoleContext.jsx`).
+
+- Clínico: o portal do workspace agora recebe os tokens de tema no próprio elemento raiz; antes eles ficavam no ancestral removido pelo portal, deixando a tela transparente e sobrepondo o workspace à ficha antiga (`src/components/ClinicalConsultationWorkspace.jsx`).
+
+- Clínico: o workspace completo de atendimento agora é montado diretamente no `document.body`, fora do shell administrativo da ficha; isso evita que a tela da Sumary ou de qualquer outro usuário fique presa na Anamnese por causa de um contexto de empilhamento/overflow do layout pai (`src/components/ClinicalConsultationWorkspace.jsx`).
+
+- Clínico: a existência de um atendimento carregado agora força a renderização do workspace completo, mesmo se a rota for remontada e o estado local de navegação for perdido; isso impede que a Sumary e outras contas retornem silenciosamente para a aba isolada de Anamnese (`src/components/ClinicalRecords.jsx`).
+
+- Clínico: ao iniciar ou retomar um atendimento, as abas completas da ficha do paciente permanecem visíveis e acessíveis para todos os usuários com acesso clínico; a tela não fica limitada à Prescrição (`src/components/ClinicalRecords.jsx`).
+
+- Clínico: o workspace de atendimento agora sempre inicia na visão clínica geral, mantendo visíveis as etapas de anamnese, evolução, histórico, nutrição, metas, energia, orientações, cirurgia, documentos e demais campos para todos os usuários clínicos (`src/components/ClinicalConsultationWorkspace.jsx`).
+
+- Clínico: corrigida a camada do workspace imersivo para que a sidebar com todos os campos do atendimento não fique coberta pela navegação administrativa (`src/components/ClinicalConsultationWorkspace.css`).
+
+- Login: tela de entrada redesenhada conforme a referência da marca, com foto cirúrgica, logo oficial com símbolo lima, tagline e formulário branco responsivo, preservando os fluxos de autenticação (`src/pages/LoginPage.jsx`, `src/index.css`).
+
+- Login desktop: composição ajustada para foto em tela inteira, conteúdo da marca à esquerda e card de acesso flutuante à direita, mantendo o formato vertical arredondado no mobile (`src/pages/LoginPage.jsx`, `src/index.css`).
+
+- Login: removida a heurística baseada em ponteiro que espremia o card em janelas estreitas; a composição agora respeita somente a largura real disponível (`src/index.css`).
+
+- Login mobile/viewport estreito: removida a dupla superfície do formulário, mantendo uma única área branca arredondada e o espaçamento interno alinhado à referência (`src/index.css`).
+
+- Tema escuro: reforçado o contraste dos ícones e rótulos das abas superiores, incluindo estado ativo e hover (`src/index.css`).
+
+- Marca: favicon, shortcut icon e Apple touch icon agora apontam para o ícone oficial SurgiMetrics com versionamento de cache (`index.html`, `public/assets/brand/surgimetrics-icone-app.svg`).
+
+- Interface: substituído o FAB com gradiente antigo por lima chapada da marca, adicionados estados de hover/foco e separação visual entre as abas superiores (`src/components/FAB.jsx`, `src/pages/FinanceWorkspace.jsx`, `src/index.css`).
+
+- Identidade visual: reconstruído o shell compartilhado a partir das telas de referência, com sidebar verde profundo, logo off-white no menu, grafismo tom sobre tom, ícones legíveis no tema escuro e dashboard com foto/tratamento visual da marca (`src/pages/FinanceWorkspace.jsx`, `src/components/Dashboard.jsx`, `src/components/Dashboard.css`, `src/index.css`).
+
+- Identidade visual: aplicada a paleta oficial completa, tipografia, ícones, fotos e grafismos do novo branding em áreas compartilhadas, dashboard, landing page e intake público; removidos degradês decorativos dos elementos principais e corrigido o contraste dos botões por tema (`src/brand-tokens.css`, `src/theme.js`, `src/components/NavIcon.jsx`, `src/components/UI.jsx`, `src/components/Dashboard.css`, `src/landing/`, `public/assets/brand/`).
+
+- Identidade visual: alinhados tokens globais, fontes locais Geologica/Inter, logos SVG oficiais, favicon, metadados, landing page e intake público ao novo manual SurgiMetrics (`src/theme.js`, `src/index.css`, `src/components/BrandLogo.jsx`, `src/landing/`, `src/pages/PublicClinicalIntake.css`, `public/assets/brand/`).
+
+- Dashboard: corrigida a legibilidade no modo claro; cabeçalho, gráfico, tooltip, legendas e indicadores agora usam contraste e superfícies adequados ao tema claro (`src/components/Dashboard.css`).
 
 - Memed: a consulta do histórico agora inicia com uma janela de 10 anos, aceita coleções JSON:API em diferentes formatos e informa quando existem prescrições fora do período selecionado, evitando o diagnóstico enganoso de histórico vazio.
 
@@ -1826,6 +1871,9 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 - Workflow de automações WhatsApp: o agendamento oficial da `main` passa a executar a cada 5 minutos, permitindo lembretes próximos da antecedência configurada.
 
 ## [Unreleased]
+
+### Fixed
+- Clínico: atendimentos abertos pela URL ou retomados pela Central agora exibem sempre o workspace completo para todas as contas, inclusive a Sumary; atendimentos finalizados permanecem disponíveis em modo de leitura em vez de cair na ficha simples com apenas Anamnese (`src/components/ClinicalRecords.jsx`, `src/components/ClinicalConsultationWorkspace.jsx`).
 
 ### Changed
 - Reduzido o trabalho inicial do Copilot e do sino de notificações, adiando consultas e cálculos até o uso real.

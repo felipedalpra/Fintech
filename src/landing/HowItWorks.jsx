@@ -3,7 +3,7 @@ const STEPS = [
     number: '01',
     title: 'Cadastre',
     text: 'Lance cirurgias, consultas e despesas em segundos. Sem contador, sem planilha paralela.',
-    color: '#67E8F9',
+    color: '#C5F24A',
     icon: (
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <line x1="12" y1="5" x2="12" y2="19"/>
@@ -31,7 +31,7 @@ const STEPS = [
     number: '03',
     title: 'Leia e decida',
     text: 'Caixa, margem, DRE e alertas em uma tela atualizada em tempo real. Decida com número, não com intuição.',
-    color: '#86EFAC',
+    color: '#3FB585',
     icon: (
       <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/>
@@ -45,11 +45,11 @@ export function HowItWorks() {
   return (
     <section style={{ padding:'14px 0 82px' }}>
       <div className="reveal" style={{ marginBottom:36 }}>
-        <div style={{ fontSize:12, color:'#67E8F9', fontWeight:700, textTransform:'uppercase', letterSpacing:'0.1em', marginBottom:10 }}>Como funciona</div>
-        <h2 style={{ margin:'0 0 10px', fontSize:'clamp(30px, 4vw, 48px)', lineHeight:1.04, letterSpacing:'-0.04em', color:'#F4FCFF', maxWidth:760 }}>
+        <div style={{ fontSize:12, color:'#C5F24A', fontWeight:700, textTransform:'uppercase', letterSpacing:'0.1em', marginBottom:10 }}>Como funciona</div>
+        <h2 style={{ margin:'0 0 10px', fontSize:'clamp(30px, 4vw, 48px)', lineHeight:1.04, letterSpacing:'-0.04em', color:'#F3F5EE', maxWidth:760 }}>
           Três passos para clareza financeira total
         </h2>
-        <p style={{ margin:0, color:'#A7C0CB', fontSize:16, lineHeight:1.6, maxWidth:560 }}>
+        <p style={{ margin:0, color:'#9CC2AE', fontSize:16, lineHeight:1.6, maxWidth:560 }}>
           Do primeiro lançamento ao painel de decisão em menos de uma semana.
         </p>
       </div>
@@ -99,7 +99,7 @@ export function HowItWorks() {
                   </div>
                   <div style={{ fontSize:13, fontWeight:900, color:`${step.color}90`, letterSpacing:'0.06em' }}>{step.number}</div>
                 </div>
-                <h3 style={{ margin:'0 0 10px', fontSize:22, fontWeight:900, color:'#F2FBFF', letterSpacing:'-0.03em' }}>{step.title}</h3>
+                <h3 style={{ margin:'0 0 10px', fontSize:22, fontWeight:900, color:'#F3F5EE', letterSpacing:'-0.03em' }}>{step.title}</h3>
                 <p style={{ margin:0, color:'#9BB5C1', fontSize:15, lineHeight:1.65 }}>{step.text}</p>
 
                 {index < STEPS.length - 1 && (

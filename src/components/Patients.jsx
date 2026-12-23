@@ -514,7 +514,7 @@ function PatientPhoto({ patient, ownerId }) {
         <button type="button" style={link} disabled={busy} onClick={() => fileRef.current?.click()}>{busy ? 'Enviando…' : (path ? 'Trocar' : '+ Foto')}</button>
         {path && !busy && <button type="button" style={{ ...link, color: C.textDim }} onClick={onRemove}>Remover</button>}
       </div>
-      {err && <span style={{ fontSize: 10, color: C.red || '#ef4444', maxWidth: 110, textAlign: 'center' }}>{err}</span>}
+      {err && <span style={{ fontSize: 10, color: C.red || '#D0683A', maxWidth: 110, textAlign: 'center' }}>{err}</span>}
     </div>
   )
 }

@@ -81,11 +81,9 @@ export function FAB({ currentPage }) {
         title="Lançamento rápido"
         style={{
           width: 52, height: 52, borderRadius: 16,
-          background: open
-            ? `linear-gradient(135deg, ${C.red}CC, ${C.red})`
-            : `linear-gradient(135deg, ${C.accent}, ${C.purple})`,
+          background: open ? C.red : '#C5F24A',
           border: 'none',
-          color: '#fff',
+          color: open ? '#F3F5EE' : '#073B2C',
           fontSize: 22,
           cursor: 'pointer',
           display: 'flex', alignItems: 'center', justifyContent: 'center',

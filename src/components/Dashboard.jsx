@@ -419,6 +419,9 @@ export function Dashboard({ data, saveError }) {
     <div className="dashboard-shell" style={{ display:'flex', flexDirection:'column', gap:24 }}>
 
       <div className="dashboard-hero">
+        <div className="dashboard-hero-media" aria-hidden="true">
+          <img src="/assets/brand/fotos/foto-maos.jpg" alt="" />
+        </div>
         <div>
           <span className="dashboard-eyebrow">Radar financeiro · {periodLabel || 'período selecionado'}</span>
           <h2>Visão geral da operação</h2>

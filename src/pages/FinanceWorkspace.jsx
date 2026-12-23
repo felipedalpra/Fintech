@@ -1098,7 +1098,7 @@ export function FinanceWorkspace() {
     `${summary.consultationsCompleted} consulta(s)`,
     'Acesso ao ERP: liberado',
   ]
-  // Sub-navegação = seções da área ativa, filtradas por permissão.
+  // Sub-navegação da área ativa, mantendo as abas de áreas na barra superior.
   const visibleSections = (activeArea?.sections ?? [])
     .map(section => ({ ...section, items: section.items.filter(item => canAccess(item.id)) }))
     .filter(section => section.items.length > 0)
@@ -1231,11 +1231,11 @@ export function FinanceWorkspace() {
   }
 
   return (
-    <div style={{ display:'flex', flexDirection:'column', minHeight:isInboxPage && isMobile ? 0 : '100vh', height:isInboxPage || !isMobile ? (isMobile ? 'calc(100dvh - 58px - env(safe-area-inset-bottom))' : '100dvh') : 'auto', background:C.bg }}>
+    <div className="surgi-app-shell" style={{ display:'flex', flexDirection:'column', minHeight:isInboxPage && isMobile ? 0 : '100vh', height:isInboxPage || !isMobile ? (isMobile ? 'calc(100dvh - 58px - env(safe-area-inset-bottom))' : '100dvh') : 'auto', background:C.bg }}>
       {isMobile && mobileNavOpen && <div onClick={() => setMobileNavOpen(false)} style={{ position:'fixed', inset:0, background:'rgba(0,0,0,0.56)', zIndex:30 }} />}
 
       {/* Barra de áreas (topo, full-width). No mobile vira uma faixa fina: só nome da área ativa + sino; a navegação entre áreas desce para a barra inferior, estilo iPhone. */}
-      <nav data-testid="area-bar" style={{ display:'flex', alignItems:'center', minWidth:0, padding:isMobile ? '8px 12px' : '8px 16px', borderBottom:`1px solid ${C.border}`, background:C.surface, overflow:'hidden', flexShrink:0, zIndex:isMobile ? 20 : 11 }}>
+      <nav className="surgi-area-bar" data-testid="area-bar" style={{ display:'flex', alignItems:'center', minWidth:0, padding:isMobile ? '8px 12px' : '8px 16px', borderBottom:`1px solid ${C.border}`, background:C.surface, overflow:'hidden', flexShrink:0, zIndex:isMobile ? 20 : 11 }}>
         <div style={{ minWidth:0, flex:1, display:'flex', alignItems:'center', gap:4, overflowX:isMobile ? 'visible' : 'auto', scrollbarWidth:'none' }}>
           {isMobile ? (
             <div style={{ display:'flex', alignItems:'center', gap:7, padding:'7px 2px', color:C.text, fontWeight:700, fontSize:14 }}>
@@ -1247,6 +1247,7 @@ export function FinanceWorkspace() {
             return (
               <button
                 key={area.id}
+                className={`surgi-area-tab${active ? ' is-active' : ''}`}
                 onClick={() => {
                   if (area.comingSoon) { navigate(`/app/${area.id}`); return }
                   const first = area.sections.flatMap(s => s.items).find(i => canAccess(i.id))
@@ -1263,6 +1264,21 @@ export function FinanceWorkspace() {
         </div>
         <div data-testid="notification-bell-dock" style={{ flex:'0 0 auto', display:'flex', alignItems:'center', gap:8, marginLeft:isMobile ? 8 : 14, paddingLeft:isMobile ? 8 : 14, background:C.surface, borderLeft:`1px solid ${C.border}` }}>
           {isInboxPage && !isMobile && <FeatureExportButton page={page} data={safeData} clinicName={clinicName} compact />}
+          <button
+            onClick={toggleTheme}
+            title={isLightMode ? 'Ativar modo escuro' : 'Ativar modo claro'}
+            aria-label={isLightMode ? 'Ativar modo escuro' : 'Ativar modo claro'}
+            aria-pressed={isLightMode}
+            className="surgi-global-control"
+          >{isLightMode ? '☾' : '☀'}</button>
+          <button
+            onClick={togglePresentationMode}
+            title={presentationMode ? 'Mostrar dados pessoais novamente' : 'Ocultar dados pessoais'}
+            aria-label={presentationMode ? 'Mostrar dados pessoais' : 'Ocultar dados pessoais'}
+            aria-pressed={presentationMode}
+            data-testid="presentation-toggle"
+            className={`surgi-global-control${presentationMode ? ' is-active' : ''}`}
+          ><EyeIcon off={presentationMode} size={16} /></button>
           <NotificationBell data={safeData} summary={summary} canFinance={canSeeFinancialIndicators} onNavigate={id => navigate(`/app/${id}`)} />
         </div>
       </nav>
@@ -1293,7 +1309,7 @@ export function FinanceWorkspace() {
 
       {/* Linha: sidebar (sub-nav da área ativa) + conteúdo */}
       <div style={{ display:'flex', flex:1, minHeight:0 }}>
-      <aside style={{ width:isMobile ? 272 : 250, background:C.surface, borderRight:`1px solid ${C.border}`, display:'flex', flexDirection:'column', position:isMobile ? 'fixed' : 'relative', left:isMobile ? 0 : 'auto', top:0, height:isMobile ? '100dvh' : '100%', overflow:'hidden', flexShrink:0, zIndex:isMobile ? 40 : 10, transform:isMobile ? (mobileNavOpen ? 'translateX(0)' : 'translateX(-100%)') : 'none', transition:'transform 0.25s ease', touchAction:isMobile ? 'pan-y' : 'auto', overscrollBehavior:'contain' }}>
+      <aside className="surgi-sidebar" style={{ width:isMobile ? 272 : 250, background:'#073B2C', borderRight:'1px solid #134636', display:'flex', flexDirection:'column', position:isMobile ? 'fixed' : 'relative', left:isMobile ? 0 : 'auto', top:0, height:isMobile ? '100dvh' : '100%', overflow:'hidden', flexShrink:0, zIndex:isMobile ? 40 : 10, transform:isMobile ? (mobileNavOpen ? 'translateX(0)' : 'translateX(-100%)') : 'none', transition:'transform 0.25s ease', touchAction:isMobile ? 'pan-y' : 'auto', overscrollBehavior:'contain' }}>
         <div style={{ padding:isMobile ? '24px 20px 18px' : (ultraCompactDesktop ? '10px 12px 8px' : '16px 14px 12px'), borderBottom:`1px solid ${C.border}`, display:'flex', justifyContent:'space-between', alignItems:'flex-start', gap:12 }}>
           <div>
             <BrandLogo size="sm" />
@@ -1302,7 +1318,7 @@ export function FinanceWorkspace() {
           {isMobile && <button onClick={() => setMobileNavOpen(false)} style={getIconButton()}>✕</button>}
         </div>
 
-        <div style={{ padding:isMobile ? '16px 20px' : (ultraCompactDesktop ? '7px 12px' : '10px 14px'), borderBottom:`1px solid ${C.border}`, background:C.accent+'08' }}>
+        <div className="surgi-sidebar__account" style={{ padding:isMobile ? '16px 20px' : (ultraCompactDesktop ? '7px 12px' : '10px 14px'), borderBottom:`1px solid ${C.border}`, background:C.accent+'08' }}>
           <div style={{ fontSize:10, color:C.textDim, textTransform:'uppercase', letterSpacing:'0.1em', marginBottom:4 }}>Conta ativa</div>
           <div style={{ fontSize:isMobile ? 14 : 13, fontWeight:700, color:C.text, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{presentationMode
             ? maskName(user.user_metadata?.name) || maskEmail(user.email)
@@ -1311,7 +1327,7 @@ export function FinanceWorkspace() {
           {isMobile && <div style={{ fontSize:10, color:C.textDim, marginTop:1 }}>{presentationMode ? maskEmail(user.email) : user.email}</div>}
         </div>
 
-        {canSeeFinancialIndicators && activeAreaId !== 'clinico' && <div style={{ padding:isMobile ? '16px 20px' : (ultraCompactDesktop ? '7px 12px' : '9px 14px'), borderBottom:`1px solid ${C.border}`, background:`linear-gradient(180deg, transparent, ${C.accent}0F)` }}>
+        {canSeeFinancialIndicators && activeAreaId !== 'clinico' && <div className="surgi-sidebar__summary" style={{ padding:isMobile ? '16px 20px' : (ultraCompactDesktop ? '7px 12px' : '9px 14px'), borderBottom:`1px solid ${C.border}`, background:`linear-gradient(180deg, transparent, ${C.accent}0F)` }}>
           <div style={{ fontSize:10, color:C.textDim, textTransform:'uppercase', letterSpacing:'0.1em', marginBottom:6 }}>Resumo rápido</div>
           <div style={{ display:'flex', flexDirection:'column', gap:ultraCompactDesktop ? 2 : 4 }}>
             <div>
@@ -1332,7 +1348,7 @@ export function FinanceWorkspace() {
           )}
         </div>}
 
-        <div data-testid="sub-nav" style={{ flex:1, overflowY:isMobile ? 'scroll' : (compactForShortHeight ? 'auto' : 'hidden'), padding:isMobile ? '14px 10px 18px' : (ultraCompactDesktop ? '6px' : '8px 8px 10px'), WebkitOverflowScrolling:'touch', overscrollBehavior:'contain', touchAction:'pan-y' }}>
+        <div className="surgi-sidebar__nav" data-testid="sub-nav" style={{ flex:1, overflowY:isMobile ? 'scroll' : (compactForShortHeight ? 'auto' : 'hidden'), padding:isMobile ? '14px 10px 18px' : (ultraCompactDesktop ? '6px' : '8px 8px 10px'), WebkitOverflowScrolling:'touch', overscrollBehavior:'contain', touchAction:'pan-y' }}>
           {activeAreaId === 'clinico' && (
             <button
               type="button"
@@ -1353,6 +1369,7 @@ export function FinanceWorkspace() {
                   return (
                     <button
                       key={item.id}
+                      className={`surgi-subnav-item${active ? ' is-active' : ''}`}
                       onClick={() => navigate(`/app/${item.id}`)}
                       style={{
                         display:'grid',
@@ -1394,6 +1411,7 @@ export function FinanceWorkspace() {
                     <button
                       key={item.id}
                       type="button"
+                      className={`surgi-subnav-item${active ? ' is-active' : ''}`}
                       onClick={() => { navigate(`/app/settings?tab=${item.id}`); if (isMobile) setMobileNavOpen(false) }}
                       style={{
                         display:'grid', gridTemplateColumns:isMobile ? '20px 1fr' : '16px 1fr', gap:isMobile ? 12 : (ultraCompactDesktop ? 7 : 9), alignItems:'start',
@@ -1412,12 +1430,22 @@ export function FinanceWorkspace() {
           )}
         </div>
 
-        <div style={{ padding:isMobile ? '12px 10px 14px' : (ultraCompactDesktop ? '6px' : '8px'), borderTop:`1px solid ${C.border}` }}>
+        <div className="surgi-sidebar__footer" style={{ padding:isMobile ? '12px 10px 14px' : (ultraCompactDesktop ? '6px' : '8px'), borderTop:`1px solid ${C.border}` }}>
           <button onClick={signOut} style={{ width:'100%', padding:isMobile ? '10px 14px' : (ultraCompactDesktop ? '6px 9px' : '8px 10px'), borderRadius:10, border:`1px solid ${C.border}`, background:'transparent', color:C.textDim, fontSize:12, cursor:'pointer', fontFamily:'inherit' }}>Sair da conta</button>
         </div>
       </aside>
 
-      <main data-page={page} style={{ flex:1, minWidth:0, minHeight:0, display:isInboxPage ? 'flex' : 'block', flexDirection:isInboxPage ? 'column' : undefined, overflow:isInboxPage || (isMobile && mobileNavOpen) ? 'hidden' : 'auto', pointerEvents:isMobile && mobileNavOpen ? 'none' : 'auto', padding:isInboxPage ? (isMobile ? '8px' : '12px') : (isMobile ? '20px 16px 84px' : '20px 22px 34px') }}>
+      <main className="surgi-main" data-page={page} style={{ flex:1, minWidth:0, minHeight:0, display:isInboxPage ? 'flex' : 'block', flexDirection:isInboxPage ? 'column' : undefined, overflow:isInboxPage || (isMobile && mobileNavOpen) ? 'hidden' : 'auto', pointerEvents:isMobile && mobileNavOpen ? 'none' : 'auto', padding:isInboxPage ? (isMobile ? '8px' : '12px') : (isMobile ? '20px 16px 84px' : '20px 34px 44px') }}>
+        {!isInboxPage && (
+          <div className="surgi-command-bar">
+            <button type="button" onClick={() => setQuickSearchOpen(true)} aria-label="Buscar paciente, cirurgia ou lançamento">
+              <span aria-hidden="true">⌕</span>
+              <span>Buscar paciente, cirurgia ou lançamento</span>
+              <kbd>⌘ K</kbd>
+            </button>
+            <div className="surgi-command-bar__spacer" />
+          </div>
+        )}
         {(saveStatus === 'blocked' || saveStatus === 'error') && (
           <div role="alert" style={{ marginBottom:16, borderRadius:12, padding:'12px 16px', background:`${C.red}1a`, border:`1px solid ${C.red}`, color:C.red, display:'flex', alignItems:'center', gap:12, flexWrap:'wrap' }}>
             <span style={{ fontSize:18 }}>⚠️</span>
@@ -1446,53 +1474,6 @@ export function FinanceWorkspace() {
             </div>
             <div style={{ display:'flex', gap:8, flexWrap:'wrap', alignItems:'center' }}>
               <FeatureExportButton page={page} data={safeData} clinicName={clinicName} compact={isMobile} />
-              <button
-                onClick={toggleTheme}
-                title={isLightMode ? 'Ativar modo escuro' : 'Ativar modo claro'}
-                aria-label={isLightMode ? 'Ativar modo escuro' : 'Ativar modo claro'}
-                aria-pressed={isLightMode}
-                style={{
-                  ...getChipButton(),
-                  width:34,
-                  height:34,
-                  padding:0,
-                  borderRadius:999,
-                  border:`1px solid ${isLightMode ? C.accent : C.border}`,
-                  background:isLightMode ? `${C.accent}1F` : 'transparent',
-                  color:isLightMode ? C.accent : C.textSub,
-                  display:'grid',
-                  placeItems:'center',
-                  fontSize:15,
-                }}
-              >
-                {isLightMode ? '☾' : '☀'}
-              </button>
-              {/* Modo apresentacao: esconde dado pessoal da tela para gravar video ou
-                  demonstrar a plataforma. So exibicao -- nada e alterado no banco. */}
-              <button
-                onClick={togglePresentationMode}
-                title={presentationMode
-                  ? 'Mostrar dados pessoais novamente'
-                  : 'Ocultar dados pessoais (nomes, e-mails, telefones e valores) para gravar ou apresentar'}
-                aria-label={presentationMode ? 'Mostrar dados pessoais' : 'Ocultar dados pessoais'}
-                aria-pressed={presentationMode}
-                data-testid="presentation-toggle"
-                style={{
-                  ...getChipButton(),
-                  width:34,
-                  height:34,
-                  padding:0,
-                  borderRadius:999,
-                  border:`1px solid ${presentationMode ? C.accent : C.border}`,
-                  background:presentationMode ? `${C.accent}1F` : 'transparent',
-                  color:presentationMode ? C.accent : C.textSub,
-                  display:'grid',
-                  placeItems:'center',
-                  fontSize:15,
-                }}
-              >
-                <EyeIcon off={presentationMode} size={16} />
-              </button>
               {/* Quick search chip */}
               <button
                 onClick={() => setQuickSearchOpen(true)}

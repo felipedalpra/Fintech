@@ -1,49 +1,19 @@
 const palettes = {
   dark: {
-    bg:'#070B12',
-    surface:'#0D1220',
-    card:'#111827',
-    cardHover:'#141D2E',
-    // Bordas e texto apagado recalibrados para contraste real contra o card (eram 1.16:1 e
-    // 2.34:1 — quase invisíveis); matiz mantido, só claridade/saturação mudaram.
-    border:'#4B5D64',
-    borderBright:'#567681',
-    accent:'#3A81F5',
-    accentLight:'#60A5FA',
-    // green/yellow/cyan recalibrados para a faixa de luminosidade legível em fundo escuro
-    // (estavam claros/lavados demais) e o amarelo ganhou mais distância do vermelho, que
-    // antes ficavam fáceis de confundir lado a lado.
-    green:'#00A66F',
-    red:'#F14545',
-    yellow:'#C38000',
-    purple:'#956BFE',
-    cyan:'#00A1C0',
-    text:'#F1F5F9',
-    textSub:'#94A3B8',
-    textDim:'#667B83',
-    glass:'rgba(255,255,255,0.03)',
+    bg:'#04231A', surface:'#072E22', card:'#0C3A2C', cardHover:'#134636',
+    border:'#134636', borderBright:'#3E8A6C', accent:'#A6CDB6', accentLight:'#BAD8C6',
+    onAction:'#073B2C', green:'#7EDB98', result:'#D4F572', red:'#F07070', yellow:'#E8A23A',
+    purple:'#A97BD0', cyan:'#BAD8C6', text:'#EEF3EC', textSub:'#9FB3A8', textDim:'#7A8E84',
+    action:'#A6CDB6', link:'#BAD8C6', focus:'#BAD8C6', highlight:'#D4F572',
+    glass:'rgba(243,245,238,0.08)',
   },
   light: {
-    bg:'#E9EEF5',
-    surface:'#F1F5FA',
-    card:'#F7FAFE',
-    cardHover:'#EDF3FA',
-    // Mesma recalibração do modo escuro: bordas mais perceptíveis contra o card.
-    border:'#9BAAAF',
-    borderBright:'#7E929A',
-    accent:'#0047B6',
-    accentLight:'#1D4ED8',
-    // green/cyan ganharam saturação (liam cinza antes) e o amarelo foi reequilibrado para
-    // não se confundir com o vermelho — mesmos matizes, só a dosagem de cor mudou.
-    green:'#007A46',
-    red:'#BD0018',
-    yellow:'#C36F00',
-    purple:'#6E3ECF',
-    cyan:'#007098',
-    text:'#0B1A2B',
-    textSub:'#31465E',
-    textDim:'#5A7088',
-    glass:'rgba(248,251,255,0.72)',
+    bg:'#F3F5EE', surface:'#FFFFFF', card:'#FFFFFF', cardHover:'#E8EDE3',
+    border:'#D8E0D4', borderBright:'#A6CDB6', accent:'#0F5A45', accentLight:'#0B4A39',
+    onAction:'#FFFFFF', green:'#1F7A3E', result:'#4A6A00', red:'#C53B3B', yellow:'#A8610F',
+    purple:'#8A4FA8', cyan:'#0F5A45', text:'#073B2C', textSub:'#5B6B63', textDim:'#7A8E84',
+    action:'#0F5A45', link:'#0B4A39', focus:'#A6CDB6', highlight:'#4A6A00',
+    glass:'rgba(232,237,227,0.78)',
   },
 }
 

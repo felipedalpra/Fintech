@@ -14,11 +14,11 @@ import { resolveStages, stageProbFractions } from '../lib/crmStages.js'
 
 // Ordem e cor das etapas do funil de conversão (follow_up é pós-venda, fica fora).
 const STAGE_META = [
-  { key: 'primeiro_contato', label: 'Primeiro contato', color: '#94a3b8' },
-  { key: 'consulta_agendada', label: 'Consulta', color: '#6366f1' },
+  { key: 'primeiro_contato', label: 'Primeiro contato', color: '#9CC2AE' },
+  { key: 'consulta_agendada', label: 'Consulta', color: '#A97BD0' },
   { key: 'consultado', label: 'Exames solicitados', color: '#0ea5e9' },
-  { key: 'orcamento_enviado', label: 'Orçamento', color: '#f59e0b' },
-  { key: 'reserva_paga', label: 'Reserva paga / cirurgia agendada', color: '#10b981' },
+  { key: 'orcamento_enviado', label: 'Orçamento', color: '#B08A14' },
+  { key: 'reserva_paga', label: 'Reserva paga / cirurgia agendada', color: '#3FB585' },
   { key: 'exames_prontos', label: 'Exames prontos', color: '#84cc16' },
   { key: 'encaminhado_nutrologia', label: 'Encaminhado para Nutrologia', color: '#06b6d4' },
   { key: 'cirurgia_marcada', label: 'Pré-operatório agendado', color: '#14b8a6' },
@@ -130,7 +130,7 @@ export function CrmDashboard() {
   const losses = useMemo(() => lossReasons(opps), [opps])
 
   if (loading) return <div style={{ color: C.textSub, fontSize: 14, padding: '40px 0', textAlign: 'center' }}>Carregando painel…</div>
-  if (error) return <div style={{ color: C.red || '#ef4444', fontSize: 14, padding: 24 }}>Erro: {error}</div>
+  if (error) return <div style={{ color: C.red || '#D0683A', fontSize: 14, padding: 24 }}>Erro: {error}</div>
 
   const seg = active => ({ padding: '7px 13px', borderRadius: 8, border: 'none', background: active ? C.card : 'transparent', color: active ? C.accent : C.textSub, fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' })
   const panel = { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 18 }
@@ -157,13 +157,13 @@ export function CrmDashboard() {
         {/* KPIs */}
         <div className="crm-kpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, marginBottom: 16 }}>
           <Kpi label="Leads no período" value={kpis.leads} />
-          <Kpi label="Taxa de conversão" value={pct(kpis.convRate)} color={C.green || '#10B981'} />
+          <Kpi label="Taxa de conversão" value={pct(kpis.convRate)} color={C.green || '#3FB585'} />
           <Kpi label="Pipeline ponderado" value={fmtBRL(pipeline.total)} color={C.accent} note={`${pipeline.count} oportunidades abertas`} />
           <Kpi label="Ticket médio (ganho)" value={fmtBRL(kpis.avgTicket)} />
-          <Kpi label="Ganhos · Perdidos" value={<span>{kpis.won} · <span style={{ color: C.red || '#EF4444' }}>{kpis.lost}</span></span>} />
-          <Kpi label="1ª resposta média" value={sla.avg == null ? '—' : `${sla.avg} min`} color={C.green || '#10B981'} note="em horário comercial" />
+          <Kpi label="Ganhos · Perdidos" value={<span>{kpis.won} · <span style={{ color: C.red || '#D0683A' }}>{kpis.lost}</span></span>} />
+          <Kpi label="1ª resposta média" value={sla.avg == null ? '—' : `${sla.avg} min`} color={C.green || '#3FB585'} note="em horário comercial" />
           <Kpi label={`Dentro do SLA (${SLA_CONFIG.targetMin} min)`} value={pct(sla.withinPct)} note="dos leads respondidos" />
-          <Kpi label="Aguardando 1ª resposta" value={<span>{sla.waiting}{sla.late > 0 && <span style={{ color: C.red || '#EF4444' }}> · {sla.late} atrasado{sla.late > 1 ? 's' : ''}</span>}</span>} color={sla.late > 0 ? (C.yellow || '#F59E0B') : undefined} />
+          <Kpi label="Aguardando 1ª resposta" value={<span>{sla.waiting}{sla.late > 0 && <span style={{ color: C.red || '#D0683A' }}> · {sla.late} atrasado{sla.late > 1 ? 's' : ''}</span>}</span>} color={sla.late > 0 ? (C.yellow || '#B08A14') : undefined} />
         </div>
 
         {/* Funil + Origem */}
@@ -188,7 +188,7 @@ export function CrmDashboard() {
           <div className="crm-panel" style={panel}>
             <h3 style={h3}>Leads por origem</h3><div style={sub}>De onde vêm e quanto cada origem converte.</div>
             {sources.length === 0 ? <Dim>Sem origens registradas.</Dim> : sources.map(s => (
-              <BarRow key={s.source} label={s.source} frac={s.total / maxSource} color={C.purple || '#8B5CF6'}
+              <BarRow key={s.source} label={s.source} frac={s.total / maxSource} color={C.purple || '#A97BD0'}
                 value={`${s.total} · ${pct(s.conv)}`} />
             ))}
             <div style={{ fontSize: 11, color: C.textDim, marginTop: 4 }}>o 2º número = conversão daquela origem</div>
@@ -202,7 +202,7 @@ export function CrmDashboard() {
             {responsibles.length === 0 ? <Dim>Sem responsáveis atribuídos.</Dim> : responsibles.map(r => {
               const label = r.userId === 'none' ? 'Sem responsável' : (memberLabel[r.userId] || r.userId)
               return <BarRow key={r.userId} avatarLabel={r.userId === 'none' ? null : label} label={label} frac={r.total / maxResp}
-                color={C.green || '#10B981'} value={`${r.won}/${r.total} · ${pct(r.conv)}`} />
+                color={C.green || '#3FB585'} value={`${r.won}/${r.total} · ${pct(r.conv)}`} />
             })}
           </div>
 
@@ -212,7 +212,7 @@ export function CrmDashboard() {
               const d = times[s]
               const slow = d >= 7
               return <BarRow key={s} label={STAGE_LABEL[s] || s} frac={d / maxTime}
-                color={slow ? (C.yellow || '#F59E0B') : C.accent} value={`${d.toFixed(1)} d${slow ? ' ⚠' : ''}`} />
+                color={slow ? (C.yellow || '#B08A14') : C.accent} value={`${d.toFixed(1)} d${slow ? ' ⚠' : ''}`} />
             })}
           </div>
         </div>
@@ -223,7 +223,7 @@ export function CrmDashboard() {
           {losses.length === 0 ? <Dim>Nenhuma perda registrada no período. 🎉</Dim> : (
             <div>
               {losses.map((l, i) => {
-                const c = [C.red || '#EF4444', C.yellow || '#F59E0B', C.purple || '#8B5CF6', C.cyan || '#06B6D4', C.textDim][i % 5]
+                const c = [C.red || '#D0683A', C.yellow || '#B08A14', C.purple || '#A97BD0', C.cyan || '#06B6D4', C.textDim][i % 5]
                 return <BarRow key={l.reason} label={l.reason} frac={l.count / (losses[0]?.count || 1)} color={c} value={String(l.count)} />
               })}
             </div>

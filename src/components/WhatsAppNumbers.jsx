@@ -313,13 +313,13 @@ export function WhatsAppNumbers({ canManageAll = true }) {
     label: { fontSize: 14, fontWeight: 700, color: C.text },
     phone: { fontSize: 12, color: C.textSub },
     hook: { fontSize: 11, color: C.textDim, wordBreak: 'break-all', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, padding: '6px 8px', flex: 1, minWidth: 220 },
-    tagOn: { fontSize: 10, fontWeight: 700, color: '#10b981', border: '1px solid #10b98155', borderRadius: 6, padding: '2px 7px' },
+    tagOn: { fontSize: 10, fontWeight: 700, color: '#3FB585', border: '1px solid #3FB58555', borderRadius: 6, padding: '2px 7px' },
     tagOff: { fontSize: 10, fontWeight: 700, color: C.textDim, border: `1px solid ${C.border}`, borderRadius: 6, padding: '2px 7px' },
     linkBtn: { background: 'none', border: 'none', color: C.accent, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', padding: 0 },
     assign: { fontSize: 12, padding: '5px 8px', borderRadius: 8, border: `1px solid ${C.border}`, background: C.surface, color: C.text, fontFamily: 'inherit' },
-    unassignedTag: { fontSize: 10, fontWeight: 700, color: C.yellow || '#f59e0b', border: `1px solid ${(C.yellow || '#f59e0b')}55`, borderRadius: 6, padding: '2px 7px' },
-    connectionOk: { fontSize: 10, fontWeight: 700, color: '#10b981', border: '1px solid #10b98155', borderRadius: 6, padding: '2px 7px' },
-    connectionError: { fontSize: 10, fontWeight: 700, color: C.red || '#ef4444', border: `1px solid ${(C.red || '#ef4444')}55`, borderRadius: 6, padding: '2px 7px' },
+    unassignedTag: { fontSize: 10, fontWeight: 700, color: C.yellow || '#B08A14', border: `1px solid ${(C.yellow || '#B08A14')}55`, borderRadius: 6, padding: '2px 7px' },
+    connectionOk: { fontSize: 10, fontWeight: 700, color: '#3FB585', border: '1px solid #3FB58555', borderRadius: 6, padding: '2px 7px' },
+    connectionError: { fontSize: 10, fontWeight: 700, color: C.red || '#D0683A', border: `1px solid ${(C.red || '#D0683A')}55`, borderRadius: 6, padding: '2px 7px' },
     editor: { padding: 12, borderRadius: 10, border: `1px solid ${C.border}`, background: C.surface, display: 'flex', flexDirection: 'column', gap: 10 },
     providerTag: { fontSize: 10, fontWeight: 700, color: C.accent, border: `1px solid ${C.accent}55`, borderRadius: 6, padding: '2px 7px' },
     qrBox: { margin: '14px 0', padding: 16, borderRadius: 12, border: `1px solid ${C.border}`, background: C.surface, display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' },
@@ -343,7 +343,7 @@ export function WhatsAppNumbers({ canManageAll = true }) {
           : 'Gerencie somente o número de WhatsApp atribuído à sua conta. Para conectar, reconectar ou remover este número, use os controles abaixo.'}
       </p>
 
-      {msg && <p style={{ fontSize: 12, color: msg.type === 'error' ? (C.red || '#ef4444') : '#10b981', margin: '0 0 12px' }}>{msg.text}</p>}
+      {msg && <p style={{ fontSize: 12, color: msg.type === 'error' ? (C.red || '#D0683A') : '#3FB585', margin: '0 0 12px' }}>{msg.text}</p>}
 
       {qrCode && (
         <div style={s.qrBox} data-testid="evolution-qrcode">

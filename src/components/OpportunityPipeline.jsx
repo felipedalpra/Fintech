@@ -199,7 +199,7 @@ function OpportunityCard({ opp, extras, currentStage, allStages, memberLabel, me
     tags: { display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 10 },
     tag: { display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 10.5, fontWeight: 600, color: C.textSub, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 6, padding: '2px 7px' },
     foot: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 10, borderTop: `1px solid ${C.border}` },
-    days: { display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 600, color: staleDays ? (C.yellow || '#f59e0b') : C.textSub },
+    days: { display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 600, color: staleDays ? (C.yellow || '#B08A14') : C.textSub },
     wa: { width: 30, height: 30, borderRadius: 9, border: 'none', display: 'grid', placeItems: 'center', color: '#fff', background: hasPhone ? '#25D366' : C.surface, boxShadow: hasPhone ? '0 3px 9px -3px #25D36688' : 'none', cursor: hasPhone ? 'pointer' : 'not-allowed', flexShrink: 0 },
   }
 
@@ -234,8 +234,8 @@ function OpportunityCard({ opp, extras, currentStage, allStages, memberLabel, me
       {currentStage.key === 'primeiro_contato' && sla.state !== 'na' && (() => {
         const cfg = {
           ok: { bg: C.accent, label: `Responder em ${sla.minutes} min`, warn: false },
-          late: { bg: C.red || '#EF4444', label: `Sem resposta há ${sla.minutes} min`, warn: true },
-          respondido: { bg: C.green || '#10B981', label: `Respondido em ${sla.minutes} min`, warn: false },
+          late: { bg: C.red || '#D0683A', label: `Sem resposta há ${sla.minutes} min`, warn: true },
+          respondido: { bg: C.green || '#3FB585', label: `Respondido em ${sla.minutes} min`, warn: false },
         }[sla.state]
         return (
           <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginBottom: 9, padding: '5px 9px', borderRadius: 8, fontSize: 11.5, fontWeight: 700, color: cfg.bg, background: cfg.bg + '22' }}>
@@ -248,12 +248,12 @@ function OpportunityCard({ opp, extras, currentStage, allStages, memberLabel, me
           {procName && <span style={s.tag}>{procName}</span>}
           {opp.next_action_due && (
             <span data-testid="kanban-followup" title={opp.next_action ? `Próxima ação: ${opp.next_action}` : 'Próximo follow-up'}
-              style={{ ...s.tag, color: dueOverdue ? (C.red || '#ef4444') : C.textSub, borderColor: dueOverdue ? (C.red || '#ef4444') + '66' : C.border }}>
+              style={{ ...s.tag, color: dueOverdue ? (C.red || '#D0683A') : C.textSub, borderColor: dueOverdue ? (C.red || '#D0683A') + '66' : C.border }}>
               <Ico d={ICON.clock} size={11} />{dueOverdue ? 'Atrasado · ' : ''}{fmtDay(opp.next_action_due)}
             </span>
           )}
           {overdueTaskCount > 0 && (
-            <span style={{ ...s.tag, color: C.red || '#ef4444', borderColor: (C.red || '#ef4444') + '66' }}>
+            <span style={{ ...s.tag, color: C.red || '#D0683A', borderColor: (C.red || '#D0683A') + '66' }}>
               <Ico d={ICON.warn} size={11} />{overdueTaskCount} {overdueTaskCount === 1 ? 'tarefa atrasada' : 'tarefas atrasadas'}
             </span>
           )}
@@ -317,7 +317,7 @@ export function SuggestionBox({ opp, disabled, stages = [], onAccept, onReject }
   const pct = opp.suggested_confidence != null ? Math.round(Number(opp.suggested_confidence) * 100) : null
   const label = stages.find(stage => stage.key === opp.suggested_stage)?.label || opp.suggested_stage
   const s = {
-    box: { background: `linear-gradient(135deg, ${C.accent}1f, ${(C.purple || '#8B5CF6')}18)`, border: `1px solid ${C.accent}55`, borderRadius: 11, padding: '9px 10px', marginBottom: 10 },
+    box: { background: `linear-gradient(135deg, ${C.accent}1f, ${(C.purple || '#A97BD0')}18)`, border: `1px solid ${C.accent}55`, borderRadius: 11, padding: '9px 10px', marginBottom: 10 },
     head: { display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, fontWeight: 800, color: C.accent, marginBottom: 3 },
     reason: { fontSize: 11.5, color: C.textSub, marginBottom: 9, lineHeight: 1.4, fontStyle: 'italic' },
     row: { display: 'flex', gap: 7 },

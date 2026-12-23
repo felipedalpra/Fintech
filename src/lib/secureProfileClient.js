@@ -26,6 +26,10 @@ export async function fetchSecureProfile() {
   return authFetch('/api/secure-profile?action=get')
 }
 
+export async function fetchClinicalOwnerProfile() {
+  return authFetch('/api/secure-profile?action=owner-profile')
+}
+
 export async function saveSecureProfile(profile) {
   return authFetch('/api/secure-profile?action=save', { profile })
 }

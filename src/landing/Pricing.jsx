@@ -6,8 +6,8 @@ export function Pricing() {
   return (
     <section style={{ padding:'12px 0 82px' }}>
       <div className="reveal" style={{ marginBottom:20 }}>
-        <div style={{ fontSize:12, color:'#FDE68A', fontWeight:700, textTransform:'uppercase', letterSpacing:'0.1em', marginBottom:10 }}>Planos</div>
-        <h2 style={{ margin:'0 0 8px', fontSize:'clamp(30px, 4vw, 48px)', lineHeight:1.04, letterSpacing:'-0.04em', color:'#F3FBFF' }}>
+        <div style={{ fontSize:12, color:'#C5F24A', fontWeight:700, textTransform:'uppercase', letterSpacing:'0.1em', marginBottom:10 }}>Planos</div>
+        <h2 style={{ margin:'0 0 8px', fontSize:'clamp(30px, 4vw, 48px)', lineHeight:1.04, letterSpacing:'-0.04em', color:'#F3F5EE' }}>
           Um plano único, sem letras miúdas
         </h2>
         <p style={{ margin:0, color:'#A8C1CC', fontSize:16, lineHeight:1.65, maxWidth:720 }}>
@@ -35,10 +35,10 @@ export function Pricing() {
               {cycle.badge && <div style={{ display:'inline-flex', padding:'5px 10px', borderRadius:999, background:'rgba(255,255,255,0.12)', color:'#D8F3FF', fontSize:11, fontWeight:800, textTransform:'uppercase', letterSpacing:'0.08em' }}>{cycle.badge}</div>}
             </div>
 
-            <div style={{ color:'#F2FBFF', fontSize:20, fontWeight:800, marginBottom:6, whiteSpace:'nowrap' }}>{cycle.label}</div>
+            <div style={{ color:'#F3F5EE', fontSize:20, fontWeight:800, marginBottom:6, whiteSpace:'nowrap' }}>{cycle.label}</div>
             <div style={{ display:'flex', alignItems:'baseline', gap:4, marginBottom:6, flexWrap:'nowrap' }}>
-              <span style={{ fontSize:34, fontWeight:900, color:'#F4FCFF', letterSpacing:'-0.03em', whiteSpace:'nowrap' }}>{cycle.headline}</span>
-              <span style={{ color:'#8CA6B2', fontSize:13, whiteSpace:'nowrap' }}>{cycle.periodLabel}</span>
+              <span style={{ fontSize:34, fontWeight:900, color:'#F3F5EE', letterSpacing:'-0.03em', whiteSpace:'nowrap' }}>{cycle.headline}</span>
+              <span style={{ color:'#9CC2AE', fontSize:13, whiteSpace:'nowrap' }}>{cycle.periodLabel}</span>
             </div>
 
             <p style={{ margin:'0 0 8px', color:'#D1E6EF', fontSize:13, fontWeight:700, whiteSpace:'nowrap' }}>
@@ -47,7 +47,7 @@ export function Pricing() {
             <p style={{ margin:'0 0 12px', color:'#A4BCC7', fontSize:14, lineHeight:1.5, minHeight:42 }}>
               {cycle.note}
             </p>
-            <p style={{ margin:'0 0 16px', color:'#86EFAC', fontSize:12, fontWeight:800 }}>Acesso ao ERP liberado após confirmar o e-mail.</p>
+            <p style={{ margin:'0 0 16px', color:'#3FB585', fontSize:12, fontWeight:800 }}>Acesso ao ERP liberado após confirmar o e-mail.</p>
 
             <Link to={buildCheckoutUrl(cycle.id)} style={{ textDecoration:'none', display:'block', marginTop:'auto' }}>
               <Btn variant={index === 0 ? 'primary' : 'ghost'} style={{ width:'100%', justifyContent:'center', display:'inline-flex', padding:'12px 16px' }}>

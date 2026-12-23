@@ -3,6 +3,8 @@
 }
 
 .dashboard-hero {
+  position: relative;
+  min-height: 300px;
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
@@ -10,12 +12,15 @@
   padding: 26px 28px;
   border: 1px solid color-mix(in srgb, var(--dashboard-accent, #3a81f5) 42%, transparent);
   border-radius: 22px;
-  background:
-    radial-gradient(circle at 88% 18%, color-mix(in srgb, #00a1c0 20%, transparent), transparent 30%),
-    linear-gradient(120deg, rgba(58, 129, 245, .16), rgba(13, 18, 32, .72) 52%, rgba(0, 166, 111, .08));
+  background: #0F5A45;
   box-shadow: 0 18px 55px rgba(0, 0, 0, .24), inset 0 1px 0 rgba(255,255,255,.05);
   overflow: hidden;
 }
+
+.dashboard-hero-media { position:absolute; inset:0; overflow:hidden; border-radius:inherit; pointer-events:none; }
+.dashboard-hero-media::after { content:''; position:absolute; inset:0; background:rgba(7,59,44,.78); }
+.dashboard-hero-media img { width:100%; height:100%; display:block; object-fit:cover; object-position:center 58%; filter:saturate(.72) contrast(.94); }
+.dashboard-hero > div:not(.dashboard-hero-media) { position:relative; z-index:1; }
 
 .dashboard-hero::after {
   content: '';
@@ -25,14 +30,14 @@
   right: 23%;
   top: -120px;
   border-radius: 50%;
-  border: 1px solid rgba(96, 165, 250, .22);
-  box-shadow: 0 0 0 18px rgba(96, 165, 250, .04), 0 0 0 36px rgba(96, 165, 250, .025);
+  border: 1px solid rgba(205, 227, 213, .18);
+  box-shadow: 0 0 0 18px rgba(205, 227, 213, .04), 0 0 0 36px rgba(205, 227, 213, .025);
   pointer-events: none;
 }
 
 .dashboard-eyebrow {
   display: block;
-  color: var(--dashboard-text-sub, #94a3b8);
+  color: var(--dashboard-text-sub, #9CC2AE);
   font-size: 10px;
   font-weight: 800;
   letter-spacing: .14em;
@@ -42,28 +47,28 @@
 
 .dashboard-hero h2 {
   margin: 7px 0 5px;
-  color: var(--dashboard-text, #f1f5f9);
+  color: var(--dashboard-text, #F3F5EE);
   font-size: clamp(24px, 3vw, 36px);
   letter-spacing: -.045em;
 }
 
 .dashboard-hero p {
   margin: 0;
-  color: var(--dashboard-text-sub, #94a3b8);
+  color: var(--dashboard-text-sub, #9CC2AE);
   font-size: 13px;
 }
 
 .dashboard-hero-number {
   min-width: 210px;
   padding-left: 24px;
-  border-left: 1px solid rgba(148, 163, 184, .25);
+  border-left: 1px solid rgba(205, 227, 213, .28);
   text-align: right;
 }
 
 .dashboard-hero-number span,
 .dashboard-hero-number small {
   display: block;
-  color: var(--dashboard-text-sub, #94a3b8);
+  color: var(--dashboard-text-sub, #9CC2AE);
   font-size: 11px;
 }
 
@@ -102,7 +107,7 @@
 
 .dashboard-card-heading h3 {
   margin: 5px 0 0;
-  color: var(--dashboard-text, #f1f5f9);
+  color: var(--dashboard-text, #F3F5EE);
   font-size: 18px;
   letter-spacing: -.025em;
 }
@@ -124,8 +129,8 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #00c68a;
-  box-shadow: 0 0 10px #00c68a;
+  background: #3FB585;
+  box-shadow: 0 0 10px #3FB585;
 }
 
 .dashboard-card-icon {
@@ -135,7 +140,7 @@
   place-items: center;
   border: 1px solid rgba(58, 129, 245, .4);
   border-radius: 9px;
-  color: #60a5fa;
+  color: #3FB585;
   font-weight: 800;
 }
 
@@ -168,7 +173,7 @@
 }
 
 .dashboard-chart-line.revenue { stroke: #00c6a7; }
-.dashboard-chart-line.expense { stroke: #ff5b68; stroke-width: 2.5; }
+.dashboard-chart-line.expense { stroke: #D0683A; stroke-width: 2.5; }
 
 .dashboard-chart-dot {
   stroke-width: 2;
@@ -176,8 +181,8 @@
   transition: r .16s ease;
 }
 
-.dashboard-chart-dot.revenue-dot { fill: #07131a; stroke: #00c6a7; }
-.dashboard-chart-dot.expense-dot { fill: #07131a; stroke: #ff5b68; }
+.dashboard-chart-dot.revenue-dot { fill: #04231A; stroke: #00c6a7; }
+.dashboard-chart-dot.expense-dot { fill: #04231A; stroke: #D0683A; }
 .dashboard-chart-guide { stroke: rgba(255,255,255,.35); stroke-dasharray: 4 5; }
 .dashboard-chart-label { fill: #718596; font-size: 12px; text-transform: capitalize; }
 
@@ -190,7 +195,7 @@
   border-radius: 10px;
   background: rgba(7, 11, 18, .94);
   box-shadow: 0 10px 25px rgba(0,0,0,.35);
-  color: #dbeafe;
+  color: #CDE3D5;
   font-size: 11px;
   backdrop-filter: blur(12px);
 }
@@ -208,20 +213,111 @@
 .dashboard-tooltip-dot.revenue,
 .dashboard-chart-legend i.revenue { background: #00c6a7; }
 .dashboard-tooltip-dot.expense,
-.dashboard-chart-legend i.expense { background: #ff5b68; }
+.dashboard-chart-legend i.expense { background: #D0683A; }
 
 .dashboard-chart-legend {
   display: flex;
   align-items: center;
   gap: 18px;
   margin-top: 2px;
-  color: var(--dashboard-text-sub, #94a3b8);
+  color: var(--dashboard-text-sub, #9CC2AE);
   font-size: 11px;
 }
 
 .dashboard-chart-legend span { display: inline-flex; align-items: center; }
-.dashboard-chart-hint { margin-left: auto; color: var(--dashboard-text-dim, #667b83); }
-.dashboard-chart-empty { display: grid; min-height: 250px; place-items: center; color: var(--dashboard-text-dim, #667b83); font-size: 13px; text-align: center; }
+.dashboard-chart-hint { margin-left: auto; color: var(--dashboard-text-dim, #9CC2AE); }
+.dashboard-chart-empty { display: grid; min-height: 250px; place-items: center; color: var(--dashboard-text-dim, #9CC2AE); font-size: 13px; text-align: center; }
+
+/* O dashboard usa alguns efeitos visuais que foram desenhados para o fundo escuro.
+   No tema claro, eles viravam um bloco escuro e o tooltip/legendas perdiam contraste.
+   Estes tokens mantêm a mesma hierarquia visual sem transportar cores do tema anterior. */
+html[data-theme='light'] .dashboard-hero {
+  border-color: #0F5A45;
+  background: #0F5A45;
+  box-shadow: 0 14px 36px rgba(15, 23, 42, .08), inset 0 1px 0 rgba(255,255,255,.8);
+}
+
+html[data-theme='light'] .dashboard-eyebrow,
+html[data-theme='light'] .dashboard-hero p,
+html[data-theme='light'] .dashboard-hero-number span,
+html[data-theme='light'] .dashboard-hero-number small,
+html[data-theme='light'] .dashboard-card-heading h3 {
+  color: #315C4B;
+}
+
+html[data-theme='light'] .dashboard-hero h2 {
+  color: #0b1a2b;
+}
+
+html[data-theme='light'] .dashboard-hero-number {
+  border-left-color: rgba(49, 70, 94, .25);
+}
+
+html[data-theme='light'] .dashboard-live-pill {
+  border-color: rgba(0, 122, 70, .3);
+  color: #00643b;
+}
+
+html[data-theme='light'] .dashboard-live-pill i {
+  background: #007a46;
+  box-shadow: 0 0 8px rgba(0, 122, 70, .35);
+}
+
+html[data-theme='light'] .dashboard-chart-grid {
+  stroke: rgba(49, 70, 94, .18);
+}
+
+html[data-theme='light'] .dashboard-chart-line.revenue {
+  stroke: #007098;
+}
+
+html[data-theme='light'] .dashboard-chart-line.expense {
+  stroke: #bd0018;
+}
+
+html[data-theme='light'] .dashboard-chart-dot.revenue-dot {
+  fill: #F3F5EE;
+  stroke: #007098;
+}
+
+html[data-theme='light'] .dashboard-chart-dot.expense-dot {
+  fill: #F3F5EE;
+  stroke: #bd0018;
+}
+
+html[data-theme='light'] .dashboard-chart-guide {
+  stroke: rgba(49, 70, 94, .42);
+}
+
+html[data-theme='light'] .dashboard-chart-label {
+  fill: #315C4B;
+}
+
+html[data-theme='light'] .dashboard-chart-tooltip {
+  border-color: rgba(0, 71, 182, .32);
+  background: rgba(247, 250, 254, .98);
+  box-shadow: 0 10px 25px rgba(15, 23, 42, .16);
+  color: #315C4B;
+}
+
+html[data-theme='light'] .dashboard-chart-tooltip strong {
+  color: #0b1a2b;
+}
+
+html[data-theme='light'] .dashboard-tooltip-dot.revenue,
+html[data-theme='light'] .dashboard-chart-legend i.revenue {
+  background: #007098;
+}
+
+html[data-theme='light'] .dashboard-tooltip-dot.expense,
+html[data-theme='light'] .dashboard-chart-legend i.expense {
+  background: #bd0018;
+}
+
+html[data-theme='light'] .dashboard-chart-hint,
+html[data-theme='light'] .dashboard-chart-empty {
+  color: #315C4B;
+}
 
 @media (max-width: 700px) {
   .dashboard-hero { align-items: flex-start; flex-direction: column; padding: 20px; }

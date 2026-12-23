@@ -25,8 +25,8 @@ export function LogoWall() {
       </div>
 
       <div style={{ position:'relative' }}>
-        <div style={{ position:'absolute', left:0, top:0, bottom:0, width:80, background:'linear-gradient(90deg, #07131f, transparent)', zIndex:2, pointerEvents:'none' }} />
-        <div style={{ position:'absolute', right:0, top:0, bottom:0, width:80, background:'linear-gradient(270deg, #07131f, transparent)', zIndex:2, pointerEvents:'none' }} />
+        <div style={{ position:'absolute', left:0, top:0, bottom:0, width:80, background:'#073B2C', opacity:.9, zIndex:2, pointerEvents:'none' }} />
+        <div style={{ position:'absolute', right:0, top:0, bottom:0, width:80, background:'#073B2C', opacity:.9, zIndex:2, pointerEvents:'none' }} />
 
         <div style={{ display:'flex', gap:12, animation:'marqueeScroll 28s linear infinite', width:'max-content' }}>
           {DOUBLED.map((clinic, i) => (
@@ -45,7 +45,7 @@ export function LogoWall() {
               }}
             >
               <div style={{ width:7, height:7, borderRadius:'50%', background:'rgba(94,234,212,0.7)', flexShrink:0 }} />
-              <span style={{ fontSize:13, fontWeight:700, color:'#C8DDE6' }}>{clinic.name}</span>
+              <span style={{ fontSize:13, fontWeight:700, color:'#CDE3D5' }}>{clinic.name}</span>
               <span style={{ fontSize:11, color:'rgba(255,255,255,0.3)', fontWeight:600 }}>{clinic.city}</span>
             </div>
           ))}

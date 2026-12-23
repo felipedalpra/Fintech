@@ -164,31 +164,30 @@ export function LoginPage({ initialMode = 'login' }) {
   }
 
   return (
-    <div style={{
-      minHeight:'100vh',
-      display:'grid',
-      gridTemplateColumns:'repeat(auto-fit, minmax(320px, 1fr))',
-      background:`radial-gradient(circle at top left, ${C.accent}26, transparent 28%), radial-gradient(circle at bottom right, ${C.cyan}20, transparent 24%), ${C.bg}`,
-    }}>
-      <div style={{ padding:'48px 24px', display:'flex', alignItems:'center', justifyContent:'center' }}>
-        <Card style={{ width:'100%', maxWidth:420, padding:32 }}>
-          <div style={{ marginBottom:20 }}>
-            <BrandLogo size="sm" />
-          </div>
-          <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:12, marginBottom:10 }}>
-            <div style={{ fontSize:13, color:C.accentLight, fontWeight:700, letterSpacing:'0.08em', textTransform:'uppercase' }}>
-              {isRegister ? 'Nova conta' : 'Acesso à plataforma'}
+    <div className="login-page-shell">
+      <section className="login-hero-panel" aria-label="SurgiMetrics">
+        <div className="login-hero-content">
+          <div>
+            <div className="login-brand-lockup">
+              <BrandLogo size="sm" />
+              <img className="login-brand-lime-symbol" src="/assets/brand/surgimetrics-simbolo-verde.svg" alt="" aria-hidden="true" />
             </div>
-            <Link to="/" style={{ color:C.textDim, textDecoration:'none', fontSize:13 }}>Voltar ao site</Link>
+            <p className="login-brand-descriptor">Gestão para clínicas de cirurgia plástica</p>
           </div>
-          <h1 style={{ fontSize:32, lineHeight:1.05, margin:'0 0 10px', color:C.text }}>
-            {isRegister ? 'Crie sua conta' : 'Entre na plataforma'}
-          </h1>
-          <p style={{ color:C.textSub, fontSize:14, lineHeight:1.6, marginBottom:22 }}>
-            {isRegister
-              ? 'Cadastre seu acesso e comece a centralizar o financeiro da clínica no SurgiMetrics.'
-              : 'Entre para acompanhar a operação financeira da sua clínica em um só lugar.'}
-          </p>
+          <div className="login-tagline-wrap">
+            <span className="login-lime-rule" aria-hidden="true" />
+            <h2>A mesma precisão, fora do<br className="login-hero-break" /> centro cirúrgico.</h2>
+          </div>
+        </div>
+      </section>
+
+      <section className="login-form-panel">
+        <Card className="login-card" style={{ width:'100%', maxWidth:420, padding:32 }}>
+          <div className="login-form-heading">
+            <h1>{isRegister ? 'Criar conta' : 'Entrar'}</h1>
+            <Link to="/">Voltar ao site</Link>
+          </div>
+          {!isRegister && !emailVerification && <p className="login-form-subtitle">Use o e-mail cadastrado na clínica.</p>}
 
           {checkoutSummary && (
             <div style={{ background:C.green+'14', border:`1px solid ${C.green}33`, borderRadius:12, padding:'12px 14px', color:C.green, fontSize:13, marginBottom:16 }}>
@@ -213,7 +212,7 @@ export function LoginPage({ initialMode = 'login' }) {
               {message && (
                 <div style={{ background:C.green+'14', border:`1px solid ${C.green}33`, borderRadius:12, padding:'12px 14px', color:C.green, fontSize:13 }}>{message}</div>
               )}
-              <Btn onClick={submitEmailVerification} disabled={busy || !emailVerification.token} style={{ justifyContent:'center', display:'inline-flex' }}>
+              <Btn className="login-submit" onClick={submitEmailVerification} disabled={busy || !emailVerification.token} style={{ justifyContent:'center', display:'inline-flex' }}>
                 {busy ? 'Validando...' : 'Confirmar código'}
               </Btn>
               <button onClick={resendEmailVerification} disabled={busy} style={{ background:'transparent', border:'none', color:C.textSub, cursor:'pointer', fontFamily:'inherit', fontSize:13 }}>
@@ -262,7 +261,7 @@ export function LoginPage({ initialMode = 'login' }) {
               </div>
             )}
 
-            <Btn onClick={submit} disabled={busy || !form.email || !form.password || (isRegister && (!form.name || !passwordValid))} style={{ justifyContent:'center', display:'inline-flex' }}>
+            <Btn className="login-submit" onClick={submit} disabled={busy || !form.email || !form.password || (isRegister && (!form.name || !passwordValid))} style={{ justifyContent:'center', display:'inline-flex' }}>
               {busy ? 'Processando...' : isRegister ? 'Criar conta' : 'Entrar'}
             </Btn>
 
@@ -279,45 +278,18 @@ export function LoginPage({ initialMode = 'login' }) {
 
           <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginTop:20, paddingTop:20, borderTop:`1px solid ${C.border}` }}>
             <span style={{ fontSize:13, color:C.textDim }}>
-              {isRegister ? 'Ja tem acesso?' : 'Ainda nao tem conta?'}
+              {isRegister ? 'Ja tem acesso?' : 'Ainda não usa o SurgiMetrics?'}
             </span>
             <Link
               to={isRegister ? '/login' : '/checkout'}
               style={{ color:C.accentLight, textDecoration:'none', fontSize:13, fontWeight:700 }}
             >
-              {isRegister ? 'Fazer login' : 'Criar conta'}
+              {isRegister ? 'Fazer login' : 'Fale com a gente'}
             </Link>
           </div>
         </Card>
-      </div>
+      </section>
 
-      <div style={{ padding:'48px 32px', display:'flex', alignItems:'center' }}>
-        <div style={{ maxWidth:560, width:'100%' }}>
-          <div style={{ display:'inline-flex', padding:'10px 14px', borderRadius:20, border:`1px solid ${C.borderBright}`, background:C.glass, marginBottom:20 }}>
-            <BrandLogo size="sm" />
-          </div>
-          <h2 style={{ fontSize:'clamp(36px, 5vw, 64px)', lineHeight:0.95, margin:'0 0 18px', letterSpacing:'-0.04em' }}>
-            Gestão financeira para cirurgia plástica.
-          </h2>
-          <p style={{ fontSize:18, color:C.textSub, lineHeight:1.6, maxWidth:520, marginBottom:28 }}>
-            Controle sua clínica com clareza total.
-            Cirurgias, consultas, receitas, despesas, fluxo de caixa, DRE, balanço e metas passam a funcionar de forma integrada em uma única plataforma na nuvem.
-          </p>
-
-          <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(180px, 1fr))', gap:14 }}>
-            {[
-              ['Tudo conectado em um só lugar', 'Análise financeira por IA, controle de consultas, gerenciamento financeiro e muito mais.'],
-              ['Saiba exatamente o que está acontecendo', 'Acompanhe em tempo real o desempenho financeiro da sua clínica.'],
-              ['Desenvolvido para a cirurgia plástica', 'SurgiMetrics é construído do zero para atender a rotina financeira de clínicas especializadas.'],
-            ].map(([title, text]) => (
-              <div key={title} style={{ ...base.card, background:C.glass, backdropFilter:'blur(8px)' }}>
-                <div style={{ fontSize:12, color:C.accentLight, fontWeight:700, textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:8 }}>{title}</div>
-                <div style={{ fontSize:14, color:C.textSub, lineHeight:1.6 }}>{text}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
     </div>
   )
 }

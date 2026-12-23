@@ -129,7 +129,7 @@ function BarButton({ btnRef, icon, label, onClick, active, danger, disabled, tes
     <button ref={btnRef} type="button" onClick={onClick} disabled={disabled} data-testid={testId} aria-expanded={active}
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
       style={{
-        border: 'none', background: active || hover ? C.cardHover : 'transparent', color: danger ? (C.red || '#ef4444') : C.text,
+        border: 'none', background: active || hover ? C.cardHover : 'transparent', color: danger ? (C.red || '#D0683A') : C.text,
         cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1, padding: '8px 12px', minWidth: 64,
         display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 3, fontFamily: 'inherit',
         fontSize: 11.5, fontWeight: 600, whiteSpace: 'nowrap', transition: 'background .12s',
@@ -199,7 +199,7 @@ function TagsPicker({ suggestions, onApply, count }) {
 }
 
 function btn(primary, danger = false, disabled = false) {
-  const color = danger ? (C.red || '#ef4444') : C.accent
+  const color = danger ? (C.red || '#D0683A') : C.accent
   return {
     flex: 1, padding: '7px 12px', borderRadius: 8, fontSize: 12.5, fontWeight: 700, fontFamily: 'inherit',
     cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1,
