@@ -8,6 +8,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 ## [Unreleased] - 2026-12-02
 
 ### Fixed
+- Cirurgias e Agenda: nome de procedimento digitado com mais de 160 caracteres agora é avisado no formulário, antes de salvar; antes o banco recusava a gravação e a cirurgia ficava só na tela. O campo “Local/hospital” passa a respeitar o mesmo limite, também em Consultas (`src/lib/customProcedure.js`, `src/components/Sales.jsx`, `src/components/Calendar.jsx`, `src/components/Consultations.jsx`).
+
 - CRM: régua de follow-up, linha do tempo, notificações e descrição das visões passam a usar os nomes atuais das etapas do funil, lidos da fonte única; a régua também passa a listar “Exames prontos” e “Encaminhado para Nutrologia” (`src/lib/timeline.js`, `src/components/FollowupRules.jsx`, `src/components/CrmWorkspace.jsx`).
 
 - Clínico: emitir documento sem dar nome a um modelo não exibe mais o alerta “o modelo não foi salvo” (`src/components/ClinicalDocuments.jsx`); a tela de anexos deixa de indicar uma assinatura digital que foi desativada (`src/components/ClinicalAssets.jsx`).

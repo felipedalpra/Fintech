@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { CUSTOM_PROCEDURE_VALUE, procedureDisplayName, resolveCustomProcedureFields } from '../../src/lib/customProcedure.js'
+import { CUSTOM_PROCEDURE_VALUE, customProcedureNameError, procedureDisplayName, resolveCustomProcedureFields } from '../../src/lib/customProcedure.js'
 
 const procedures = [{ id: 'p1', name: 'Mamoplastia', color: '#f59e0b' }]
 
@@ -16,4 +16,10 @@ test('resolveCustomProcedureFields nunca salva os dois ao mesmo tempo', () => {
     customProcedureName: 'Mamoplastia + Braquioplastia',
   })
   expect(resolveCustomProcedureFields('', '')).toEqual({ procedureId: null, customProcedureName: null })
+})
+
+test('customProcedureNameError aceita até 160 caracteres e avisa acima disso', () => {
+  expect(customProcedureNameError('')).toBe('')
+  expect(customProcedureNameError(`  ${'a'.repeat(160)}  `)).toBe('')
+  expect(customProcedureNameError('a'.repeat(161))).toContain('161 caracteres')
 })

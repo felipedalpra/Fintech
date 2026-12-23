@@ -14,7 +14,7 @@ import { FinancialDrilldownModal, useFinancialDrilldown } from './FinancialDrill
 import { hasChangedReceiptFields, hasRecognizedReceipt } from '../lib/receivablePaymentReversal.js'
 import { paymentScheduleFlow } from '../lib/paymentScheduleFlow.js'
 import { useToast } from '../context/ToastContext.jsx'
-import { CUSTOM_PROCEDURE_VALUE, procedureDisplayName, resolveCustomProcedureFields } from '../lib/customProcedure.js'
+import { CUSTOM_PROCEDURE_VALUE, LOCATION_DETAIL_MAX_LENGTH, customProcedureNameError, procedureDisplayName, resolveCustomProcedureFields } from '../lib/customProcedure.js'
 import { CITY_OPTIONS } from '../lib/clinicalCalendar.js'
 import { ATTENDANCE_PERIODS, compareAttendanceDateTime, getAttendancePeriodRange, matchesAttendancePeriod, uniqueAttendanceOptions } from '../lib/attendanceListFilters.js'
 
@@ -253,6 +253,11 @@ export function Sales({ data, setData, saveDataNow }) {
     if ((!form.patient && !form.patientId) || !form.date) return
     const isCustomProcedure = form.procedureId === CUSTOM_PROCEDURE_VALUE
     if (isCustomProcedure && !form.customProcedureName.trim()) return
+    const procedureNameError = isCustomProcedure ? customProcedureNameError(form.customProcedureName) : ''
+    if (procedureNameError) {
+      toast(procedureNameError, 'warning')
+      return
+    }
     const procedureValue = data.procedures.find(item => item.id === form.procedureId)?.price || 0
     const resolvedTotal = form.totalValue || procedureValue
     const signalAmount = surgerySignalAmount(form, resolvedTotal)
@@ -595,6 +600,7 @@ export function Sales({ data, setData, saveDataNow }) {
               value={form.customProcedureName}
               onChange={value => setForm(current => ({ ...current, customProcedureName:value }))}
               placeholder="Ex.: Mamoplastia + Braquioplastia"
+              validator={customProcedureNameError}
               required
             />
           )}
@@ -603,7 +609,7 @@ export function Sales({ data, setData, saveDataNow }) {
           <FInput label="Horário (opcional)" value={form.startTime} onChange={value => setForm(current => ({ ...current, startTime:value }))} type="time" />
           <FInput label="Duração (min)" value={form.durationMinutes} onChange={value => setForm(current => ({ ...current, durationMinutes:value }))} type="number" placeholder="180" />
           <FInput label="Cidade" value={form.city} onChange={value => setForm(current => ({ ...current, city:value }))} options={[{ v:'', l:'Cidade a definir' }, ...CITY_OPTIONS.map(item => ({ v:item.value, l:item.label }))]} />
-          <FInput label="Local/hospital (opcional)" value={form.locationDetail} onChange={value => setForm(current => ({ ...current, locationDetail:value }))} placeholder="Ex.: Hospital X, sala 2" />
+          <FInput label="Local/hospital (opcional)" value={form.locationDetail} onChange={value => setForm(current => ({ ...current, locationDetail:value }))} placeholder="Ex.: Hospital X, sala 2" maxLength={LOCATION_DETAIL_MAX_LENGTH} />
           <FInput label="Valor recebido pela clínica" value={form.totalValue} onChange={value => setForm(current => ({ ...current, totalValue:value }))} type="number" placeholder="0" help="Inclui honorários médicos, malhas/materiais, prótese e demais valores cobrados pela clínica." />
           {!isProcedureRecord && <>
             <FInput label="Sinal já pago" value={form.signalAmount} onChange={value => setForm(current => ({ ...current, signalAmount:value }))} type="number" placeholder="0" help="Normalmente 5% dos honorários médicos. Informe o valor efetivamente recebido; ele será abatido do saldo e lançado no financeiro na data informada." />
