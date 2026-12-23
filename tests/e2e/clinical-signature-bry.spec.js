@@ -1,5 +1,8 @@
 import { expect, test } from '@playwright/test'
 
+// O provedor BRy saiu dos fluxos ativos em 10/12/2026 (c19c144). Reativar se a assinatura voltar.
+test.skip(true, 'Assinatura BRy removida dos fluxos ativos')
+
 // Mocks existem SOMENTE aqui: nenhum teste chama a BRy de verdade.
 //
 // A partir de 16/11/2026 (pedido do Felipe: unificar os dois lugares de

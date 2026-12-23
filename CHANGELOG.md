@@ -8,6 +8,14 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 ## [Unreleased] - 2026-12-02
 
 ### Fixed
+- CRM: régua de follow-up, linha do tempo, notificações e descrição das visões passam a usar os nomes atuais das etapas do funil, lidos da fonte única; a régua também passa a listar “Exames prontos” e “Encaminhado para Nutrologia” (`src/lib/timeline.js`, `src/components/FollowupRules.jsx`, `src/components/CrmWorkspace.jsx`).
+
+- Clínico: emitir documento sem dar nome a um modelo não exibe mais o alerta “o modelo não foi salvo” (`src/components/ClinicalDocuments.jsx`); a tela de anexos deixa de indicar uma assinatura digital que foi desativada (`src/components/ClinicalAssets.jsx`).
+
+- WhatsApp: a aba ativa da lista de conversas volta a ser legível no modo claro (`src/components/WhatsAppInbox.css`).
+
+- Testes: suíte de navegação alinhada às mudanças do funil, do Clínico e da busca global; os cenários da assinatura BRy ficam ignorados enquanto o provedor estiver desativado (`tests/e2e`).
+
 - Clínico: toda a equipe com acesso clínico agora emite prescrições, exames e demais registros com o nome e o CRM configurados na conta owner. A leitura desse perfil sempre falhava por um import ausente e o banco recusava quem não tinha identidade própria; os ajustes anteriores desta seção para a Sumary não chegavam a funcionar. CPF, data de nascimento e sexo do profissional não são enviados à equipe, e quem emitiu continua em `created_by`. **Requer aplicar `supabase/clinical_author_from_owner.sql`** (`api/secure-profile.js`, `api/_lib/clinicOwnerProfile.js`, `src/components/ClinicalRecords.jsx`, `src/context/UserRoleContext.jsx`, `tests/unit/clinicOwnerProfile.spec.js`, `tests/postgres/clinicalAuthorFromOwner.spec.sql`).
 
 - Pacientes: a ficha aberta pela lista não fica mais cortada pela barra superior; nome, “Editar dados” e o botão de fechar voltam a aparecer. O `z-index` nos filhos de `.surgi-main` prendia painéis e modais das páginas atrás da navegação (`src/index.css`, `tests/e2e/patient-drawer-layering.spec.js`).

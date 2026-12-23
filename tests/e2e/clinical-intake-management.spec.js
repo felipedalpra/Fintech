@@ -42,7 +42,7 @@ test('clínica cria modelo, publica TCLE e gera link opaco para o paciente', asy
     await route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify([{ request_id:'request-e2e', access_token:'c'.repeat(64), expires_at:'2026-10-24T12:00:00Z' }]) })
   })
 
-  await page.goto('/app/clinical-records')
+  await page.goto('/app/clinical-patients')
   await page.getByRole('button', { name:/Ana Formulário/ }).click()
   await page.getByRole('navigation', { name:'Ficha clínica do paciente' }).getByRole('button', { name:'Pré-anamnese e termos', exact:true }).click()
   await expect(page.getByText('Crie o primeiro modelo para liberar o link ao paciente.')).toBeVisible()
@@ -72,7 +72,7 @@ test('clínica cria modelo, publica TCLE e gera link opaco para o paciente', asy
   await expect(page.getByRole('button', { name:'Nova versão' })).toHaveCount(3)
   expect(consentCalls[1].p_replaces_consent_id).toBe('11111111-1111-4111-8111-000000000001')
 
-  await page.getByRole('button', { name:'Gerar link seguro' }).click()
+  await page.getByRole('button', { name:'Gerar link para o paciente' }).click()
   await expect(page.getByText('Link criado — copie agora')).toBeVisible()
   const appOrigin = new URL(page.url()).origin
   await expect(page.locator('input[readonly]')).toHaveValue(`${appOrigin}/anamnese/${'c'.repeat(64)}`)

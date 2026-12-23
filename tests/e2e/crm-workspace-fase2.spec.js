@@ -135,7 +135,7 @@ test('edição em massa: etapa pela RPC auditada (uma por oportunidade) e reflet
   await expect(bar.getByTestId('crm-bulk-count')).toHaveText('2')
 
   await bar.getByTestId('crm-bulk-stage').click()
-  await page.getByTestId('crm-bulk-stage-menu').getByRole('menuitem', { name: 'Reserva Paga' }).click()
+  await page.getByTestId('crm-bulk-stage-menu').getByRole('menuitem', { name: 'Reserva paga / cirurgia agendada' }).click()
   // 2+ registros pedem confirmação antes de gravar.
   expect(calls.moves).toHaveLength(0)
   await page.getByTestId('crm-bulk-confirm').click()
@@ -214,7 +214,7 @@ test('menu contextual: opções, duplicar sem copiar histórico, mover etapa e c
   await row(page, 'Carla Dias').hover()
   await row(page, 'Carla Dias').getByTestId('crm-row-menu-button').click()
   await page.getByTestId('crm-menu-stage').click()
-  await page.getByTestId('crm-row-menu').getByRole('menuitem', { name: 'Consultado' }).click()
+  await page.getByTestId('crm-row-menu').getByRole('menuitem', { name: 'Exames solicitados' }).click()
   await expect.poll(() => calls.moves.length).toBe(1)
   expect(calls.moves[0]).toMatchObject({ opp_id: 'o3', new_stage: 'consultado' })
 

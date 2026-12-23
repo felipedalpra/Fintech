@@ -44,6 +44,6 @@ test('Editar na lista Pendente da ficha do paciente abre a cirurgia direto no Fi
 
   await expect(page).toHaveURL(/\/app\/finance/)
   await expect(page.getByRole('heading', { name:'Editar cirurgia' })).toBeVisible()
-  await expect(page.getByLabel('Paciente')).toHaveValue('Ana Teste')
+  await expect(page.getByLabel('Paciente', { exact:true })).toHaveValue('Ana Teste')
   await expect(page.url()).not.toContain('editSource')
 })

@@ -2,6 +2,7 @@
 // Tabela (padrão) · visualizações salvas · Kanban · Agenda.
 // Estado único em useCrmWorkspace: o que muda numa visualização aparece nas demais.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { DEFAULT_STAGES } from '../lib/crmStages.js'
 import { useSearchParams } from 'react-router-dom'
 import { C, base } from '../theme.js'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -592,7 +593,7 @@ function savedViewDescription(view) {
 }
 
 function stageName(key) {
-  return ({ primeiro_contato: 'Primeiro contato', consulta_agendada: 'Consulta agendada', consultado: 'Consultado', orcamento_enviado: 'Orçamento enviado' })[key] || key
+  return DEFAULT_STAGES.find(stage => stage.key === key)?.label || key
 }
 
 function SavedViewTab({ view, active, onTab, canEdit, onRename, onDelete }) {

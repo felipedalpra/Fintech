@@ -22,7 +22,7 @@ test('navegação simplificada abre Meu dia e qualidade financeira', async ({ pa
 test('configurações mostram saúde das integrações sem segredos', async ({ page }) => {
   await page.goto('/app/settings')
   await page.getByRole('button', { name:'Integrações', exact:true }).click()
-  await expect(page.getByRole('heading', { name:'Saúde das integrações' })).toBeVisible()
+  await expect(page.getByRole('heading', { name:'Conexões da plataforma' })).toBeVisible()
   await expect(page.locator('strong').filter({ hasText:/^WhatsApp$/ })).toBeVisible()
   await expect(page.locator('strong').filter({ hasText:/^Meta Ads$/ })).toBeVisible()
   await expect(page.locator('strong').filter({ hasText:/^Google Agenda$/ })).toBeVisible()

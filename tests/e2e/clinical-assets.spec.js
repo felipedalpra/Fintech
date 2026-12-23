@@ -90,7 +90,7 @@ test('envia, confirma, recarrega e arquiva foto clínica privada', async ({ page
     await route.fulfill(json(true))
   })
 
-  await page.goto('/app/clinical-records')
+  await page.goto('/app/clinical-patients')
   await page.getByRole('button', { name:/Ana Imagens/ }).click()
   await page.getByRole('navigation', { name:'Ficha clínica do paciente' }).getByRole('button', { name:'Fotos e documentos', exact:true }).click()
   await expect(page.getByText('Comece registrando as fotos pré-procedimento')).toBeVisible()
@@ -167,7 +167,7 @@ test('separa fotos de antes e depois e abre a comparação em tela cheia', async
     ? route.fulfill(json({ signedURL:`${new URL(route.request().url()).pathname}?token=e2e` }))
     : route.fulfill({ status:200, contentType:'image/png', body:PNG }))
 
-  await page.goto('/app/clinical-records')
+  await page.goto('/app/clinical-patients')
   await page.getByRole('button', { name:/Ana Imagens/ }).click()
   await page.getByRole('navigation', { name:'Ficha clínica do paciente' }).getByRole('button', { name:'Fotos e documentos', exact:true }).click()
 
@@ -190,7 +190,7 @@ test('separa fotos de antes e depois e abre a comparação em tela cheia', async
   await expect(page.getByRole('dialog', { name:'Comparação antes e depois' })).toBeHidden()
 })
 
-test('PDF anexado aponta para a assinatura em Clínico → Documentos (16/11/2026: unificado, sem flow próprio aqui)', async ({ page }) => {
+test('PDF anexado fica disponível sem oferecer assinatura digital', async ({ page }) => {
   const asset = {
     id:'asset-document', user_id:'e2e-user-id', patient_id:'patient-assets', created_by:'e2e-user-id',
     asset_kind:'document', stage:'neutral', captured_on:'2026-11-10', region:null, procedure_name:null,
@@ -209,16 +209,12 @@ test('PDF anexado aponta para a assinatura em Clínico → Documentos (16/11/202
   await page.route('**/rest/v1/clinical_consent_acceptances*', route => route.fulfill(json([])))
   await page.route('**/api/secure-profile?action=get', route => route.fulfill(json({ profile:{ doctor:{ fullName:'Dra. E2E', registrationId:'CRM-RS 1' } } })))
 
-  await page.goto('/app/clinical-records')
+  await page.goto('/app/clinical-patients')
   await page.getByRole('button', { name:/Ana Documento/ }).click()
   await page.getByRole('navigation', { name:'Ficha clínica do paciente' }).getByRole('button', { name:'Fotos e documentos', exact:true }).click()
   await page.getByRole('navigation', { name:'Seções de fotos e documentos' }).getByRole('button', { name:/Documentos/ }).click()
   await expect(page.getByText('laudo.pdf')).toBeVisible()
-  // Nao ha mais botao de assinar, confirmar credito nem pop-up aqui: so um
-  // link que leva pra central, que e quem de fato assina.
-  await expect(page.getByText('A assinatura é feita em Clínico → Documentos')).toBeVisible()
-  await page.getByRole('button', { name:'Assinar' }).click()
-  await expect(page).toHaveURL(/\/app\/clinical-documents$/)
-  await expect(page.getByTestId('clinical-documents-center')).toBeVisible()
-  await expect(page.getByRole('dialog', { name:'Assinar documento' })).toBeVisible()
+  // Sem provedor de assinatura ativo, a ficha não promete nem oferece assinar.
+  await expect(page.getByText('Para assinar, imprima ou salve o arquivo.')).toBeVisible()
+  await expect(page.getByRole('button', { name:'Assinar' })).toHaveCount(0)
 })

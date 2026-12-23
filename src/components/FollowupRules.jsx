@@ -1,23 +1,15 @@
 import { useEffect, useState } from 'react'
 import { C } from '../theme.js'
 import { supabase } from '../lib/supabase.js'
+import { DEFAULT_STAGES } from '../lib/crmStages.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useUserRole } from '../context/UserRoleContext.jsx'
 import { Btn, FInput } from './UI.jsx'
 
 // Config (admin) da régua de follow-up: modelos de tarefa por estágio.
 // A criação das tarefas é feita por trigger no banco; aqui só administramos as regras.
-// (Mesma lista de estágios do pipeline — config simples, mantida local.)
-const STAGES = [
-  { key: 'primeiro_contato', label: 'Primeiro Contato' },
-  { key: 'consulta_agendada', label: 'Consulta Agendada' },
-  { key: 'consultado', label: 'Consultado' },
-  { key: 'orcamento_enviado', label: 'Orçamento Enviado' },
-  { key: 'reserva_paga', label: 'Reserva Paga' },
-  { key: 'cirurgia_marcada', label: 'Cirurgia Marcada' },
-  { key: 'cirurgia_feita', label: 'Cirurgia Feita' },
-  { key: 'follow_up', label: 'Follow-up' },
-]
+// Os estágios vêm da fonte única do funil para não divergir do Kanban.
+const STAGES = DEFAULT_STAGES
 const STAGE_LABEL = Object.fromEntries(STAGES.map(s => [s.key, s.label]))
 
 export function FollowupRules() {

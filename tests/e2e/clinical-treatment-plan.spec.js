@@ -41,7 +41,7 @@ test('cria plano e sessão, preserva após recarregar e mostra autoria clínica'
     await route.fulfill(json('plan-1'))
   })
 
-  await page.goto('/app/clinical-records')
+  await page.goto('/app/clinical-patients')
   await page.getByRole('button', { name:/Ana Plano/ }).click()
   await page.getByRole('navigation', { name:'Ficha clínica do paciente' }).getByRole('button', { name:'Plano e retorno', exact:true }).click()
   await expect(page.getByText('Nenhum plano registrado')).toBeVisible()
