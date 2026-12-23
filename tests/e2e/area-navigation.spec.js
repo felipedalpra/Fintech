@@ -47,6 +47,8 @@ test('área Clínica abre a ficha auditada no resumo do paciente', async ({ page
   await page.getByTestId('area-bar').getByRole('button', { name: /Clínico/ }).click()
   await expect(page).toHaveURL(/\/app\/clinical-records$/)
   await expect(page.getByTestId('clinical-records-page')).toBeVisible()
+  await page.getByTestId('sub-nav').getByText('Pacientes', { exact:true }).click()
+  await expect(page).toHaveURL(/\/app\/clinical-patients$/)
   await page.getByRole('button', { name:/Ana Clínica/ }).click()
   await expect(page.getByTestId('clinical-patient-summary')).toBeVisible()
   await page.getByRole('navigation', { name:'Ficha clínica do paciente' }).getByRole('button', { name:'Prontuário' }).click()

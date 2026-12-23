@@ -27,7 +27,7 @@ test('botão "Nova oportunidade" abre o modal de lead com os campos essenciais',
 
 test('quick-add inline aparece em cada coluna do funil', async ({ page }) => {
   await page.goto('/app/funnel?view=kanban')
-  await expect(page.getByRole('button', { name: 'Adicionar lead rápido' }).first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Adicionar lead' }).first()).toBeVisible()
 })
 
 test('Painel de CRM renderiza KPIs e o funil de conversão', async ({ page }) => {

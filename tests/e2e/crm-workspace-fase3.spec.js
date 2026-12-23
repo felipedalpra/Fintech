@@ -180,7 +180,7 @@ test('rodapé do grupo: quantidade, soma, ponderado e status — respeita filtro
   await expect(footer.getByTestId('crm-footer-sum')).toHaveText(/R\$\s?40\.000/)
   // 25.000 × 60% (etapa) + 15.000 × 50% (própria) = 22.500
   await expect(footer.getByTestId('crm-footer-weighted')).toHaveText(/R\$\s?22\.500/)
-  await expect(footer.getByTestId('crm-footer-status')).toHaveText([/Orçamento Enviado\s*2/])
+  await expect(footer.getByTestId('crm-footer-status')).toHaveText([/Orçamento\s*2/])
 
   // Filtro (busca) muda o rodapé na hora.
   await page.getByLabel('Buscar oportunidades').fill('Mariana')

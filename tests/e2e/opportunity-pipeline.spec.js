@@ -24,7 +24,7 @@ test('pipeline mostra oportunidades por estágio com valor', async ({ page }) =>
   await expect(page).toHaveURL(/\/app\/funnel\?view=kanban$/)
   await expect(page.getByRole('heading', { name: 'CRM — Gestão de Oportunidades' })).toBeVisible()
 
-  for (const label of ['Consulta Agendada', 'Consultado', 'Orçamento Enviado', 'Reserva Paga', 'Follow-up']) {
+  for (const label of ['Consulta', 'Exames solicitados', 'Orçamento', 'Reserva paga / cirurgia agendada', 'Follow-up']) {
     await expect(page.locator('span', { hasText: new RegExp(`^${label}$`) })).toBeVisible()
   }
 
@@ -50,7 +50,7 @@ test('mover oportunidade via RPC reflete na hora (update otimista persiste)', as
 
   await anaSelect.selectOption('consultado')
 
-  // Como a RPC retornou sucesso, o update otimista persiste: Ana agora está em "Consultado".
+  // Como a RPC retornou sucesso, o update otimista persiste: Ana agora está em "Exames solicitados".
   await expect(anaCard.locator('select[aria-label="Mover para estágio"]')).toHaveValue('consultado')
 })
 

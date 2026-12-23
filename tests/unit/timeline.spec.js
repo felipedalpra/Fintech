@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { buildTimeline, stageLabel } from '../../src/lib/timeline.js'
 
 test('stageLabel traduz as chaves conhecidas', () => {
-  expect(stageLabel('orcamento_enviado')).toBe('Orçamento Enviado')
+  expect(stageLabel('orcamento_enviado')).toBe('Orçamento')
   expect(stageLabel('qualquer')).toBe('qualquer')
 })
 

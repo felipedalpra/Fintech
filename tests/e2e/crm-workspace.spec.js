@@ -76,7 +76,7 @@ test('Tabela é o modo padrão, separado das visões salvas', async ({ page }) =
   await expect(page.getByRole('tablist', { name: 'Visualizações do CRM' })).toContainText('Nenhuma visão salva')
 
   const orc = page.getByTestId('crm-group-orcamento_enviado')
-  await expect(orc.getByRole('heading', { name: 'Orçamento Enviado' })).toBeVisible()
+  await expect(orc.getByRole('heading', { name: 'Orçamento', exact: true })).toBeVisible()
   await expect(orc.getByText('1 oportunidade · R$ 25.000')).toBeVisible()
   await expect(orc.getByTestId('crm-row')).toHaveCount(1)
   // Procedimento, próxima ação, prazo vencido e último contato derivado aparecem na linha.
@@ -98,7 +98,7 @@ test('Kanban exibe etapas clínicas novas e permite criar e salvar uma etapa pr�
   const calls = await mockBackend(page)
   await page.goto('/app/funnel?view=kanban')
   await expect(page.getByTestId('crm-kanban')).toContainText('Encaminhado para Nutrologia')
-  await expect(page.getByTestId('crm-kanban')).toContainText('Exames Prontos')
+  await expect(page.getByTestId('crm-kanban')).toContainText('Exames prontos')
 
   await page.getByRole('button', { name: /Gerenciar etapas/ }).click()
   await expect(page.getByText('Configurar etapas comerciais')).toBeVisible()
@@ -121,7 +121,7 @@ test('Tabela e Kanban abrem o mesmo cadastro completo e a Tabela permite criar g
   await page.getByRole('button', { name: 'Salvar etapas' }).click()
   await expect.poll(() => calls.stageWrites.length).toBe(1)
   const savedLabels = calls.stageWrites[0].map(row => row.label)
-  expect(savedLabels.indexOf('Depois da consulta')).toBe(savedLabels.indexOf('Consulta Agendada') + 1)
+  expect(savedLabels.indexOf('Depois da consulta')).toBe(savedLabels.indexOf('Consulta') + 1)
 
   await page.getByRole('tab', { name: 'Kanban', exact: true }).click()
   await page.getByRole('button', { name: 'Adicionar lead' }).first().click()
@@ -164,7 +164,7 @@ test('edição inline grava só o campo alterado e reflete no Kanban', async ({ 
 
   // Etapa muda pela RPC auditada (não por update direto).
   await bia.getByTestId('crm-cell-stage').click()
-  await page.getByRole('dialog', { name: 'Mudar etapa' }).getByRole('option', { name: 'Consultado' }).click()
+  await page.getByRole('dialog', { name: 'Mudar etapa' }).getByRole('option', { name: 'Exames solicitados' }).click()
   await expect.poll(() => calls.moves.length).toBe(1)
   expect(calls.moves[0]).toMatchObject({ opp_id: 'o2', new_stage: 'consultado', move_source: 'manual' })
   await expect(page.getByTestId('crm-group-consultado').getByText('Bia Souza')).toBeVisible()
@@ -200,7 +200,7 @@ test('agrupar por responsável não muda a etapa de ninguém; filtros combinam e
   // Filtro: etapa Orçamento enviado + situação abertas → só a Ana.
   await page.getByTestId('crm-filter-button').click()
   const panel = page.getByTestId('crm-filter-panel')
-  await panel.getByRole('button', { name: 'Orçamento Enviado' }).click()
+  await panel.getByRole('button', { name: 'Orçamento', exact: true }).click()
   await panel.getByRole('button', { name: 'Abertas' }).click()
   await page.keyboard.press('Escape')
   await expect(page.getByTestId('crm-row')).toHaveCount(1)

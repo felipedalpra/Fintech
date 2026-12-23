@@ -89,7 +89,7 @@ test('a aba Análises traz leituras por regra com o número que as sustenta', as
 test('clicar numa campanha abre os conjuntos só dela, e dá para voltar', async ({ page }) => {
   await mock(page)
   await page.goto('/app/ads')
-  await page.locator('table tbody tr').first().click()
+  await page.locator('table tbody tr').filter({ hasText:'Rinoplastia — Tráfego' }).first().click()
 
   const crumb = page.getByTestId('drill-crumb')
   await expect(crumb).toBeVisible()

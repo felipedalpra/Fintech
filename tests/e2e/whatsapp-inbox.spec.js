@@ -108,28 +108,36 @@ test('mantém a inbox legível no modo claro', async ({ page }) => {
   await expect(page.locator('.wa-chat-person strong')).toBeVisible()
   await expect(page.locator('.wa-queue-tabs button.is-active')).toBeVisible()
 
-  const colors = await page.evaluate(() => {
-    const inbox = document.querySelector('.wa-inbox')
-    const header = document.querySelector('.wa-chat-header')
-    const person = document.querySelector('.wa-chat-person strong')
-    const activeTab = document.querySelector('.wa-queue-tabs button.is-active')
-    const health = document.querySelector('.wa-health')
+  // Mede contraste real (WCAG AA) em vez de fixar RGB, que muda a cada ajuste de marca.
+  const result = await page.evaluate(() => {
+    const parse = color => (color.match(/[\d.]+/g) || []).map(Number)
+    const luminance = rgb => {
+      const [r, g, b] = rgb.map(v => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4 })
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    }
+    const background = element => {
+      const layers = []
+      for (let node = element; node; node = node.parentElement) layers.unshift(parse(getComputedStyle(node).backgroundColor))
+      return layers.reduce((base, [r, g, b, a = 1]) => [r, g, b].map((v, i) => v * a + base[i] * (1 - a)), [255, 255, 255])
+    }
+    const contrast = selector => {
+      const element = document.querySelector(selector)
+      const bg = background(element)
+      const [text, back] = [luminance(parse(getComputedStyle(element).color).slice(0, 3)), luminance(bg)]
+      return { ratio:(Math.max(text, back) + 0.05) / (Math.min(text, back) + 0.05), back }
+    }
     return {
-      theme: document.documentElement.dataset.theme,
-      inboxText: getComputedStyle(inbox).color,
-      headerBackground: getComputedStyle(header).backgroundColor,
-      personText: getComputedStyle(person).color,
-      activeTabText: activeTab ? getComputedStyle(activeTab).color : null,
-      healthText: health ? getComputedStyle(health).color : null,
+      theme:document.documentElement.dataset.theme,
+      header:contrast('.wa-chat-header'),
+      person:contrast('.wa-chat-person strong'),
+      activeTab:contrast('.wa-queue-tabs button.is-active'),
     }
   })
 
-  expect(colors.theme).toBe('light')
-  expect(colors.inboxText).toBe('rgb(17, 27, 33)')
-  expect(colors.headerBackground).toBe('rgb(247, 249, 252)')
-  expect(colors.personText).toBe('rgb(20, 46, 66)')
-  expect(colors.activeTabText).toBe('rgb(7, 92, 61)')
-  expect(colors.healthText).not.toBe('rgb(201, 213, 218)')
+  expect(result.theme).toBe('light')
+  expect(result.header.back).toBeGreaterThan(0.7)
+  expect(result.person.ratio).toBeGreaterThanOrEqual(4.5)
+  expect(result.activeTab.ratio).toBeGreaterThanOrEqual(4.5)
 })
 
 test('mantém o campo de resposta acessível no celular', async ({ page }) => {

@@ -277,7 +277,8 @@ export function ClinicalDocuments({ patient, ownerId, viewerId = '', author, pro
         try { await onEncounterSource('clinical_document', documentId) } catch { linkWarning = ' O documento foi emitido, mas o vínculo com o atendimento será reprocessado.' }
       }
       let templateWarning = ''
-      if (saveAsModel) {
+      // A opção vem marcada por padrão: sem nome, ninguém pediu para salvar um modelo.
+      if (saveAsModel && modelName.trim()) {
         try {
           const template = buildClinicalDocumentTemplate({ type:editingType, form, name:modelName })
           const templateArgs = buildClinicalProtocolRpcArgs({ protocolId:null, requestId:uid(), form:template })

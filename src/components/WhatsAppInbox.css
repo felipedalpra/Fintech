@@ -420,7 +420,7 @@ html[data-theme='light'] .wa-inbox {
 html[data-theme='light'] .wa-search, html[data-theme='light'] .wa-filters select, html[data-theme='light'] .wa-reply-number select { background-color: #fff; }
 html[data-theme='light'] .wa-sidebar-top { background: #F3F5EE; }
 html[data-theme='light'] .wa-queue-tabs button { color: #315C4B; border-color: rgba(27,55,76,.22); }
-html[data-theme='light'] .wa-queue-tabs button.is-active { color: #3FB585; background: #CDE3D5; border-color: #67c89a; }
+html[data-theme='light'] .wa-queue-tabs button.is-active { color: #0F5A45; background: #CDE3D5; border-color: #67c89a; }
 html[data-theme='light'] .wa-filters select { color: #294254; border-color: rgba(27,55,76,.22); }
 html[data-theme='light'] .wa-health { background: #e8eef3; border-color: rgba(27,55,76,.2); }
 html[data-theme='light'] .wa-health-heading { color: #213c50; }

@@ -2,16 +2,10 @@
 // Monta a timeline da oportunidade a partir das FONTES reais (sem tabela de evento paralela).
 // Função PURA e testável — é a peça de fidedignidade: a timeline nunca inventa nem diverge.
 
-const STAGE_LABELS = {
-  primeiro_contato: 'Primeiro Contato',
-  consulta_agendada: 'Consulta Agendada',
-  consultado: 'Consultado',
-  orcamento_enviado: 'Orçamento Enviado',
-  reserva_paga: 'Reserva Paga',
-  cirurgia_marcada: 'Cirurgia Marcada',
-  cirurgia_feita: 'Cirurgia Feita',
-  follow_up: 'Follow-up',
-}
+import { DEFAULT_STAGES } from './crmStages.js'
+
+// Rótulos vêm da fonte única do funil para não divergir do Kanban.
+const STAGE_LABELS = Object.fromEntries(DEFAULT_STAGES.map(stage => [stage.key, stage.label]))
 const stageLabel = k => STAGE_LABELS[k] || k || '—'
 
 function ts(v) {
