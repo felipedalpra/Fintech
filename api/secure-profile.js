@@ -2,12 +2,14 @@ import {
   decryptPayload,
   encryptPayload,
   fetchEncryptedProfile,
+  getAdminSupabase,
   getAuthenticatedUser,
   insertProfileAuditLog,
   profileMeta,
   sanitizeProfilePayload,
   saveEncryptedProfile,
 } from './_lib/secureProfile.js'
+import { resolveClinicOwner, sharedClinicProfile } from './_lib/clinicOwnerProfile.js'
 import { memedPrescriberAction } from './_lib/memed.js'
 
 // Endpoint consolidado do perfil seguro e da integração Memed.
@@ -16,6 +18,7 @@ import { memedPrescriberAction } from './_lib/memed.js'
 //
 // Roteado por ?action=
 //   get | save                        -> perfil seguro (autenticado)
+//   owner-profile                     -> identidade da clínica, sem dados pessoais (acesso clínico)
 //   memed                             -> integração Memed autenticada
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
@@ -36,52 +39,19 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true })
     }
 
-    if (action === 'get' || action === 'owner-profile') {
+    if (action === 'get') {
       const user = await getAuthenticatedUser(req)
-      let profileUserId = user.id
-      let clinicName = ''
-
-      if (action === 'owner-profile') {
-        const admin = getAdminSupabase()
-        const { data: ownedClinic, error: ownedClinicError } = await admin
-          .from('clinics')
-          .select('name, owner_id')
-          .eq('owner_id', user.id)
-          .order('created_at', { ascending:true })
-          .limit(1)
-          .maybeSingle()
-        if (ownedClinicError) throw ownedClinicError
-
-        let clinic = ownedClinic
-        if (!clinic) {
-          const { data: membership, error: membershipError } = await admin
-            .from('clinic_members')
-            .select('clinic_id')
-            .eq('user_id', user.id)
-            .order('created_at', { ascending:true })
-            .limit(1)
-            .maybeSingle()
-          if (membershipError) throw membershipError
-          if (membership?.clinic_id) {
-            const { data:memberClinic, error: memberClinicError } = await admin
-              .from('clinics')
-              .select('name, owner_id')
-              .eq('id', membership.clinic_id)
-              .maybeSingle()
-            if (memberClinicError) throw memberClinicError
-            clinic = memberClinic
-          }
-        }
-
-        if (clinic?.owner_id) {
-          profileUserId = clinic.owner_id
-          clinicName = clinic.name || ''
-        }
-      }
-
-      const record = await fetchEncryptedProfile(profileUserId)
+      const record = await fetchEncryptedProfile(user.id)
       const profile = record?.encrypted_payload ? decryptPayload(record.encrypted_payload) : null
-      return res.status(200).json({ profile, clinicName })
+      return res.status(200).json({ profile })
+    }
+
+    if (action === 'owner-profile') {
+      const user = await getAuthenticatedUser(req)
+      const { ownerId, clinicName } = await resolveClinicOwner(getAdminSupabase(), user.id)
+      const record = await fetchEncryptedProfile(ownerId)
+      const profile = record?.encrypted_payload ? decryptPayload(record.encrypted_payload) : null
+      return res.status(200).json({ profile:sharedClinicProfile(profile), clinicName })
     }
 
     if (action === 'memed') {

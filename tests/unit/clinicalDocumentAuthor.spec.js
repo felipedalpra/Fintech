@@ -85,15 +85,15 @@ test('sincronização de identidade só é confirmada com booleano true e sem er
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-test('a tela sincroniza a identidade para o banco, e não só para a dona', () => {
+test('só a conta owner sincroniza a identidade que toda a equipe usa', () => {
   const tela = readFileSync(join(process.cwd(), 'src/components/ClinicalRecords.jsx'), 'utf8')
   const sql = readFileSync(join(process.cwd(), 'supabase/clinical_professional_identity_sync.sql'), 'utf8')
 
   expect(tela).toContain("supabase.rpc('sync_clinical_professional_identity'")
-  // A sincronização não pode voltar a depender de ser dono: um administrador
-  // que não é dono não tinha caminho nenhum para registrar a própria identidade.
+  // Regra da clínica (23/12/2026): todos emitem com os dados da conta owner, então
+  // um membro nunca grava identidade.
   const trecho = tela.slice(tela.indexOf('const nextAuthor'), tela.indexOf("supabase.rpc('sync_clinical_professional_identity'"))
-  expect(trecho).not.toContain('isOwner')
+  expect(trecho).toContain('if (isOwner && nextAuthor.name')
   // E a falha da sincronização precisa aparecer, não ser engolida.
   expect(tela).toContain('identitySyncError')
   expect(tela).toContain("setSecureProfileStatus('syncing')")

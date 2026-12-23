@@ -117,7 +117,7 @@ export function UserRoleProvider({ children }) {
       // seguia para o passo 3 e criava uma clínica para quem já era membro de uma.
       const { data: memberships, error: membershipError } = await supabase
         .from('clinic_members')
-        .select('clinic_id, role, clinical_access, professional_name, professional_registration, professional_council')
+        .select('clinic_id, role, clinical_access')
         .eq('user_id', user.id)
         .order('created_at', { ascending:true })
         .limit(1)
@@ -138,16 +138,14 @@ export function UserRoleProvider({ children }) {
         setRole(membership.role)
         setIsOwner(false)
         setClinicalAccess(membership.clinical_access === true)
-        // A identidade clínica configurada pelo owner é a identidade da clínica.
-        // Membros podem ter uma identidade própria, mas não devem receber um
-        // aviso de configuração pendente só porque sua linha ainda está vazia.
-        // A RPC é security-definer e retorna vazio quando o papel não pode ler
-        // o perfil do owner, portanto o fallback é seguro e não interrompe o login.
-        const { data:ownerProfile } = await supabase.rpc('clinic_owner_profile')
-        const owner = Array.isArray(ownerProfile) ? ownerProfile[0] : ownerProfile
-        setProfessionalName(membership.professional_name || owner?.professional_name || '')
-        setProfessionalRegistration(membership.professional_registration || owner?.professional_registration || '')
-        setProfessionalCouncil(membership.professional_council || owner?.professional_council || 'CRM')
+        // Toda a equipe usa a identidade profissional da conta owner. A função é a mesma
+        // que o banco usa para gravar o autor, então tela e documento não divergem; ela
+        // volta vazia para quem não tem acesso clínico.
+        const { data:identityRows } = await supabase.rpc('clinical_author_identity')
+        const identity = Array.isArray(identityRows) ? identityRows[0] : identityRows
+        setProfessionalName(identity?.author_name || '')
+        setProfessionalRegistration(identity?.author_registration || '')
+        setProfessionalCouncil(identity?.author_council || 'CRM')
         // data_owner_id() é SECURITY DEFINER — funciona mesmo sem leitura direta em clinics
         let res = await supabase.rpc('data_owner_id')
         if (!res.data) {

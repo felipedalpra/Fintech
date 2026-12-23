@@ -8,6 +8,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 ## [Unreleased] - 2026-12-02
 
 ### Fixed
+- Clínico: toda a equipe com acesso clínico agora emite prescrições, exames e demais registros com o nome e o CRM configurados na conta owner. A leitura desse perfil sempre falhava por um import ausente e o banco recusava quem não tinha identidade própria; os ajustes anteriores desta seção para a Sumary não chegavam a funcionar. CPF, data de nascimento e sexo do profissional não são enviados à equipe, e quem emitiu continua em `created_by`. **Requer aplicar `supabase/clinical_author_from_owner.sql`** (`api/secure-profile.js`, `api/_lib/clinicOwnerProfile.js`, `src/components/ClinicalRecords.jsx`, `src/context/UserRoleContext.jsx`, `tests/unit/clinicOwnerProfile.spec.js`, `tests/postgres/clinicalAuthorFromOwner.spec.sql`).
+
 - Pacientes: a ficha aberta pela lista não fica mais cortada pela barra superior; nome, “Editar dados” e o botão de fechar voltam a aparecer. O `z-index` nos filhos de `.surgi-main` prendia painéis e modais das páginas atrás da navegação (`src/index.css`, `tests/e2e/patient-drawer-layering.spec.js`).
 
 - Clínico: documentos emitidos por membros agora carregam o perfil seguro da clínica pelo owner, incluindo telefone/e-mail profissional, endereço, nome da clínica e logo configurados em Configurações; a Sumary deixa de aparecer como “Profissional não configurado” quando esses dados já existem na conta do owner (`api/secure-profile.js`, `src/lib/secureProfileClient.js`, `src/components/ClinicalRecords.jsx`).

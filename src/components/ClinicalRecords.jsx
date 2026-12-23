@@ -202,12 +202,19 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
     let active = true
     setSecureProfileStatus('loading')
     setIdentitySyncError('')
-    Promise.allSettled([fetchSecureProfile(), fetchClinicalOwnerProfile()])
-      .then(async ([currentResult, ownerResult]) => {
+    // Toda a clínica emite com os dados profissionais da conta owner. Se a leitura
+    // falhar para um membro, NÃO usar o perfil dele: a tela mostraria um CRM e o
+    // banco gravaria outro. O autor cai na identidade do owner vinda do banco.
+    const loadProfile = isOwner ? fetchSecureProfile : fetchClinicalOwnerProfile
+    loadProfile()
+      .catch(profileError => {
+        if (isOwner) throw profileError
+        console.error('[ClinicalRecords] falha ao ler o perfil da clínica:', profileError)
+        return null
+      })
+      .then(async payload => {
         if (!active) return
-        const currentPayload = currentResult.status === 'fulfilled' ? currentResult.value : null
-        const ownerPayload = ownerResult.status === 'fulfilled' ? ownerResult.value : null
-        const effectiveProfile = ownerPayload?.profile || currentPayload?.profile || null
+        const effectiveProfile = payload?.profile || null
         setSecureProfile(effectiveProfile)
         const nextAuthor = {
           name:effectiveProfile?.doctor?.fullName || '',
@@ -220,11 +227,7 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
         // "Identidade profissional nao configurada", mesmo com tudo preenchido
         // em Configuracoes.
         //
-        // Antes isso valia so para a DONA (update direto em `clinics`); um
-        // administrador que nao e dono nao tinha caminho nenhum, porque a
-        // policy de `clinic_members` so permite ler a propria linha. A RPC
-        // grava a identidade de quem chamou, seja dona ou membro, e so as tres
-        // colunas de identidade.
+        // So a conta owner sincroniza: e dela a identidade que toda a equipe usa.
         if (isOwner && nextAuthor.name && nextAuthor.registration) {
           setSecureProfileStatus('syncing')
           const { data:identitySynced, error:syncError } = await supabase.rpc('sync_clinical_professional_identity', {
@@ -251,7 +254,7 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
         setSecureProfileStatus('error')
       })
     return () => { active = false }
-  }, [clinicId, user?.id])
+  }, [clinicId, user?.id, isOwner])
 
   useEffect(() => {
     const close = event => {
