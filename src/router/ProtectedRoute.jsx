@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { SubscriptionGate } from '../components/SubscriptionGate.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
 import { Card } from '../components/UI.jsx'
 import { C } from '../theme.js'
@@ -55,5 +56,5 @@ export function ProtectedRoute() {
     return <Navigate to="/zentri-admin" replace />
   }
 
-  return <Outlet />
+  return onAdminRoute ? <Outlet /> : <SubscriptionGate><Outlet /></SubscriptionGate>
 }

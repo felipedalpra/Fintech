@@ -22,6 +22,7 @@ export function UserRoleProvider({ children }) {
   // Membro confirmado cujo escopo da clínica (data_owner_id) não resolveu. NUNCA cair pro
   // user.id nesse caso (gravaria dado órfão/veria vazio) — o app bloqueia e avisa.
   const [scopeError, setScopeError] = useState(false)
+  const [cardRequired, setCardRequired] = useState(false)
   const [clinicalAccess, setClinicalAccess] = useState(false)
   // Liberação por pessoa (Configurações → Equipe); gestão e administradores já podem pelo perfil.
   const [settlesRevenues, setSettlesRevenues] = useState(false)
@@ -49,6 +50,7 @@ export function UserRoleProvider({ children }) {
       return
     }
     setScopeError(false)
+    setCardRequired(false)
     setSettlesRevenues(false)
     setSurgeonName('')
     setOwnerId(null) // limpa escopo do usuário anterior antes de reresolver (não vaza ownerId obsoleto)
@@ -189,7 +191,17 @@ export function UserRoleProvider({ children }) {
         return
       }
 
-      // 3. Primeiro acesso: criar clínica automaticamente.
+      // 3. Conta nova sem cartão: a clínica só nasce depois do cadastro do cartão. Assim quem
+      // foi convidado para uma equipe não ganha uma clínica vazia por engano.
+      const { data: access } = await supabase.rpc('billing_access')
+      if (!mounted) return
+      if (access?.state === 'card_required') {
+        setCardRequired(true)
+        setLoading(false)
+        return
+      }
+
+      // 4. Primeiro acesso: criar clínica automaticamente.
       // Só chega aqui com as DUAS consultas acima bem-sucedidas e vazias — ou seja, com certeza
       // de que este usuário não é dono nem membro de nenhuma clínica.
       const { data: newClinic, error } = await supabase
@@ -229,6 +241,7 @@ export function UserRoleProvider({ children }) {
     isOwner,
     loading,
     scopeError,
+    cardRequired,
     clinicalAccess,
     canSettleRevenues:role === 'admin' || role === 'gestao' || settlesRevenues,
     surgeonName,
@@ -238,7 +251,7 @@ export function UserRoleProvider({ children }) {
     canAccess(sectionId) {
       return canRoleAccess(role, sectionId, { clinicalAccess })
     },
-  }), [role, clinicId, clinicName, ownerId, isOwner, loading, scopeError, clinicalAccess, settlesRevenues, surgeonName, professionalName, professionalRegistration, professionalCouncil])
+  }), [role, clinicId, clinicName, ownerId, isOwner, loading, scopeError, cardRequired, clinicalAccess, settlesRevenues, surgeonName, professionalName, professionalRegistration, professionalCouncil])
 
   return (
     <UserRoleContext.Provider value={value}>

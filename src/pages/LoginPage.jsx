@@ -5,7 +5,6 @@ import { hasSupabaseEnv } from '../lib/supabase.js'
 import { Card } from '../components/UI.jsx'
 import { CONTACT_LINK } from '../components/LegalPage.jsx'
 import { C, base } from '../theme.js'
-import { BILLING_LABELS } from '../billing/plans.js'
 import { FIELD_STANDARDS, isValidEmail } from '../lib/formFieldStandards.js'
 import './LoginPage.css'
 
@@ -30,11 +29,11 @@ export function LoginPage({ initialMode = 'login' }) {
   const [form, setForm] = useState({ name:'', email:'', password:'' })
 
   const checkoutSummary = useMemo(() => {
-    const cycle = searchParams.get('cycle')
-    if (!cycle) return ''
-    const cycleLabel = BILLING_LABELS[cycle] || 'Mensal'
-    return `Plano SurgiMetrics selecionado: ${cycleLabel}. Confirme seu e-mail para acessar a plataforma.`
-  }, [searchParams])
+    if (!searchParams.get('cycle')) return ''
+    return initialMode === 'register'
+      ? '30 dias grátis. Depois de confirmar o e-mail, você cadastra o cartão, sem cobrança hoje.'
+      : 'Confirme o e-mail que enviamos e entre para começar os 30 dias grátis.'
+  }, [initialMode, searchParams])
 
   useEffect(() => {
     setMode(initialMode)
@@ -80,13 +79,6 @@ export function LoginPage({ initialMode = 'login' }) {
       setError(isRegister ? 'Informe seu nome.' : 'Informe sua senha.')
       return
     }
-    if (isRegister && !searchParams.get('cycle')) {
-      const checkoutParams = new URLSearchParams()
-      if (form.email) checkoutParams.set('email', form.email)
-      navigate(`/checkout${checkoutParams.toString() ? `?${checkoutParams.toString()}` : ''}`)
-      return
-    }
-
     if (isRegister && !passwordValid) {
       setError('A senha precisa ter no mínimo 8 caracteres, com 1 letra maiúscula, 1 minúscula, 1 número e 1 caractere especial.')
       return

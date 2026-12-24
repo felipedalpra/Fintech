@@ -4,12 +4,13 @@ import { C } from '../theme.js'
 import { BILLING_CYCLES, getBillingCycle } from '../billing/plans.js'
 import { Btn, Card, Badge, FInput } from '../components/UI.jsx'
 import { FIELD_STANDARDS } from '../lib/formFieldStandards.js'
+import { CardSubscriptionPanel } from '../components/CardSubscriptionPanel.jsx'
 import { useBilling } from '../context/BillingContext.jsx'
 import { fetchSaasBillingStatus, saveSaasBillingContact, createSaasBillingCheckout } from '../lib/billingClient.js'
 
 export function BillingPage() {
   const location = useLocation()
-  const { billing, billingLoading, refreshBilling } = useBilling()
+  const { billing, access, billingLoading, refreshBilling } = useBilling()
   const [busyPlan, setBusyPlan] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -71,6 +72,8 @@ export function BillingPage() {
       setBusyPlan('')
     }
   }
+
+  if (access?.policy === 'cartao') return <CardSubscriptionPanel />
 
   const statusText = isActive ? 'Assinatura ativa' : 'Acesso ao ERP liberado'
 
