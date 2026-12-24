@@ -11,5 +11,7 @@ export async function ensureBillingAccount() {
 export async function fetchBillingAccess() {
   const { data, error } = await supabase.rpc('billing_access')
   if (error) throw error
+  // Resposta vazia ou inválida não pode substituir a situação que já está na tela.
+  if (!data?.state) throw new Error('Não foi possível consultar a assinatura.')
   return data
 }

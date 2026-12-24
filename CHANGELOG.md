@@ -26,6 +26,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 - Criar conta: não pede mais confirmação do e-mail; a pessoa vai direto para o cadastro do cartão. Requer “Confirm email” desligado no Supabase; se for religado, a confirmação volta a valer sem mudar o código. Contas criadas a partir de 24/12/2026 não recebem acesso à administração da Zentri só pelo e-mail. Erros de cadastro e login aparecem em português (`src/context/AuthContext.jsx`, `src/pages/LoginPage.jsx`, `api/_lib/platformAdmin.js`).
 
 ### Fixed
+- Assinatura: depois de cancelar, uma resposta vazia do servidor trocava a tela pela versão antiga; agora a situação confirmada permanece (`src/lib/billingStore.js`).
 - Assinatura: preço contratado e situação da assinatura só podem ser alterados pelo servidor; antes, o próprio usuário conseguia mudá-los pela API (`supabase/billing_card_trial.sql`).
 - Criar conta: o cadastro sem plano na URL voltava para a página inicial em vez de criar a conta (`src/pages/LoginPage.jsx`).
 - Entrar: a tela no computador segue as medidas do desenho aprovado; o cartão estava maior e fora de proporção. “Fale com a gente” abre o WhatsApp, em vez de voltar à página inicial, e a tecla Enter envia o formulário (`src/pages/LoginPage.jsx`, `src/pages/LoginPage.css`).
