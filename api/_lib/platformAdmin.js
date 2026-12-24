@@ -28,6 +28,16 @@ function allowedEmails() {
     .split(',').map(item => item.trim().toLowerCase()).filter(Boolean)
 }
 
+// Desde 24/12/2026 o cadastro não confirma o e-mail. Uma conta criada depois disso não prova
+// ser dona do endereço, então estar na lista só vale para contas anteriores.
+export const EMAIL_CONFIRMATION_OFF_SINCE = Date.parse('2026-12-24T15:00:00Z')
+
+export function trustedAdminEmail(user) {
+  const createdAt = Date.parse(user?.created_at || '')
+  if (!(createdAt < EMAIL_CONFIRMATION_OFF_SINCE)) return ''
+  return String(user.email || '').trim().toLowerCase()
+}
+
 async function resolveUserEmail(req) {
   const token = bearer(req)
   if (!token || !supabaseUrl || !supabaseAnonKey) return ''
@@ -37,7 +47,7 @@ async function resolveUserEmail(req) {
   })
   const { data:userData, error } = await scoped.auth.getUser(token)
   if (error || !userData?.user) return ''
-  return String(userData.user.email || '').trim().toLowerCase()
+  return trustedAdminEmail(userData.user)
 }
 
 async function requirePlatformAdmin(req) {
@@ -45,7 +55,7 @@ async function requirePlatformAdmin(req) {
   if (!token) throw Object.assign(new Error('Sessão ausente.'), { statusCode:401 })
   if (!supabaseUrl || !supabaseAnonKey || !serviceRoleKey) throw new Error('Supabase do servidor não configurado.')
   const email = await resolveUserEmail(req)
-  if (!email) throw Object.assign(new Error('Sessão inválida.'), { statusCode:401 })
+  if (!email) throw Object.assign(new Error('Acesso restrito a administradores da plataforma.'), { statusCode:403 })
   const allowed = allowedEmails()
   if (!allowed.length || !allowed.includes(email)) {
     throw Object.assign(new Error('Acesso restrito a administradores da plataforma.'), { statusCode:403 })

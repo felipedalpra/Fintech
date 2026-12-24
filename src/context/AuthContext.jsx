@@ -11,8 +11,12 @@ const E2E_USER_ID = import.meta.env.VITE_E2E_USER_ID || 'e2e-user-id'
 // na Vercel para voltar ao bloqueio estrito assim que o SMTP estiver confirmado funcionando.
 const EMAIL_LOGIN_VERIFICATION_FAIL_OPEN = import.meta.env.VITE_EMAIL_LOGIN_VERIFICATION_FAIL_OPEN !== 'false'
 
-function mapAuthError(error, fallback) {
-  return error?.message || fallback
+export function mapAuthError(error, fallback) {
+  const message = error?.message || ''
+  if (/error sending/i.test(message)) return 'Não conseguimos enviar o e-mail agora. Tente novamente em alguns minutos.'
+  if (/already registered/i.test(message)) return 'Já existe uma conta com este e-mail. Faça login.'
+  if (/invalid login credentials/i.test(message)) return 'E-mail ou senha incorretos.'
+  return message || fallback
 }
 
 function resolveVerifiedUser(session) {
@@ -206,7 +210,7 @@ export function AuthProvider({ children }) {
     },
     async signUp({ name, email, password, billingCycle }) {
       if (!hasSupabaseEnv) throw new Error('Supabase nao configurado.')
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
@@ -219,6 +223,13 @@ export function AuthProvider({ children }) {
       })
 
       if (error) throw new Error(mapAuthError(error, 'Nao foi possivel criar a conta.'))
+      // Com "Confirm email" desligado no Supabase, a conta já nasce com sessão e entra direto.
+      // Com a opção ligada não vem sessão, e a pessoa confirma pelo link antes do primeiro login.
+      const verifiedUser = resolveVerifiedUser(data?.session)
+      if (!verifiedUser) return { signedIn:false }
+      setSession(data.session)
+      setUser(verifiedUser)
+      return { signedIn:true }
     },
     async signOut() {
       if (!hasSupabaseEnv) return

@@ -22,7 +22,11 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 - Pacientes: a aba Financeiro da ficha lista os recebimentos da planilha (ou lançados à mão) ligados ao paciente, fora do saldo das cirurgias e com aviso de possível repetido; o “último pagamento” passa a considerá-los (`src/components/Patients.jsx`, `src/lib/patientReceivables.js`).
 - Importar lançamentos: cada entrada sugere o paciente pelo nome e só é ligada depois de confirmada; a aba “Entradas sem paciente” permite ligar o que já foi importado. Requer `supabase/financial_import_patient_link.sql` antes da publicação (`src/components/FinancialImport.jsx`, `src/components/RevenuePatientPicker.jsx`, `src/components/RevenuePatientReview.jsx`, `src/lib/revenuePatientMatch.js`, `src/lib/financialImportStore.js`).
 
+### Changed
+- Criar conta: não pede mais confirmação do e-mail; a pessoa vai direto para o cadastro do cartão. Requer “Confirm email” desligado no Supabase; se for religado, a confirmação volta a valer sem mudar o código. Contas criadas a partir de 24/12/2026 não recebem acesso à administração da Zentri só pelo e-mail. Erros de cadastro e login aparecem em português (`src/context/AuthContext.jsx`, `src/pages/LoginPage.jsx`, `api/_lib/platformAdmin.js`).
+
 ### Fixed
+- Assinatura: depois de cancelar, uma resposta vazia do servidor trocava a tela pela versão antiga; agora a situação confirmada permanece (`src/lib/billingStore.js`).
 - Assinatura: preço contratado e situação da assinatura só podem ser alterados pelo servidor; antes, o próprio usuário conseguia mudá-los pela API (`supabase/billing_card_trial.sql`).
 - Criar conta: o cadastro sem plano na URL voltava para a página inicial em vez de criar a conta (`src/pages/LoginPage.jsx`).
 - Entrar: a tela no computador segue as medidas do desenho aprovado; o cartão estava maior e fora de proporção. “Fale com a gente” abre o WhatsApp, em vez de voltar à página inicial, e a tecla Enter envia o formulário (`src/pages/LoginPage.jsx`, `src/pages/LoginPage.css`).
