@@ -238,20 +238,16 @@ html[data-theme='light'] .dashboard-hero {
 }
 
 html[data-theme='light'] .dashboard-eyebrow,
-html[data-theme='light'] .dashboard-hero p,
-html[data-theme='light'] .dashboard-hero-number span,
-html[data-theme='light'] .dashboard-hero-number small,
 html[data-theme='light'] .dashboard-card-heading h3 {
   color: #315C4B;
 }
 
-html[data-theme='light'] .dashboard-hero h2 {
-  color: #0b1a2b;
-}
-
-html[data-theme='light'] .dashboard-hero-number {
-  border-left-color: rgba(49, 70, 94, .25);
-}
+/* O banner tem foto sob verde-escuro nos dois temas: o texto dele é sempre claro. */
+.dashboard-shell .dashboard-hero h2 { color: #F3F5EE; }
+.dashboard-shell .dashboard-hero .dashboard-eyebrow,
+.dashboard-shell .dashboard-hero p,
+.dashboard-shell .dashboard-hero-number > span,
+.dashboard-shell .dashboard-hero-number small { color: #D3E2D9; }
 
 html[data-theme='light'] .dashboard-live-pill {
   border-color: rgba(0, 122, 70, .3);

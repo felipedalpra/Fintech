@@ -30,6 +30,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 - Criar conta: não pede mais confirmação do e-mail; a pessoa vai direto para o cadastro do cartão. Requer “Confirm email” desligado no Supabase; se for religado, a confirmação volta a valer sem mudar o código. Contas criadas a partir de 24/12/2026 não recebem acesso à administração da Zentri só pelo e-mail. Erros de cadastro e login aparecem em português (`src/context/AuthContext.jsx`, `src/pages/LoginPage.jsx`, `api/_lib/platformAdmin.js`).
 
 ### Fixed
+- Dashboard: textos, resultado e variação do banner “Visão geral da operação” voltam a ser legíveis no tema claro (`src/components/Dashboard.css`, `src/components/Dashboard.jsx`).
 - Cirurgias: o campo “Indicado por” nunca era gravado; saiu do formulário e deu lugar às perguntas de origem do paciente (`src/components/Sales.jsx`).
 - Assinatura: a página do cartão não abria, porque o Asaas exige o endereço do pagador. A tela dos 30 dias grátis pede CEP, rua, número e bairro e preenche pelo CEP; o endereço vai só para o Asaas (`src/components/SubscriptionGate.jsx`, `src/lib/cepLookup.js`, `api/_lib/saasBilling.js`, `api/_lib/billingProvider.js`).
 - Assinatura: depois de cancelar, uma resposta vazia do servidor trocava a tela pela versão antiga; agora a situação confirmada permanece (`src/lib/billingStore.js`).

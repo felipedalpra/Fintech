@@ -139,11 +139,14 @@ function Sparkline({ values, color }) {
   )
 }
 
-function DeltaBadge({ current, previous, isPositiveGood = true }) {
+// Tons para o banner, que é escuro nos dois temas.
+const HERO_TONE = { good:'#B2F5C2', bad:'#FFD2D2' }
+
+function DeltaBadge({ current, previous, isPositiveGood = true, onDark = false }) {
   if (previous === undefined || previous === null || previous === 0) return null
   const delta = ((current - previous) / Math.abs(previous)) * 100
   const isImprovement = isPositiveGood ? delta >= 0 : delta <= 0
-  const color = isImprovement ? C.green : C.red
+  const color = onDark ? HERO_TONE[isImprovement ? 'good' : 'bad'] : isImprovement ? C.green : C.red
   const arrow = delta >= 0 ? '▲' : '▼'
   const abs = Math.abs(delta)
   const label = abs >= 10 ? `${Math.round(abs)}%` : `${abs.toFixed(1)}%`
@@ -429,8 +432,8 @@ export function Dashboard({ data, saveError }) {
         </div>
         <div className="dashboard-hero-number">
           <span>Resultado do período</span>
-          <strong style={{ color:netProfitColor }}>{formatMoney(m.netProfit)}</strong>
-          <small><DeltaBadge current={m.netProfit} previous={pm.netProfit} /> margem {netMargin}</small>
+          <strong style={{ color:HERO_TONE[m.netProfit >= 0 ? 'good' : 'bad'] }}>{formatMoney(m.netProfit)}</strong>
+          <small><DeltaBadge current={m.netProfit} previous={pm.netProfit} onDark /> margem {netMargin}</small>
         </div>
       </div>
 
