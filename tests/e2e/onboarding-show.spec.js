@@ -149,6 +149,7 @@ test('no celular o destaque cai na barra de baixo e nada sai da tela', async ({ 
   await page.setViewportSize({ width:390, height:844 })
   await open(page, { saved:{ status:'running', scene:'crm', mode:'show' }, path:'/app/funnel' })
   await scene(page, 'crm')
+  await expect.poll(() => page.locator('.iris-flight img').evaluate(image => image.complete && image.naturalWidth > 0)).toBe(true)
   await expect.poll(() => page.locator('.iris-spot').evaluate(element => element.getBoundingClientRect().top)).toBeGreaterThan(700)
   await expect.poll(async () => {
     const speech = await page.locator('.iris-speech').boundingBox(), spot = await page.locator('.iris-spot').boundingBox()

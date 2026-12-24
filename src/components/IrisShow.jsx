@@ -57,6 +57,8 @@ function IrisStage({ show, canAsk }) {
   const rect = useTargetRect(scene.targets)
   const speechRef = useRef(null)
   const primaryRef = useRef(null)
+  // As poses já ficam carregadas: a Íris nunca some ao trocar de cena.
+  useEffect(() => { Object.values(IRIS).forEach(src => { new Image().src = src }) }, [])
   const [onTop, setOnTop] = useState(false)
   const done = scene.act === 'setup' && checks[scene.id] === true
   const progress = sceneProgress(scenes, scene)
@@ -133,11 +135,14 @@ function flightTo(rect, size) {
   const flip = middle < width / 2
   // Alvo no pé da tela (barra do celular, botão do chat): ela mergulha por cima.
   const low = rect.top + rect.height / 2 > height - size
-  const turn = (low ? 62 : 14) * Math.PI / 180
+  // Alvo no topo: ela sobe por baixo, para não sair da tela.
+  const high = !low && rect.top + rect.height / 2 < size * 0.5
+  const angle = low ? 62 : high ? -24 : 14
+  const turn = angle * Math.PI / 180
   const reach = { x:(BEAK.x * Math.cos(turn) - BEAK.y * Math.sin(turn)) * size * (flip ? -1 : 1), y:(BEAK.x * Math.sin(turn) + BEAK.y * Math.cos(turn)) * size }
-  const tip = low ? { x:middle, y:rect.top - 4 } : { x:flip ? rect.left + rect.width + 4 : rect.left - 4, y:rect.top + rect.height / 2 }
+  const tip = low ? { x:middle, y:rect.top - 4 } : high ? { x:middle, y:rect.top + rect.height + 4 } : { x:flip ? rect.left + rect.width + 4 : rect.left - 4, y:rect.top + rect.height / 2 }
   const inside = (value, limit) => Math.min(Math.max(value, size * 0.42), limit - size * 0.42)
-  return { x:inside(tip.x - reach.x, width), y:inside(tip.y - reach.y, height), turn:(flip ? -1 : 1) * (low ? 62 : 14), flip }
+  return { x:inside(tip.x - reach.x, width), y:inside(tip.y - reach.y, height), turn:(flip ? -1 : 1) * angle, flip }
 }
 
 function IrisFlight({ rect, speechRef, sceneId, cheer }) {
