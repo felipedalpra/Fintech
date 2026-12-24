@@ -5,6 +5,7 @@ import { Btn, FInput, Modal } from './UI.jsx'
 import { GoogleCalendarBar } from './GoogleCalendarBar.jsx'
 import { CalendarFinancialFields } from './CalendarFinancialFields.jsx'
 import { PatientSelector } from './PatientSelector.jsx'
+import { SurgeonField } from './SurgeonField.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import { useUserRole } from '../context/UserRoleContext.jsx'
 import { fetchGoogleEvents } from '../lib/googleCalendarClient.js'
@@ -362,6 +363,7 @@ function EventEditor({ open, draft, setDraft, event, procedures, canCreateSurger
               maxLength={LOCATION_DETAIL_MAX_LENGTH}
             />
           </div>
+          {draft.recordType !== 'procedure' && <SurgeonField value={draft.surgeon} onChange={surgeon => setDraft(current => ({ ...current, surgeon }))} />}
           {draft.type === 'consultation' ? (
             <FInput label="Tipo de consulta" value={draft.consultationType} onChange={consultationType => setDraft(current => ({ ...current, consultationType }))} options={CONSULTATION_TYPES} />
           ) : (
@@ -402,7 +404,7 @@ function EventEditor({ open, draft, setDraft, event, procedures, canCreateSurger
 
 export function Calendar({ data, setData, saveDataNow, google }) {
   const { toast } = useToast()
-  const { canAccess } = useUserRole()
+  const { canAccess, surgeonName } = useUserRole()
   const [view, setViewState] = useState(() => {
     if (typeof window === 'undefined') return 'month'
     const stored = window.localStorage.getItem(CALENDAR_VIEW_KEY)
@@ -531,6 +533,7 @@ export function Calendar({ data, setData, saveDataNow, google }) {
       procedureId:data.procedures?.[0]?.id || '',
       city:'',
       locationDetail:'',
+      surgeon:surgeonName,
     })
     setEditorOpen(true)
   }
@@ -551,6 +554,8 @@ export function Calendar({ data, setData, saveDataNow, google }) {
       customProcedureName:event.record?.customProcedureName || '',
       city:event.record?.city || '',
       locationDetail:event.record?.locationDetail || '',
+      surgeon:event.record?.surgeon || '',
+      recordType:event.record?.recordType || '',
     })
     setEditorOpen(true)
   }
@@ -593,6 +598,7 @@ export function Calendar({ data, setData, saveDataNow, google }) {
               durationMinutes:Math.max(15, Number(draft.durationMinutes) || (selectedEvent.type === 'surgery' ? 180 : 60)),
               city:draft.city || null,
               locationDetail:draft.locationDetail || '',
+              surgeon:draft.surgeon || '',
               ...(selectedEvent.type === 'surgery' ? resolveCustomProcedureFields(draft.procedureId, draft.customProcedureName) : { consultationType:draft.consultationType }),
               ...financialPatch,
             }
@@ -618,7 +624,7 @@ export function Calendar({ data, setData, saveDataNow, google }) {
             dueDate:financialPatch.dueDate || draft.date,
             startTime:draft.startTime,
             durationMinutes:Math.max(15, Number(draft.durationMinutes) || 180),
-            surgeon:'',
+            surgeon:draft.surgeon || '',
             costSettlements:{},
             notes:'',
             referredBy:'',
@@ -639,6 +645,7 @@ export function Calendar({ data, setData, saveDataNow, google }) {
             consultationType:draft.consultationType,
             city:draft.city || null,
             locationDetail:draft.locationDetail || '',
+            surgeon:draft.surgeon || '',
             costSettlements:{},
           }
           const financialRecord = withClinicalCostSettlementDefaults(record, 'consultation')

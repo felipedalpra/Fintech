@@ -65,6 +65,7 @@ export function createConsultationListWorkbook(consultations, { typeOptions = []
     date('Data', item => item.date),
     timeColumn,
     text('Tipo', 24, item => optionLabel(typeOptions, item.consultationType)),
+    text('Cirurgião', 24, item => item.surgeon),
     ...placeColumns(cityOptions),
     text('Atendimento', 22, item => (item.paymentType !== 'particular' && item.insurance) || optionLabel(paymentTypeOptions, item.paymentType)),
     money('Valor', item => item.value),

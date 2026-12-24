@@ -10,6 +10,7 @@ import { decodePaymentMethod, encodePaymentMethod } from '../lib/paymentMethodCo
 import { useAuth } from '../context/AuthContext.jsx'
 import { useUserRole } from '../context/UserRoleContext.jsx'
 import { PatientSelector } from './PatientSelector.jsx'
+import { SurgeonField } from './SurgeonField.jsx'
 import { ClinicalCostSettlementFields } from './ClinicalCostSettlementFields.jsx'
 import { clinicSurgeryCostAmount, withClinicalCostSettlementDefaults } from '../lib/clinicalCosts.js'
 import { FinancialDrilldownModal, useFinancialDrilldown } from './FinancialDrilldownModal.jsx'
@@ -123,7 +124,7 @@ export function Sales({ data, setData, saveDataNow }) {
   const persist = updater => { const r = (saveDataNow || setData)(updater); if (r && r.catch) r.catch(() => {}) }
   const { user } = useAuth()
   const { toast } = useToast()
-  const { ownerId } = useUserRole()
+  const { ownerId, surgeonName } = useUserRole()
   const isMobile = typeof window !== 'undefined' ? window.innerWidth < 900 : false
   const isNarrow = typeof window !== 'undefined' ? window.innerWidth < 380 : false
   const STATUS_COLORS = {
@@ -225,7 +226,7 @@ export function Sales({ data, setData, saveDataNow }) {
 
   const openAdd = (recordType = 'surgery') => {
     const firstProcedure = data.procedures.find(item => (item.procedureType || 'surgery') === recordType)
-    setForm({ ...empty, recordType, procedureId:firstProcedure?.id || '' })
+    setForm({ ...empty, recordType, surgeon:recordType === 'surgery' ? surgeonName : '', procedureId:firstProcedure?.id || '' })
     setEditing(null)
     setShowModal(true)
   }
@@ -235,7 +236,7 @@ export function Sales({ data, setData, saveDataNow }) {
   useEffect(() => {
     if (!newSurgeryFor?.id) return
     const firstProcedure = data.procedures.find(item => (item.procedureType || 'surgery') === 'surgery')
-    setForm({ ...empty, recordType:'surgery', procedureId:firstProcedure?.id || '', patientId:newSurgeryFor.id, patient:newSurgeryFor.name || '' })
+    setForm({ ...empty, recordType:'surgery', surgeon:surgeonName, procedureId:firstProcedure?.id || '', patientId:newSurgeryFor.id, patient:newSurgeryFor.name || '' })
     setEditing(null)
     setShowModal(true)
     navigate(location.pathname, { replace:true, state:null })
@@ -614,7 +615,7 @@ export function Sales({ data, setData, saveDataNow }) {
             />
           </div>
           <FInput label="Identificador interno (opcional)" value={form.patient} onChange={value => setForm(current => ({ ...current, patient:value }))} placeholder="Apelido, código ou observação" />
-          {!isProcedureRecord && <FInput label="Cirurgião" value={form.surgeon} onChange={value => setForm(current => ({ ...current, surgeon:value }))} placeholder="Nome do cirurgião responsável" />}
+          {!isProcedureRecord && <SurgeonField value={form.surgeon} onChange={surgeon => setForm(current => ({ ...current, surgeon }))} />}
           <FInput
             label="Procedimento"
             value={form.procedureId}

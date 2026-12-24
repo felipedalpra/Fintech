@@ -9,6 +9,7 @@ import { decodePaymentMethod } from '../lib/paymentMethodCodec.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useUserRole } from '../context/UserRoleContext.jsx'
 import { PatientSelector } from './PatientSelector.jsx'
+import { SurgeonField } from './SurgeonField.jsx'
 import { CITY_OPTIONS } from '../lib/clinicalCalendar.js'
 import { LOCATION_DETAIL_MAX_LENGTH } from '../lib/customProcedure.js'
 import { ClinicalCostSettlementFields } from './ClinicalCostSettlementFields.jsx'
@@ -85,7 +86,7 @@ export function Consultations({ data, setData, saveDataNow }) {
   // Blindagem (Fase 3): grava imediato e confirmado; erro vai pro banner; fallback setData.
   const persist = updater => { const r = (saveDataNow || setData)(updater); if (r && r.catch) r.catch(() => {}) }
   const { user } = useAuth()
-  const { ownerId } = useUserRole()
+  const { ownerId, surgeonName } = useUserRole()
   const isMobile = typeof window !== 'undefined' ? window.innerWidth < 900 : false
   const isNarrow = typeof window !== 'undefined' ? window.innerWidth < 380 : false
   const empty = {
@@ -98,6 +99,7 @@ export function Consultations({ data, setData, saveDataNow }) {
     consultationType:'avaliacao',
     city:'',
     locationDetail:'',
+    surgeon:'',
     value:0,
     invoiceIssuancePercent:0,
     costSettlements:{},
@@ -154,7 +156,7 @@ export function Consultations({ data, setData, saveDataNow }) {
     window.sessionStorage.setItem(CONSULTATIONS_MODAL_DRAFT_KEY, payload)
   }, [showModal, editing, form])
 
-  const openAdd = () => { setForm(empty); setEditing(null); setShowModal(true) }
+  const openAdd = () => { setForm({ ...empty, surgeon:surgeonName }); setEditing(null); setShowModal(true) }
   const openEdit = item => {
     const payment = decodePaymentMethod(item.paymentMethod)
     const payment1 = payment.payments?.[0]
@@ -377,6 +379,7 @@ export function Consultations({ data, setData, saveDataNow }) {
             />
           </div>
           <FInput label="Identificador interno (opcional)" value={form.patient} onChange={value => setForm(current => ({ ...current, patient:value }))} placeholder="Apelido, código ou observação" />
+          <SurgeonField value={form.surgeon} onChange={surgeon => setForm(current => ({ ...current, surgeon }))} />
           <FInput label="Data da consulta (competência)" value={form.date} onChange={value => setForm(current => ({ ...current, date:value, competenceDate:value }))} type="date" />
           <FInput label="Horário (opcional)" value={form.startTime} onChange={value => setForm(current => ({ ...current, startTime:value }))} type="time" />
           <FInput label="Duração (min)" value={form.durationMinutes} onChange={value => setForm(current => ({ ...current, durationMinutes:value }))} type="number" placeholder="60" />

@@ -100,7 +100,7 @@ test('salva financeiro pela agenda no mesmo atendimento e mantém após recarreg
 
   await expect.poll(() => store.getPayload().consultations.length).toBe(2)
   const created = store.getPayload().consultations.at(-1)
-  expect(created).toMatchObject({ value:450, paymentMethod:'cartao', paymentStatus:'pago', paymentDate:isoToday() })
+  expect(created).toMatchObject({ surgeon:'Dra. Clínica E2E', value:450, paymentMethod:'cartao', paymentStatus:'pago', paymentDate:isoToday() })
 
   await page.reload()
   await page.getByRole('group', { name:'Visualização da agenda' }).getByRole('button', { name:'Agenda', exact:true }).click()
@@ -148,6 +148,7 @@ test('cadastra valor e custos de cirurgia pela agenda sem criar lançamento para
   expect(store.getPayload().surgeries.at(-1)).toMatchObject({
     patientId:PATIENT_ID,
     procedureId:PROCEDURE_ID,
+    surgeon:'Dra. Clínica E2E',
     totalValue:18000,
     hospitalCost:3000,
     invoiceTaxRate:5,
