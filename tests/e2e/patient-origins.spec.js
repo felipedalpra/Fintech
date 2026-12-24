@@ -27,7 +27,10 @@ async function open(page, path, { role = 'admin', origins = [], failSave = false
       return reply(row)
     }
     if (table === 'create_manual_lead') return reply({ ...opportunity, id:'o2', patient_id:null, contact_id:'c1', source:request.postDataJSON().p_source })
-    if (table === 'save_patient_with_clinical_profile') return reply({ ...request.postDataJSON().p_patient, id:'novo', user_id:'e2e-user-id', full_name:'Paciente Novo', active:true })
+    if (table === 'save_patient_with_clinical_profile') {
+      const { p_patient, p_clinical } = request.postDataJSON()
+      return reply({ patient:{ ...p_patient, id:'novo', active:true }, clinical_profile:p_clinical && { ...p_clinical, patient_id:'novo' } })
+    }
     if (table === 'opportunities' && request.method() === 'PATCH') { state.patches.push(request.postDataJSON()); return reply([opportunity]) }
     if (request.method() !== 'GET') return reply([])
     if (table === 'patient_origins') {
