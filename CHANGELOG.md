@@ -8,6 +8,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 ## [Unreleased] - 2026-12-02
 
 ### Added
+- Pacientes: “Baixar lista em Excel” traz a lista com os dados cadastrais, respeitando busca, filtros e ordem e incluindo todas as páginas. Dados clínicos ficam de fora (`src/lib/patientListExport.js`, `src/components/Patients.jsx`).
 - Pacientes: botão de ajuda (?) ao lado de “Registrar cirurgia” explica que os pagamentos já recebidos não entram sozinhos na cirurgia e mostra como abatê-los sem contar em dobro (`src/components/SurgeryRegistrationHelp.jsx`, `src/components/Patients.jsx`).
 - Configurações → Equipe: dono e administradores podem liberar, por pessoa, o abatimento de pagamentos do extrato nas cirurgias. Confirmar pagamentos repetidos continua só com a gestão. Requer `supabase/member_revenue_settlement.sql` antes da publicação (`src/components/Settings.jsx`, `src/context/UserRoleContext.jsx`, `src/components/Patients.jsx`).
 - Pacientes: a lista mostra 25 por página; busca, filtros e ordem continuam valendo para todos os pacientes (`src/components/Patients.jsx`).
@@ -88,6 +89,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 - Copiloto financeiro: o guardrail agora reconhece “recebíveis” como consulta financeira válida, inclusive quando filtrada por paciente (`api/_lib/financialAssistant.js`, `tests/unit/financialAssistant.spec.js`).
 
 ### Changed
+- Pacientes: a exportação genérica do topo da tela foi retirada; ela ignorava os filtros e incluía campos clínicos e códigos internos. A lista agora sai por “Baixar lista em Excel” (`src/components/FeatureExportButton.jsx`).
 
 - CRM: a ordem e os rótulos padrão do funil foram alinhados para Primeiro contato, Consulta, Exames solicitados, Orçamento, Reserva paga / cirurgia agendada, Exames prontos, Encaminhado para Nutrologia, Pré-operatório agendado e Cirurgia realizada; Kanban e tabela compartilham essa configuração (`src/lib/crmStages.js`, `src/components/CrmDashboard.jsx`, `supabase/crm_pipeline_stages.sql`).
 

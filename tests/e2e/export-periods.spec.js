@@ -11,7 +11,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('exportação da funcionalidade aceita trimestre histórico e baixa o arquivo identificado', async ({ page }) => {
-  await page.goto('/app/patients')
+  await page.goto('/app/sales')
   await page.getByRole('button', { name:'Escolher período para exportar esta funcionalidade em Excel' }).click()
 
   await page.getByLabel('Período dos dados').selectOption('quarter')
@@ -23,7 +23,7 @@ test('exportação da funcionalidade aceita trimestre histórico e baixa o arqui
   await page.getByRole('button', { name:'↓ Baixar Excel' }).click()
   const download = await downloadPromise
 
-  expect(download.suggestedFilename()).toMatch(/Pacientes_2025-T2_.*\.xlsx$/)
+  expect(download.suggestedFilename()).toMatch(/Cirurgias_2025-T2_.*\.xlsx$/)
 })
 
 test('exportação completa nas Configurações permite escolher um mês histórico', async ({ page }) => {
