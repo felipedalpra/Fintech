@@ -15,7 +15,7 @@ import { buildPatientSaveRpcArgs, confirmedPatientSave } from '../lib/patientPer
 import { AutoGrowTextarea } from './AutoGrowTextarea.jsx'
 import { FIELD_STANDARDS, validateContactIdentity, isValidPhone } from '../lib/formFieldStandards.js'
 import { procedureDisplayName } from '../lib/customProcedure.js'
-import { buildPatientReceivables } from '../lib/patientReceivables.js'
+import { buildPatientLinkedRevenues, buildPatientReceivables } from '../lib/patientReceivables.js'
 import { applyReceivableSettlement } from '../lib/receivablePaymentSettlement.js'
 import { paymentScheduleFlow } from '../lib/paymentScheduleFlow.js'
 import { PAYMENT_METHODS } from '../lib/paymentMethods.js'
@@ -425,6 +425,8 @@ export function Patients({ data, setData }) {
           surgeries={patientSurgeries}
           consultations={patientConsultations}
           procedures={data?.procedures || []}
+          extraRevenues={data?.extraRevenues || []}
+          chartAccounts={data?.chartAccounts || []}
           totalFinanceiro={totalFinanceiro}
           clinicalAccess={clinicalAccess}
           canArchiveBudgetDocuments={role === 'admin' || role === 'gestao'}
@@ -519,7 +521,7 @@ function PatientPhoto({ patient, ownerId }) {
   )
 }
 
-function Drawer({ patient, tab, onTabChange, onClose, onEdit, userId, surgeries, consultations, procedures, totalFinanceiro, clinicalAccess, canArchiveBudgetDocuments, setData, canSettlePayments }) {
+function Drawer({ patient, tab, onTabChange, onClose, onEdit, userId, surgeries, consultations, procedures, extraRevenues, chartAccounts, totalFinanceiro, clinicalAccess, canArchiveBudgetDocuments, setData, canSettlePayments }) {
   const isMobile = typeof window !== 'undefined' ? window.innerWidth < 900 : false
   const drawerTabs = ['resumo', 'pessoal', ...(clinicalAccess ? ['anamnese'] : []), 'financeiro', 'whatsapp']
 
@@ -619,6 +621,8 @@ function Drawer({ patient, tab, onTabChange, onClose, onEdit, userId, surgeries,
               surgeries={surgeries}
               consultations={consultations}
               procedures={procedures}
+              extraRevenues={extraRevenues}
+              chartAccounts={chartAccounts}
               total={totalFinanceiro}
               setData={setData}
               canSettlePayments={canSettlePayments}
@@ -836,7 +840,7 @@ function AnamneseTab({ patient }) {
   )
 }
 
-function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries, consultations, procedures, total, setData, canSettlePayments }) {
+function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries, consultations, procedures, extraRevenues = [], chartAccounts = [], total, setData, canSettlePayments }) {
   const navigate = useNavigate()
   const [paymentState, setPaymentState] = useState(null)
   const [paymentError, setPaymentError] = useState('')
@@ -850,7 +854,15 @@ function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries,
     pago: C.green, pendente: C.yellow, parcelado: C.cyan, cancelado: C.red, glosado: C.red,
   }
 
-  const { lastPayment, pendingInstallments } = buildPatientReceivables(patient?.id, { surgeries, consultations, procedures: procedures || [] })
+  const { lastPayment:lastScheduledPayment, pendingInstallments } = buildPatientReceivables(patient?.id, { surgeries, consultations, procedures: procedures || [] })
+  const linked = buildPatientLinkedRevenues(patient?.id, { extraRevenues, surgeries, consultations })
+  const lastLinked = linked.items.find(item => item.received && item.date)
+  // Sem isto a ficha diria "nenhum pagamento" para quem só tem recebimento vindo da planilha.
+  const lastPayment = lastLinked && (!lastScheduledPayment || lastLinked.date > lastScheduledPayment.date)
+    ? { date:lastLinked.date, amount:lastLinked.amount, method:lastLinked.method, label:lastLinked.description }
+    : lastScheduledPayment
+  const accountName = item => chartAccounts.find(account => account.id === item.chartAccountId)?.name
+    || (/^[\d.]+$/.test(item.category) ? '' : item.category.split('›').pop().trim())
 
   const openPaymentForm = item => {
     setPaymentError('')
@@ -908,6 +920,35 @@ function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries,
                 <span style={{ fontSize: 13, color: C.yellow, fontWeight: 700 }}>{fmt(item.value)}</span>
                 {canSettlePayments && <Btn variant="ghost" onClick={() => navigate(`/app/finance?tab=receber&editSource=${item.source}&editSourceId=${item.sourceId}`)} style={{ padding: '5px 10px', fontSize: 12 }}>Editar</Btn>}
                 {canSettlePayments && <Btn onClick={() => openPaymentForm(item)} style={{ padding: '5px 12px', fontSize: 12 }}>Marcar como pago</Btn>}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {linked.items.length > 0 && (
+        <div data-testid="patient-linked-revenues" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <div style={{ fontSize: 11, color: C.textDim, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Recebimentos lançados no financeiro</div>
+          <div style={{ fontSize: 12, color: C.textDim, lineHeight: 1.45 }}>
+            Vindos da planilha ou lançados à mão: <strong style={{ color: C.green }}>{fmt(linked.received)}</strong>. Ainda não abatem do saldo das cirurgias e consultas.
+          </div>
+          {linked.possibleDuplicates > 0 && (
+            <div role="note" style={{ fontSize: 12, color: C.yellow, lineHeight: 1.45 }}>
+              {fmt(linked.possibleDuplicates)} pode ser o mesmo dinheiro já registrado na cirurgia ou consulta. Confira antes de somar.
+            </div>
+          )}
+          {linked.items.map(item => (
+            <div key={item.id} style={{ background: C.surface, border: `1px solid ${item.possibleDuplicate ? C.yellow : C.border}`, borderRadius: 10, padding: '10px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 13, color: C.text, fontWeight: 600, overflowWrap: 'anywhere' }}>{item.description}</div>
+                <div style={{ fontSize: 12, color: C.textDim }}>
+                  {[item.date ? formatDateBR(item.date) : '—', accountName(item), item.imported ? 'planilha' : ''].filter(Boolean).join(' · ')}
+                </div>
+                {item.possibleDuplicate && <div style={{ fontSize: 12, color: C.yellow, marginTop: 3 }}>Possível repetido: {item.possibleDuplicate.label.toLowerCase()} tem o mesmo valor em {formatDateBR(item.possibleDuplicate.date)}</div>}
+              </div>
+              <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                <div style={{ fontSize: 13, color: item.received ? C.green : C.yellow, fontWeight: 700 }}>{fmt(item.amount)}</div>
+                {!item.received && <div style={{ fontSize: 11, color: C.yellow }}>pendente</div>}
               </div>
             </div>
           ))}

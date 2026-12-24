@@ -60,3 +60,68 @@ export function buildPatientReceivables(patientId, { surgeries = [], consultatio
     pendingInstallments,
   }
 }
+
+const DUPLICATE_WINDOW_DAYS = 3
+
+function daysBetween(a, b) {
+  return Math.abs((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400000)
+}
+
+// Entradas do Financeiro (planilha importada ou lançamento manual) já ligadas ao paciente.
+//
+// São exibidas À PARTE: não abatem o saldo da cirurgia, porque o vínculo entre a entrada e a
+// parcela ainda não existe. Quando a cirurgia/consulta já tem um recebimento de mesmo valor em até
+// 3 dias, a linha sai marcada como possível repetida — nunca é descontada nem escondida aqui.
+export function buildPatientLinkedRevenues(patientId, { extraRevenues = [], surgeries = [], consultations = [] } = {}) {
+  if (!patientId) return { items:[], received:0, possibleDuplicates:0 }
+  const paid = []
+  for (const { collection, totalField, labelPrefix } of [
+    { collection:surgeries, totalField:'totalValue', labelPrefix:'Cirurgia' },
+    { collection:consultations, totalField:'value', labelPrefix:'Consulta' },
+  ]) {
+    for (const record of collection) {
+      if ((record.patientId || record.patient_id) !== patientId) continue
+      for (const installment of paymentScheduleFlow(record[totalField], record).paidInstallments || []) {
+        if (installment.settlementDate) paid.push({ amount:Number(installment.amount), date:installment.settlementDate, label:labelPrefix, used:false })
+      }
+    }
+  }
+
+  const items = extraRevenues
+    .filter(item => item.patientId === patientId && item.status !== 'cancelado')
+    .map(item => {
+      const received = (item.status || 'recebido') === 'recebido'
+      return {
+        id:item.id,
+        description:item.description || 'Entrada sem descrição',
+        amount:Number(item.value) || 0,
+        date:(received ? item.receivedDate || item.date : item.dueDate || item.date) || '',
+        received,
+        chartAccountId:item.chartAccountId || null,
+        category:item.category || '',
+        imported:item.isFinancialImport === true,
+        method:item.paymentMethod || '',
+        possibleDuplicate:null,
+      }
+    })
+    .sort((a, b) => a.date.localeCompare(b.date))
+
+  // Cada recebimento da cirurgia explica no máximo UMA entrada: duas entradas iguais não podem ser
+  // as duas "repetidas" do mesmo pagamento.
+  for (const item of items) {
+    if (!item.received || !item.date) continue
+    const match = paid
+      .filter(event => !event.used && Math.abs(event.amount - item.amount) < 0.01 && daysBetween(event.date, item.date) <= DUPLICATE_WINDOW_DAYS)
+      .sort((a, b) => daysBetween(a.date, item.date) - daysBetween(b.date, item.date))[0]
+    if (!match) continue
+    match.used = true
+    item.possibleDuplicate = { label:match.label, date:match.date }
+  }
+
+  const cents = list => list.reduce((sum, item) => sum + Math.round(item.amount * 100), 0) / 100
+  return {
+    items:items.reverse(),
+    received:cents(items.filter(item => item.received)),
+    possibleDuplicates:cents(items.filter(item => item.possibleDuplicate)),
+  }
+}
