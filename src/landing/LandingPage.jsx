@@ -119,7 +119,7 @@ export function LandingPage() {
         <div className="lp-wrap">
           <img src="/assets/brand/surgimetrics-horizontal-off-white.svg" alt="SurgiMetrics" width="949" height="142" loading="lazy" />
           <nav aria-label="Rodapé"><a href="#duvidas">Dúvidas</a><Link to="/privacidade">Privacidade</Link><Link to="/termos">Termos de uso</Link><Link to="/login">Entrar</Link></nav>
-          <p>Desenvolvido pela Zentri Tech</p>
+          <p>Um produto com assinatura <a className="lp-footer__signature" href="https://zentritechoficial.com.br" target="_blank" rel="noreferrer">Zentri Tech</a></p>
         </div>
       </footer>
     </div>
