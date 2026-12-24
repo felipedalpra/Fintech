@@ -135,7 +135,8 @@ grant execute on function public.save_patient_origin(uuid, uuid, text, text, tex
 create or replace function public.carry_origin_to_patient()
 returns trigger language plpgsql security definer set search_path = public, pg_temp as $$
 begin
-  if new.patient_id is not null and new.patient_id is distinct from old.patient_id then
+  if new.patient_id is not null and new.patient_id is distinct from old.patient_id
+    and exists (select 1 from public.patients where id = new.patient_id and user_id = new.user_id) then
     if exists (select 1 from public.patient_origins where patient_id = new.patient_id and source is not null) then
       return new;
     end if;
@@ -185,6 +186,13 @@ begin
     editing := true;
   end if;
   if code is null and via is null then return new; end if;
+  -- A função ignora RLS: só mexe em pessoa da mesma clínica da oportunidade.
+  if new.patient_id is not null then
+    perform 1 from public.patients where id = new.patient_id and user_id = new.user_id;
+  else
+    perform 1 from public.crm_contacts where id = new.contact_id and user_id = new.user_id;
+  end if;
+  if not found then return new; end if;
   if new.patient_id is not null then
     insert into public.patient_origins as o (user_id, patient_id, source, source_detail, channel, recorded_by) values (new.user_id, new.patient_id, code, detail, via, auth.uid())
     on conflict (patient_id) do update set

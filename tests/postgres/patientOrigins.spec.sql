@@ -117,7 +117,19 @@ end $$;
 
 set test.uid = '90000000-0000-4000-8000-000000000002';
 set test.owner = '90000000-0000-4000-8000-000000000002';
-do $$ begin assert (select count(*) = 0 from public.patient_origins), 'outra clinica nao ve'; end $$;
+do $$ begin
+  assert (select count(*) = 0 from public.patient_origins), 'outra clinica nao ve';
+  -- Oportunidade ou contato apontando para paciente alheio nao toca a origem dele.
+  insert into public.opportunities(id, user_id, patient_id, source) values (20, auth.uid(), '50000000-0000-4000-8000-000000000002', 'Site');
+  update public.opportunities set source = 'Facebook' where id = 20;
+  insert into public.opportunities(id, user_id, patient_id, source) values (21, auth.uid(), '50000000-0000-4000-8000-000000000008', 'Site');
+end $$;
+reset role;
+do $$ begin
+  assert (select source = 'google' from public.patient_origins where patient_id = '50000000-0000-4000-8000-000000000002'), 'origem alheia intacta';
+  assert not exists (select 1 from public.patient_origins where patient_id = '50000000-0000-4000-8000-000000000008');
+end $$;
+set role authenticated;
 set test.uid = '';
 set test.owner = '';
 do $$ declare failed boolean := false; begin
