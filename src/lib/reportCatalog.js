@@ -1,3 +1,4 @@
+import { confirmedReceiptMatches } from './revenueReceiptMatch.js'
 import { buildMetrics, generateRecurringOccurrences } from '../financialMetrics.js'
 import { decodePaymentMethod } from './paymentMethodCodec.js'
 import { buildProductCosting } from './inventoryCosting.js'
@@ -282,11 +283,12 @@ function buildRevenues(ctx) {
   const { data, recurrences, range } = ctx
   const products = productMap(data)
   const procedures = procedureMap(data)
+  const matchedReceipts = confirmedReceiptMatches(data)
   const rows = []
   ;(data.surgeries || []).filter(item => item.paymentStatus !== 'cancelado' && inRange(item.competenceDate || item.date, range)).forEach(item => rows.push({ competenceDate:item.competenceDate || item.date, source:'Cirurgia', category:'Cirurgias', description:procedures.get(item.procedureId) || item.customProcedureName || 'Procedimento', customer:item.patient || '', status:labelize(item.paymentStatus), value:num(item.totalValue) }))
   ;(data.consultations || []).filter(item => item.paymentStatus !== 'cancelado' && inRange(item.competenceDate || item.date, range)).forEach(item => rows.push({ competenceDate:item.competenceDate || item.date, source:'Consulta', category:labelize(item.paymentType), description:labelize(item.consultationType), customer:item.patient || '', status:labelize(item.paymentStatus), value:num(item.value) }))
   ;(data.productSales || []).filter(item => item.paymentStatus !== 'cancelado' && inRange(item.competenceDate || item.saleDate, range)).forEach(item => rows.push({ competenceDate:item.competenceDate || item.saleDate, source:'Venda de produto', category:labelize(products.get(item.productId)?.category), description:products.get(item.productId)?.name || 'Produto', customer:item.patientName || '', status:labelize(item.paymentStatus || 'a conferir'), value:num(item.totalValue) }))
-  ;(data.extraRevenues || []).filter(item => item.status !== 'cancelado' && inRange(item.competenceDate || item.date, range)).forEach(item => rows.push({ competenceDate:item.competenceDate || item.date, source:'Receita extra', category:labelize(item.category), description:item.description || '', customer:item.originLabel || '', status:labelize(item.status || 'recebido'), value:num(item.value) }))
+  ;(data.extraRevenues || []).filter(item => item.status !== 'cancelado' && !matchedReceipts.has(item.id) && inRange(item.competenceDate || item.date, range)).forEach(item => rows.push({ competenceDate:item.competenceDate || item.date, source:'Receita extra', category:labelize(item.category), description:item.description || '', customer:item.originLabel || '', status:labelize(item.status || 'recebido'), value:num(item.value) }))
   generateRecurringOccurrences(recurrences, range.start, range.end).filter(item => item.tipo === 'receita' && !(data.extraRevenues || []).some(entry => recurringMatch(entry, item, 'receita'))).forEach(item => rows.push({ competenceDate:item.dueDate, source:'Recorrência', category:labelize(item.categoria), description:item.descricao || '', customer:'', status:item.autoMarkAsPaid ? 'Recebido automaticamente' : 'Pendente', value:num(item.valor) }))
   rows.sort((a, b) => (a.competenceDate || '').localeCompare(b.competenceDate || ''))
   return result([col('competenceDate','Competência','date',14), col('source','Origem'), col('category','Categoria'), col('description','Descrição','text',34), col('customer','Cliente','text',28), col('status','Situação'), col('value','Valor','currency',16)], rows, [['Receita por competência', sum(rows,'value')], ['Lançamentos', rows.length]], [], 'Detalhamento das receitas reconhecidas no período pelo regime de competência, excluindo registros cancelados.')

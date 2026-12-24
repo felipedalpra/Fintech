@@ -1,4 +1,5 @@
 import { paymentScheduleFlow } from './paymentScheduleFlow.js'
+import { RECEIPT_WINDOW_DAYS, confirmedReceiptMatches, daysBetween } from './revenueReceiptMatch.js'
 
 // Reusa a MESMA função canônica de cronograma (paymentScheduleFlow) que o razão e
 // a tela Financeiro já usam, pra que "último pagamento" e "pendências" na ficha do
@@ -61,28 +62,24 @@ export function buildPatientReceivables(patientId, { surgeries = [], consultatio
   }
 }
 
-const DUPLICATE_WINDOW_DAYS = 3
-
-function daysBetween(a, b) {
-  return Math.abs((Date.parse(`${a}T00:00:00Z`) - Date.parse(`${b}T00:00:00Z`)) / 86400000)
-}
-
 // Entradas do Financeiro (planilha importada ou lançamento manual) já ligadas ao paciente.
 //
 // São exibidas À PARTE: não abatem o saldo da cirurgia, porque o vínculo entre a entrada e a
 // parcela ainda não existe. Quando a cirurgia/consulta já tem um recebimento de mesmo valor em até
-// 3 dias, a linha sai marcada como possível repetida — nunca é descontada nem escondida aqui.
-export function buildPatientLinkedRevenues(patientId, { extraRevenues = [], surgeries = [], consultations = [] } = {}) {
+// 3 dias, a linha sai marcada como possível repetida — nunca é descontada nem escondida aqui. Só a
+// confirmada pela gestão sai da soma. `receiptMatches` vem do conjunto completo da clínica, para
+// valer também quando a cirurgia está em outro cadastro da mesma pessoa.
+export function buildPatientLinkedRevenues(patientId, { extraRevenues = [], surgeries = [], consultations = [], receiptMatches = confirmedReceiptMatches({ extraRevenues, surgeries, consultations }) } = {}) {
   if (!patientId) return { items:[], received:0, possibleDuplicates:0 }
   const paid = []
-  for (const { collection, totalField, labelPrefix } of [
-    { collection:surgeries, totalField:'totalValue', labelPrefix:'Cirurgia' },
-    { collection:consultations, totalField:'value', labelPrefix:'Consulta' },
+  for (const { collection, sourceType, totalField, labelPrefix } of [
+    { collection:surgeries, sourceType:'surgery', totalField:'totalValue', labelPrefix:'Cirurgia' },
+    { collection:consultations, sourceType:'consultation', totalField:'value', labelPrefix:'Consulta' },
   ]) {
     for (const record of collection) {
       if ((record.patientId || record.patient_id) !== patientId) continue
       for (const installment of paymentScheduleFlow(record[totalField], record).paidInstallments || []) {
-        if (installment.settlementDate) paid.push({ amount:Number(installment.amount), date:installment.settlementDate, label:labelPrefix, used:false })
+        if (installment.settlementDate) paid.push({ amount:Number(installment.amount), date:installment.settlementDate, label:labelPrefix, sourceType, sourceId:record.id, used:false })
       }
     }
   }
@@ -102,16 +99,22 @@ export function buildPatientLinkedRevenues(patientId, { extraRevenues = [], surg
         imported:item.isFinancialImport === true,
         method:item.paymentMethod || '',
         possibleDuplicate:null,
+        decision:item.receiptMatch || null,
+        confirmedReceipt:receiptMatches.get(item.id) || null,
       }
     })
     .sort((a, b) => a.date.localeCompare(b.date))
 
   // Cada recebimento da cirurgia explica no máximo UMA entrada: duas entradas iguais não podem ser
   // as duas "repetidas" do mesmo pagamento.
+  for (const { confirmedReceipt:receipt } of items) {
+    const event = receipt && paid.find(entry => !entry.used && entry.sourceId === receipt.sourceId && entry.date === receipt.date && Math.abs(entry.amount - receipt.amount) < 0.01)
+    if (event) event.used = true
+  }
   for (const item of items) {
-    if (!item.received || !item.date) continue
+    if (!item.received || !item.date || item.confirmedReceipt) continue
     const match = paid
-      .filter(event => !event.used && Math.abs(event.amount - item.amount) < 0.01 && daysBetween(event.date, item.date) <= DUPLICATE_WINDOW_DAYS)
+      .filter(event => !event.used && !(item.decision?.status === 'different' && item.decision.sourceId === event.sourceId) && Math.abs(event.amount - item.amount) < 0.01 && daysBetween(event.date, item.date) <= RECEIPT_WINDOW_DAYS)
       .sort((a, b) => daysBetween(a.date, item.date) - daysBetween(b.date, item.date))[0]
     if (!match) continue
     match.used = true
@@ -121,7 +124,7 @@ export function buildPatientLinkedRevenues(patientId, { extraRevenues = [], surg
   const cents = list => list.reduce((sum, item) => sum + Math.round(item.amount * 100), 0) / 100
   return {
     items:items.reverse(),
-    received:cents(items.filter(item => item.received)),
+    received:cents(items.filter(item => item.received && !item.confirmedReceipt)),
     possibleDuplicates:cents(items.filter(item => item.possibleDuplicate)),
   }
 }

@@ -4,6 +4,8 @@ import { fmt, formatDateBR } from '../utils.js'
 import { Btn, Card, Modal } from './UI.jsx'
 import { RevenuePatientPicker } from './RevenuePatientPicker.jsx'
 import { RevenuePatientReview } from './RevenuePatientReview.jsx'
+import { RevenueReceiptReview } from './RevenueReceiptReview.jsx'
+import { reviewReceiptMatches } from '../lib/revenueReceiptMatch.js'
 import { fetchActivePatients } from '../lib/patientNames.js'
 import { suggestRevenuePatient } from '../lib/revenuePatientMatch.js'
 import { useToast } from '../context/ToastContext.jsx'
@@ -63,6 +65,7 @@ export function FinancialImport({ data, saveDataNow, applyServerConfirmedData })
   // clínica que nunca importou, cair numa lista vazia esconderia a única ação possível. O salto
   // acontece UMA vez e nunca por cima de uma escolha da usuária (viewTouchedRef).
   const [view, setView] = useState('new')
+  const receiptReview = useMemo(() => reviewReceiptMatches(data), [data])
   const viewTouchedRef = useRef(false)
   const [history, setHistory] = useState([])
   const [historyLoading, setHistoryLoading] = useState(false)
@@ -641,6 +644,7 @@ export function FinancialImport({ data, saveDataNow, applyServerConfirmedData })
             <Btn variant={view === 'history' ? 'primary' : 'ghost'} onClick={() => { viewTouchedRef.current = true; setView('history') }}>Histórico de importações</Btn>
             <Btn variant={view === 'new' ? 'primary' : 'ghost'} onClick={() => { viewTouchedRef.current = true; setView('new') }}>+ Nova importação</Btn>
             <Btn variant={view === 'patients' ? 'primary' : 'ghost'} onClick={() => { viewTouchedRef.current = true; setView('patients') }}>Entradas sem paciente</Btn>
+            <Btn variant={view === 'repeated' ? 'primary' : 'ghost'} onClick={() => { viewTouchedRef.current = true; setView('repeated') }}>Pagamentos repetidos{receiptReview.pending.length > 0 ? ` (${receiptReview.pending.length})` : ''}</Btn>
           </div>
           <div style={s.muted}>{history.length} importação(ões) registrada(s)</div>
         </div>
@@ -688,6 +692,8 @@ export function FinancialImport({ data, saveDataNow, applyServerConfirmedData })
       {view === 'patients' && patientsStatus === 'loading' && <Card><div style={s.muted}>Carregando pacientes…</div></Card>}
       {view === 'patients' && patientsStatus === 'error' && <Card><div role="alert" style={{ color:C.red, fontSize:13 }}>Não foi possível carregar os pacientes. Recarregue a página para ligar as entradas.</div></Card>}
       {view === 'patients' && patientsStatus === 'ready' && <RevenuePatientReview data={data} saveDataNow={saveDataNow} patients={patients} />}
+
+      {view === 'repeated' && <RevenueReceiptReview review={receiptReview} saveDataNow={saveDataNow} />}
 
       {view === 'new' && <>
 

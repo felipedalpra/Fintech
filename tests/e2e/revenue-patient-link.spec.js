@@ -8,8 +8,8 @@ const patients = [
 const json = (route, body) => route.fulfill({ status:200, contentType:'application/json', headers:{ 'content-range':'0-0/0' }, body:JSON.stringify(body) })
 
 // Banco de mentira: só o suficiente para gravar, reler e recarregar as entradas.
-async function mockDatabase(page, { revenues = [], surgeries = [], ignorePatient = false } = {}) {
-  const state = { revenues, lineEdits:[], approvals:[] }
+async function mockDatabase(page, { revenues = [], surgeries = [], ignorePatient = false, rejectMatch = false } = {}) {
+  const state = { revenues, lineEdits:[], approvals:[], entries:[] }
   let sequence = 0
   await page.addInitScript(() => localStorage.setItem('surgimetrics_onboarded', 'true'))
   await page.route('**/api/google/calendar?action=status', route => json(route, { connected:false }))
@@ -45,6 +45,8 @@ async function mockDatabase(page, { revenues = [], surgeries = [], ignorePatient
       return json(route, posted.p_items.map(item => ({ approved_line_id:item.line_id, approved_source_id:item.source_id, approved_collection:item.collection, source_created:true })))
     }
     const rows = Array.isArray(posted) ? posted : [posted]
+    if (table === 'financial_entries' && method === 'POST') state.entries.push(...rows.filter(row => row.source_type === 'extra_revenue'))
+    if (table === 'extra_revenues' && rejectMatch && rows.some(row => row.receipt_match)) return route.fulfill({ status:400, contentType:'application/json', body:JSON.stringify({ code:'55000', message:'Desfaca a conciliacao bancaria desta entrada' }) })
     if (table === 'extra_revenues') {
       rows.forEach(row => {
         const saved = state.revenues.find(item => item.id === row.id)
@@ -122,7 +124,7 @@ for (const viewport of [{ width:1440, height:900 }, { width:390, height:844 }]) 
     await expect(review).not.toContainText('CRED JUROS')
     await review.getByRole('button', { name:'Confirmar paciente' }).click()
     await expect(review).toContainText('Todas as entradas de pacientes já estão ligadas.')
-    expect(state.revenues[0]).toMatchObject({ patient_id:patients[0].id, value:1000 })
+    await expect.poll(() => state.revenues[0]).toMatchObject({ patient_id:patients[0].id, value:1000 })
 
     // Recarrega para provar que veio do banco, não da memória da aba.
     await page.goto(`/app/patients?patient=${patients[0].id}&tab=financeiro`)
@@ -134,3 +136,54 @@ for (const viewport of [{ width:1440, height:900 }, { width:390, height:844 }]) 
     await expect(page.getByText('R$ 19.000,00').first()).toBeVisible()
   })
 }
+
+for (const viewport of [{ width:1440, height:900 }, { width:390, height:844 }]) {
+  test(`sinal repetido no extrato conta uma vez só e pode ser desfeito (${viewport.width}px)`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    const surgeryId = 'c0000000-0000-4000-8000-000000000001'
+    const state = await mockDatabase(page, {
+      revenues:[{ id:'b0000000-0000-4000-8000-000000000001', description:'PIX – DOC: Sinal Beatriz Moreira Rodrigues', value:1000, category:'4.01.99', date:'2026-10-12', received_date:'2026-10-12', competence_date:'2026-10-12', due_date:'2026-10-12', status:'recebido', is_financial_import:true, origin_label:'Importacao planilha.xlsx · linha 5', patient_id:null }],
+      surgeries:[{ id:surgeryId, patient:'Beatriz Moreira Rodrigues', patient_id:patients[0].id, total_value:20000, signal_amount:1000, signal_date:'2026-10-10', signal_payment_method:'pix', date:'2026-12-01', competence_date:'2026-12-01', due_date:'2026-12-01', payment_method:'pix', payment_status:'pendente' }],
+    })
+    await page.goto('/app/financial-import')
+    await page.getByRole('button', { name:'Pagamentos repetidos (1)' }).click()
+    const review = page.getByTestId('revenue-receipt-review')
+    await expect(review).toContainText('R$ 1.000,00 pode estar contando duas vezes.')
+    await expect(review).toContainText('Sinal da cirurgia')
+    await page.screenshot({ path:test.info().outputPath('repetidos.png') })
+    await review.getByRole('button', { name:'É o mesmo pagamento' }).click()
+    await expect(page.getByTestId('revenue-receipt-confirmed')).toContainText('Beatriz Moreira Rodrigues')
+    await expect.poll(() => state.revenues[0]).toMatchObject({ value:1000, patient_id:patients[0].id, receipt_match:{ status:'same', sourceType:'surgery', sourceId:surgeryId } })
+    await expect.poll(() => state.entries.at(-1) || {}).toMatchObject({ source_type:'extra_revenue', status:'canceled', archived_at:null })
+
+    await page.goto(`/app/patients?patient=${patients[0].id}&tab=financeiro`)
+    const list = page.getByTestId('patient-linked-revenues')
+    await expect(list).toContainText('Mesmo pagamento já registrado: cirurgia em 10/10/2026. Conta uma vez só.')
+    await expect(list).not.toContainText('Possível repetido')
+    await list.scrollIntoViewIfNeeded()
+    await page.screenshot({ path:test.info().outputPath('ficha-confirmada.png') })
+
+    await page.goto('/app/financial-import')
+    await page.getByRole('button', { name:'Pagamentos repetidos', exact:true }).click()
+    await page.getByTestId('revenue-receipt-confirmed').getByRole('button', { name:'Desfazer' }).click()
+    await expect(review).toContainText('pode estar contando duas vezes')
+    await expect.poll(() => state.revenues[0].receipt_match).toBeNull()
+    await expect.poll(() => state.entries.at(-1) || {}).toMatchObject({ source_type:'extra_revenue', status:'paid' })
+  })
+}
+
+test('se o banco recusar a confirmação, a tela volta ao que estava salvo', async ({ page }) => {
+  const state = await mockDatabase(page, {
+    rejectMatch:true,
+    revenues:[{ id:'b0000000-0000-4000-8000-000000000001', description:'PIX Beatriz Moreira Rodrigues', value:1000, category:'4.01.99', date:'2026-10-12', received_date:'2026-10-12', competence_date:'2026-10-12', due_date:'2026-10-12', status:'recebido', is_financial_import:true, patient_id:null }],
+    surgeries:[{ id:'c0000000-0000-4000-8000-000000000001', patient:'Beatriz Moreira Rodrigues', patient_id:patients[0].id, total_value:20000, signal_amount:1000, signal_date:'2026-10-10', signal_payment_method:'pix', date:'2026-12-01', competence_date:'2026-12-01', due_date:'2026-12-01', payment_method:'pix', payment_status:'pendente' }],
+  })
+  await page.goto('/app/financial-import')
+  await page.getByRole('button', { name:'Pagamentos repetidos (1)' }).click()
+  const review = page.getByTestId('revenue-receipt-review')
+  await review.getByRole('button', { name:'É o mesmo pagamento' }).click()
+  await expect(review.getByRole('alert')).toContainText('A escolha não foi confirmada no banco')
+  await expect(review.getByRole('button', { name:'É o mesmo pagamento' })).toBeEnabled()
+  await expect(page.getByTestId('revenue-receipt-confirmed')).toHaveCount(0)
+  expect(state.revenues[0].receipt_match || null).toBeNull()
+})

@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 import {
+  extraRevenueFromRow,
+  mapExtraRevenuesRows,
   consultationFromRow,
   mapConsultationsRows,
   mapSurgeriesRows,
@@ -49,4 +51,15 @@ test('consulta: todo campo escrito no Supabase volta intacto na leitura', () => 
   const roundTripped = consultationFromRow(row)
 
   expect(roundTripped).toEqual(original)
+})
+
+test('entrada: todo campo escrito no Supabase volta intacto na leitura', () => {
+  const original = {
+    id:'r1', description:'PIX Ana', category:'4.01.99', value:1000, date:'2026-10-12', receivedDate:'2026-10-12',
+    patientId:'pat-1', receiptMatch:{ status:'same', sourceType:'surgery', sourceId:'s1' }, costCenter:'CIRURGIA',
+    competenceDate:'2026-10-12', dueDate:'2026-10-12', originLabel:'Importacao x', isFinancialImport:true, status:'recebido',
+    paymentMethod:'pix', financialAccountId:'conta', feesAmount:1, interestAmount:2, discountAmount:3, chartAccountId:'plano',
+  }
+  const [row] = mapExtraRevenuesRows('user-1', { extraRevenues:[original] })
+  expect(extraRevenueFromRow(row)).toEqual(original)
 })

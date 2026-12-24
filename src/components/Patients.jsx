@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { C, base } from '../theme.js'
 import { fmt, formatDateBR, today } from '../utils.js'
@@ -15,6 +15,7 @@ import { buildPatientSaveRpcArgs, confirmedPatientSave } from '../lib/patientPer
 import { AutoGrowTextarea } from './AutoGrowTextarea.jsx'
 import { FIELD_STANDARDS, validateContactIdentity, isValidPhone } from '../lib/formFieldStandards.js'
 import { procedureDisplayName } from '../lib/customProcedure.js'
+import { confirmedReceiptMatches } from '../lib/revenueReceiptMatch.js'
 import { buildPatientLinkedRevenues, buildPatientReceivables } from '../lib/patientReceivables.js'
 import { applyReceivableSettlement } from '../lib/receivablePaymentSettlement.js'
 import { paymentScheduleFlow } from '../lib/paymentScheduleFlow.js'
@@ -75,6 +76,7 @@ const emptyForm = {
 }
 
 export function Patients({ data, setData }) {
+  const receiptMatches = useMemo(() => confirmedReceiptMatches(data || {}), [data])
   const { user } = useAuth()
   const { ownerId, clinicalAccess, role } = useUserRole()
   const effectiveUserId = ownerId || user?.id
@@ -426,6 +428,7 @@ export function Patients({ data, setData }) {
           consultations={patientConsultations}
           procedures={data?.procedures || []}
           extraRevenues={data?.extraRevenues || []}
+          receiptMatches={receiptMatches}
           chartAccounts={data?.chartAccounts || []}
           totalFinanceiro={totalFinanceiro}
           clinicalAccess={clinicalAccess}
@@ -521,7 +524,7 @@ function PatientPhoto({ patient, ownerId }) {
   )
 }
 
-function Drawer({ patient, tab, onTabChange, onClose, onEdit, userId, surgeries, consultations, procedures, extraRevenues, chartAccounts, totalFinanceiro, clinicalAccess, canArchiveBudgetDocuments, setData, canSettlePayments }) {
+function Drawer({ patient, tab, onTabChange, onClose, onEdit, userId, surgeries, consultations, procedures, extraRevenues, receiptMatches, chartAccounts, totalFinanceiro, clinicalAccess, canArchiveBudgetDocuments, setData, canSettlePayments }) {
   const isMobile = typeof window !== 'undefined' ? window.innerWidth < 900 : false
   const drawerTabs = ['resumo', 'pessoal', ...(clinicalAccess ? ['anamnese'] : []), 'financeiro', 'whatsapp']
 
@@ -622,6 +625,7 @@ function Drawer({ patient, tab, onTabChange, onClose, onEdit, userId, surgeries,
               consultations={consultations}
               procedures={procedures}
               extraRevenues={extraRevenues}
+              receiptMatches={receiptMatches}
               chartAccounts={chartAccounts}
               total={totalFinanceiro}
               setData={setData}
@@ -840,7 +844,7 @@ function AnamneseTab({ patient }) {
   )
 }
 
-function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries, consultations, procedures, extraRevenues = [], chartAccounts = [], total, setData, canSettlePayments }) {
+function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries, consultations, procedures, extraRevenues = [], receiptMatches, chartAccounts = [], total, setData, canSettlePayments }) {
   const navigate = useNavigate()
   const [paymentState, setPaymentState] = useState(null)
   const [paymentError, setPaymentError] = useState('')
@@ -855,8 +859,8 @@ function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries,
   }
 
   const { lastPayment:lastScheduledPayment, pendingInstallments } = buildPatientReceivables(patient?.id, { surgeries, consultations, procedures: procedures || [] })
-  const linked = buildPatientLinkedRevenues(patient?.id, { extraRevenues, surgeries, consultations })
-  const lastLinked = linked.items.find(item => item.received && item.date)
+  const linked = buildPatientLinkedRevenues(patient?.id, { extraRevenues, surgeries, consultations, receiptMatches })
+  const lastLinked = linked.items.find(item => item.received && item.date && !item.confirmedReceipt)
   // Sem isto a ficha diria "nenhum pagamento" para quem só tem recebimento vindo da planilha.
   const lastPayment = lastLinked && (!lastScheduledPayment || lastLinked.date > lastScheduledPayment.date)
     ? { date:lastLinked.date, amount:lastLinked.amount, method:lastLinked.method, label:lastLinked.description }
@@ -930,7 +934,7 @@ function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries,
         <div data-testid="patient-linked-revenues" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ fontSize: 11, color: C.textDim, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Recebimentos lançados no financeiro</div>
           <div style={{ fontSize: 12, color: C.textDim, lineHeight: 1.45 }}>
-            Vindos da planilha ou lançados à mão: <strong style={{ color: C.green }}>{fmt(linked.received)}</strong>. Ainda não abatem do saldo das cirurgias e consultas.
+            Vindos da planilha ou lançados à mão: <strong style={{ color: C.green }}>{fmt(linked.received)}</strong>{linked.items.some(item => item.confirmedReceipt) ? ', sem contar os já registrados no atendimento' : ''}. Ainda não abatem do saldo das cirurgias e consultas.
           </div>
           {linked.possibleDuplicates > 0 && (
             <div role="note" style={{ fontSize: 12, color: C.yellow, lineHeight: 1.45 }}>
@@ -944,6 +948,7 @@ function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries,
                 <div style={{ fontSize: 12, color: C.textDim }}>
                   {[item.date ? formatDateBR(item.date) : '—', accountName(item), item.imported ? 'planilha' : ''].filter(Boolean).join(' · ')}
                 </div>
+                {item.confirmedReceipt && <div style={{ fontSize: 12, color: C.textSub, marginTop: 3 }}>Mesmo pagamento já registrado: {item.confirmedReceipt.label} em {formatDateBR(item.confirmedReceipt.date)}. Conta uma vez só.</div>}
                 {item.possibleDuplicate && <div style={{ fontSize: 12, color: C.yellow, marginTop: 3 }}>Possível repetido: {item.possibleDuplicate.label.toLowerCase()} tem o mesmo valor em {formatDateBR(item.possibleDuplicate.date)}</div>}
               </div>
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
