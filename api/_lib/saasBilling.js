@@ -6,6 +6,7 @@ import { enforceRateLimit, rateLimitResponse } from './securityControls.js'
 import {
   findAsaasCustomer,
   createAsaasCustomer,
+  updateAsaasBillingCustomer,
   findAsaasSubscription,
   createAsaasSubscription,
   findNextAsaasSubscriptionPayment,
@@ -115,6 +116,22 @@ function parseContact(body) {
   if (![11, 14].includes(contact.document.length)) fail('Informe um CPF ou CNPJ válido.')
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contact.email)) fail('Informe um e-mail válido.')
   return contact
+}
+
+export function parseBillingAddress(body) {
+  const text = (value, max) => String(value || '').trim().slice(0, max)
+  const address = {
+    zip:String(body.zip || '').replace(/\D/g, ''),
+    street:text(body.street, 160),
+    number:text(body.number, 20),
+    district:text(body.district, 80),
+  }
+  const fail = message => { throw Object.assign(new Error(message), { statusCode:400 }) }
+  if (address.zip.length !== 8) fail('Informe o CEP com 8 números.')
+  if (!address.street) fail('Informe a rua.')
+  if (!address.number) fail('Informe o número do endereço.')
+  if (!address.district) fail('Informe o bairro.')
+  return address
 }
 
 async function saveContact(admin, ownerId, contact) {
@@ -367,7 +384,9 @@ async function handleStartTrial(req, res) {
   const saved = await loadCardAccount(admin, ownerId)
   const body = readBody(req)
   // "Reativar" não repete o formulário: usa os dados de cobrança já guardados.
-  const contact = parseContact(Object.keys(body).length ? body : {
+  const filled = Object.keys(body).length > 0
+  const address = filled ? parseBillingAddress(body) : null
+  const contact = parseContact(filled ? body : {
     name:saved.billing_contact_name, document:saved.billing_contact_document, email:saved.billing_contact_email, phone:saved.billing_contact_phone,
   })
   let account = await saveContact(admin, ownerId, contact)
@@ -380,6 +399,9 @@ async function handleStartTrial(req, res) {
     if (!customer?.id) throw new Error('O Asaas não confirmou o cadastro do responsável pelo pagamento.')
     account = await updateAccount(admin, ownerId, { asaas_customer_id:customer.id })
   }
+
+  // O endereço fica só no Asaas. "Reativar" usa o que já está lá.
+  if (address) await updateAsaasBillingCustomer(config, account.asaas_customer_id, { contact, address })
 
   // Nunca abrir um segundo checkout para quem já tem assinatura ativa: cobraria em dobro.
   if ((await listActiveCardSubscriptions(config, account.asaas_customer_id)).length) {

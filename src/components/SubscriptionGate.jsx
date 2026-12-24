@@ -4,7 +4,8 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { useBilling } from '../context/BillingContext.jsx'
 import { useUserRole } from '../context/UserRoleContext.jsx'
 import { startCardTrial, syncCardTrial } from '../lib/billingClient.js'
-import { FIELD_STANDARDS } from '../lib/formFieldStandards.js'
+import { lookupCep } from '../lib/cepLookup.js'
+import { FIELD_STANDARDS, isValidCep } from '../lib/formFieldStandards.js'
 import { CONTACT_LINK } from './LegalPage.jsx'
 import '../pages/LoginPage.css'
 
@@ -42,7 +43,9 @@ function PastDueNotice({ access }) {
 function BlockedScreen({ state, access }) {
   const { user, signOut } = useAuth()
   const { billing } = useBilling()
-  const [form, setForm] = useState({ name:'', document:'', email:'', phone:'' })
+  const [form, setForm] = useState({ name:'', document:'', email:'', phone:'', zip:'', street:'', number:'', district:'' })
+  const [cepNote, setCepNote] = useState('')
+  const lastCep = useRef('')
   const [busy, setBusy] = useState('')
   const [error, setError] = useState('')
   const [invoiceUrl, setInvoiceUrl] = useState('')
@@ -55,6 +58,7 @@ function BlockedScreen({ state, access }) {
 
   useEffect(() => {
     setForm(current => ({
+      ...current,
       name:current.name || billing?.billing_contact_name || user?.user_metadata?.name || '',
       document:current.document || billing?.billing_contact_document || '',
       email:current.email || billing?.billing_contact_email || user?.email || '',
@@ -89,11 +93,28 @@ function BlockedScreen({ state, access }) {
     else if (access?.checkoutStarted || (access && state !== 'card_required')) { checked.current = true; check() }
   }, [access, check, manager, result, state])
 
+  const changeZip = async zip => {
+    setForm(current => ({ ...current, zip }))
+    const digits = zip.replace(/\D/g, '')
+    if (digits === lastCep.current) return
+    lastCep.current = digits
+    setCepNote('')
+    if (digits.length !== 8) return
+    try {
+      const found = await lookupCep(digits)
+      if (lastCep.current !== digits) return
+      if (!found) { setCepNote('CEP não encontrado. Confira os números.'); return }
+      setForm(current => ({ ...current, street:found.street || current.street, district:found.district || current.district }))
+      setCepNote(found.city)
+    } catch { if (lastCep.current === digits) setCepNote('Não conseguimos buscar o CEP. Preencha a rua e o bairro.') }
+  }
+
   const start = async event => {
     event.preventDefault()
     if (busy) return
     const invalid = !form.name.trim() ? 'Informe o responsável pelo pagamento.' : !form.document ? 'Informe o CPF ou CNPJ.' : !form.email ? 'Informe o e-mail de cobrança.'
       : ['cpfCnpj', 'email', 'phone'].map(key => FIELD_STANDARDS[key].validate(form[key === 'cpfCnpj' ? 'document' : key])).find(item => typeof item === 'string')
+      || (!isValidCep(form.zip) ? 'Informe o CEP com 8 números.' : !form.street.trim() ? 'Informe a rua.' : !form.number.trim() ? 'Informe o número do endereço.' : !form.district.trim() ? 'Informe o bairro.' : '')
     if (invalid) { setError(invalid); return }
     setBusy('start')
     setError('')
@@ -140,6 +161,13 @@ function BlockedScreen({ state, access }) {
               {field('document', { label:'CPF ou CNPJ', standard:'cpfCnpj' })}
               {field('email', { label:'E-mail de cobrança', type:'email', autoComplete:'email', standard:'email' })}
               {field('phone', { label:'Telefone', autoComplete:'tel', standard:'phone' })}
+              <div className="gate-address">
+                {field('zip', { label:'CEP', autoComplete:'postal-code', standard:'cep', onChange:changeZip })}
+                {field('number', { label:'Número', autoComplete:'off', maxLength:20 })}
+              </div>
+              {cepNote && <p className="gate-hint is-left" role="status">{cepNote}</p>}
+              {field('street', { label:'Rua', autoComplete:'address-line1', maxLength:160 })}
+              {field('district', { label:'Bairro', autoComplete:'address-level3', maxLength:80 })}
               <button type="submit" className="login-submit" disabled={Boolean(busy)}>{busy === 'start' ? 'Abrindo página segura...' : busy === 'check' ? 'Conferindo cartão...' : 'Continuar para o cartão'}</button>
               <p className="gate-hint">O cartão é digitado na página segura do Asaas. O SurgiMetrics não recebe nem guarda o número.</p>
             </form>
