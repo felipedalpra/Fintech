@@ -7,6 +7,7 @@ import { paginate } from '../lib/listPagination.js'
 import { WhatsAppChat } from './WhatsAppChat.jsx'
 import { BudgetDocuments } from './BudgetDocuments.jsx'
 import { FilterBar } from './FilterBar.jsx'
+import { ListExportButton } from './ListExportButton.jsx'
 import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useUserRole } from '../context/UserRoleContext.jsx'
@@ -95,8 +96,6 @@ export function Patients({ data, setData, saveDataNow }) {
   const [sortBy, setSortBy] = useState('nome')                // 'nome' | 'recentes'
   const [page, setPage] = useState(1)
   const listTop = useRef(null)
-  const [exporting, setExporting] = useState(false)
-  const [exportError, setExportError] = useState('')
   // Outra busca ou ordem é outra lista: volta ao começo dela.
   useEffect(() => { setPage(1) }, [search, statusFilter, consentFilter, sortBy])
 
@@ -289,18 +288,9 @@ export function Patients({ data, setData, saveDataNow }) {
     listTop.current?.scrollIntoView({ block:'start' })
   }
 
-  // Leva o resultado inteiro da busca e dos filtros, não só a página aberta.
-  async function exportExcel() {
-    setExporting(true)
-    setExportError('')
-    try {
-      const { exportPatientList } = await import('../lib/patientListExport.js')
-      exportPatientList(filtered, { date:today(), sexOptions:SEX_OPTIONS, civilOptions:CIVIL_STATUS_OPTIONS, includeConsent:clinicalAccess })
-    } catch {
-      setExportError('Não foi possível gerar o Excel. Atualize a página e tente novamente.')
-    } finally {
-      setExporting(false)
-    }
+  const exportExcel = async () => {
+    const { exportPatientList } = await import('../lib/patientListExport.js')
+    exportPatientList(filtered, { date:today(), sexOptions:SEX_OPTIONS, civilOptions:CIVIL_STATUS_OPTIONS, includeConsent:clinicalAccess })
   }
 
   const clearFilters = () => { setSearch(''); setStatusFilter('ativos'); setConsentFilter('todos'); setSortBy('nome') }
@@ -339,7 +329,7 @@ export function Patients({ data, setData, saveDataNow }) {
         countLabel="paciente"
         onClear={clearFilters}
         right={<>
-          <Btn variant="ghost" onClick={exportExcel} disabled={loading || Boolean(loadError) || exporting || filtered.length === 0} title="Baixa todos os pacientes da busca e dos filtros atuais">{exporting ? 'Gerando…' : 'Baixar lista em Excel'}</Btn>
+          <ListExportButton onExport={exportExcel} disabled={loading || Boolean(loadError) || filtered.length === 0} />
           <Btn onClick={openAdd} disabled={loading || Boolean(loadError)}>+ Novo paciente</Btn>
         </>}
       />
@@ -350,7 +340,6 @@ export function Patients({ data, setData, saveDataNow }) {
           <Btn variant="ghost" onClick={load} style={{ marginLeft:10 }}>Tentar novamente</Btn>
         </div>
       )}
-      {exportError && <div role="alert" style={{ color:C.red, fontSize:12.5 }}>{exportError}</div>}
       {saveError && !showForm && (
         <div role="alert" style={{ padding:'13px 15px', borderRadius:10, border:`1px solid ${C.red}55`, background:C.red + '0D', color:C.textSub, fontSize:12 }}>
           {saveError}

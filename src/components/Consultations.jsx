@@ -4,6 +4,7 @@ import { C, base } from '../theme.js'
 import { fmt, formatDateBR, today, uid } from '../utils.js'
 import { Card, Btn, FInput, Modal, ConfirmModal, Badge, Pager } from './UI.jsx'
 import { FilterBar } from './FilterBar.jsx'
+import { ListExportButton } from './ListExportButton.jsx'
 import { decodePaymentMethod } from '../lib/paymentMethodCodec.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useUserRole } from '../context/UserRoleContext.jsx'
@@ -259,6 +260,11 @@ export function Consultations({ data, setData, saveDataNow }) {
 
   const preparedPayment = prepareConsultationPayment(form, form.value)
 
+  const exportExcel = async () => {
+    const { exportConsultationList } = await import('../lib/attendanceListExport.js')
+    exportConsultationList(filtered, { date:today(), typeOptions:TYPES, paymentTypeOptions:PAYMENT_TYPES, cityOptions:CITY_OPTIONS.map(item => ({ v:item.value, l:item.label })) })
+  }
+
   return (
     <div style={{ display:'flex', flexDirection:'column', gap:20 }}>
       <FilterBar
@@ -285,7 +291,7 @@ export function Consultations({ data, setData, saveDataNow }) {
         count={filtered.length}
         countLabel="consulta"
         onClear={() => { setSearch(''); setStatusFilter('todos'); setTypeFilter('todos'); setPaymentTypeFilter('todos'); setPeriod('todos'); setPeriodFrom(''); setPeriodTo(''); setSortBy('recentes') }}
-        right={<Btn onClick={openAdd}>+ Nova Consulta</Btn>}
+        right={<><ListExportButton onExport={exportExcel} disabled={filtered.length === 0} /><Btn onClick={openAdd}>+ Nova Consulta</Btn></>}
       />
 
       {!isMobile && <Card style={{ padding:0, overflow:'hidden' }}>
