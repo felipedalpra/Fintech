@@ -198,6 +198,7 @@ for (const { path, tables, sheet, column, placeholder, search, total, found } of
       return XLSX.utils.sheet_to_json(XLSX.readFile(await download.path()).Sheets[sheet]).map(row => row[column])
     }
     await expect(button).toBeEnabled()
+    await expect(page.getByRole('button', { name:/exportar esta funcionalidade/ })).toHaveCount(0)
     await page.screenshot({ path:test.info().outputPath(`${path}.png`) })
     expect(await names()).toHaveLength(total)
     await page.getByPlaceholder(placeholder).fill(search)
