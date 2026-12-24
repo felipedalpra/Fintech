@@ -20,6 +20,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 - Importar lançamentos: cada entrada sugere o paciente pelo nome e só é ligada depois de confirmada; a aba “Entradas sem paciente” permite ligar o que já foi importado. Requer `supabase/financial_import_patient_link.sql` antes da publicação (`src/components/FinancialImport.jsx`, `src/components/RevenuePatientPicker.jsx`, `src/components/RevenuePatientReview.jsx`, `src/lib/revenuePatientMatch.js`, `src/lib/financialImportStore.js`).
 
 ### Fixed
+- Clínico: “Retomar” abre o atendimento no primeiro clique, e recarregar a página dentro de um atendimento volta para ele. A abertura cancelava a própria leitura e a pessoa ficava na lista (`src/components/ClinicalRecords.jsx`).
 - Cirurgias: o perfil Equipe volta a gravar o financeiro derivado da cirurgia; a correção de 12/11 havia sido desfeita por `financeiro_operacional_role.sql` (`supabase/member_revenue_settlement.sql`).
 - Importar lançamentos: aprovar logo depois de confirmar o paciente não importa mais a entrada sem o vínculo; a aprovação espera a confirmação ser gravada (`src/components/FinancialImport.jsx`).
 - Cirurgias: editar data, local ou observações de uma cirurgia com parcela recebida não é mais barrado quando o pagamento não mudou (`src/components/Sales.jsx`).

@@ -167,11 +167,15 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
     else loadWorkspaceIndex()
   }, [ownerId, initialView])
 
+  // Único caminho para abrir um atendimento pela URL (Retomar, link ou recarregar a página).
+  // encounterStatus NÃO entra nas dependências: marcar 'loading' refaria o efeito e cancelaria
+  // a própria leitura, deixando a pessoa parada na lista. location.key permite tentar de novo.
   useEffect(() => {
     const encounterId = new URLSearchParams(location.search).get('encounter')
-    if (!encounterId || !patients.length || selected || encounterStatus === 'loading') return
+    if (!encounterId || !patients.length || selected) return
     let active = true
     setEncounterStatus('loading')
+    setError('')
     getClinicalEncounter(encounterId)
       .then(loadedEncounter => {
         if (!active) return
@@ -196,7 +200,7 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
         setError(nextError.message || 'Não foi possível recuperar o atendimento clínico.')
       })
     return () => { active = false }
-  }, [location.search, patients, selected, encounterStatus, daySchedule])
+  }, [location.search, location.key, patients, selected, daySchedule])
 
   useEffect(() => {
     let active = true
@@ -494,37 +498,10 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
     setTab(nextTab)
   }
 
-  async function resumeEncounter(item) {
+  function resumeEncounter(item) {
     if (!item?.id) return
-    setSelected(null)
-    setEncounter(null)
-    setEncounterStatus('loading')
-    setConsultationWorkspace(false)
-    setError('')
-    // Troca a rota no primeiro clique. Antes ela só mudava depois do RPC;
-    // durante essa espera a Central permanecia na mesma tela e o usuário
-    // precisava clicar novamente para perceber a retomada.
-    navigate(`/app/clinical-encounters?encounter=${encodeURIComponent(item.id)}`, { replace:true })
-    try {
-      const loadedEncounter = await getClinicalEncounter(item.id)
-      const patient = patients.find(patientRow => patientRow.id === loadedEncounter.patient_id)
-      if (!patient) throw new Error('O paciente deste atendimento não está disponível para esta clínica.')
-      selectPatient(patient, 'overview', {
-        appointment:loadedEncounter.source_id
-          ? daySchedule.find(appointment => appointment.sourceId === loadedEncounter.source_id) || null
-          : null,
-      })
-      setEncounter(loadedEncounter)
-      setEncounterStatus('ready')
-      // Retomar pela Central deve abrir o workspace completo para qualquer conta.
-      // O estado finalizado continua sendo tratado como somente leitura no workspace.
-      setConsultationWorkspace(true)
-      // A rota já foi definida antes da leitura; não é necessário um segundo
-      // navigate que possa disputar a remontagem do módulo clínico.
-    } catch (nextError) {
-      setEncounterStatus('error')
-      setError(nextError.message || 'Não foi possível recuperar o atendimento clínico.')
-    }
+    // Mantém a rota atual: trocar de rota remontaria a tela no meio da abertura.
+    navigate(`${location.pathname}?encounter=${encodeURIComponent(item.id)}`, { replace:true })
   }
 
   const filteredPatients = useMemo(() => {
@@ -546,6 +523,7 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
   // um encontro, nunca devemos voltar silenciosamente para a ficha simples
   // (que mostra apenas a aba atualmente selecionada, normalmente Anamnese).
   const encounterRouteId = new URLSearchParams(location.search).get('encounter')
+  const openingEncounter = Boolean(encounterRouteId) && !selected && encounterStatus !== 'error' && (loading || patients.length > 0)
   const showConsultationWorkspace = consultationWorkspace || Boolean(encounter?.id && encounterRouteId === encounter.id)
   const themeVars = {
     '--clinical-bg':C.bg,
@@ -614,7 +592,8 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
       {identitySyncError && <div className="clinical-alert" role="alert">{identitySyncError}</div>}
 
       {moduleView === 'protocols' && <ClinicalProtocols ownerId={ownerId} patients={patients} canManage={isOwner || role === 'admin'} canPrescribe={canIssueClinicalPrescription(role, { clinicalAccess })} onApplyProtocol={applyProtocolToPatient} onClose={() => navigateModule('today')} />}
-      {moduleView === 'encounters' && <ClinicalEncountersView index={workspaceIndex} patients={patients} loading={workspaceStatus === 'loading'} unavailableSources={workspaceSources.unavailableSources} openNew={openNewEncounter} onStartEncounter={startStandaloneEncounter} onResumeEncounter={resumeEncounter} onOpenPatient={selectPatient} onRefresh={loadWorkspaceIndex} />}
+      {openingEncounter && <div className="clinical-loading" role="status">Abrindo atendimento…</div>}
+      {moduleView === 'encounters' && !openingEncounter && <ClinicalEncountersView index={workspaceIndex} patients={patients} loading={workspaceStatus === 'loading'} unavailableSources={workspaceSources.unavailableSources} openNew={openNewEncounter} onStartEncounter={startStandaloneEncounter} onResumeEncounter={resumeEncounter} onOpenPatient={selectPatient} onRefresh={loadWorkspaceIndex} />}
       {moduleView === 'today' && <>
         <ClinicalTodayInsights index={workspaceIndex} loading={workspaceStatus === 'loading'} unavailableSources={workspaceSources.unavailableSources} onNavigate={navigateModule} onRefresh={loadWorkspaceIndex} />
         <DayAgenda date={currentDate} schedule={daySchedule} data={data} patients={patients} loading={loading} onDateChange={setCurrentDate} onAppointment={openAppointment} onPatient={(patient) => selectPatient(patient, 'overview')} />
