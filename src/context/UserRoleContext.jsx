@@ -23,6 +23,8 @@ export function UserRoleProvider({ children }) {
   // user.id nesse caso (gravaria dado órfão/veria vazio) — o app bloqueia e avisa.
   const [scopeError, setScopeError] = useState(false)
   const [clinicalAccess, setClinicalAccess] = useState(false)
+  // Liberação por pessoa (Configurações → Equipe); gestão e administradores já podem pelo perfil.
+  const [settlesRevenues, setSettlesRevenues] = useState(false)
   const [professionalName, setProfessionalName] = useState('')
   const [professionalRegistration, setProfessionalRegistration] = useState('')
   const [professionalCouncil, setProfessionalCouncil] = useState('CRM')
@@ -45,6 +47,7 @@ export function UserRoleProvider({ children }) {
       return
     }
     setScopeError(false)
+    setSettlesRevenues(false)
     setOwnerId(null) // limpa escopo do usuário anterior antes de reresolver (não vaza ownerId obsoleto)
     setClinicalAccess(false)
     setProfessionalName('')
@@ -62,6 +65,7 @@ export function UserRoleProvider({ children }) {
       setClinicName('Clínica E2E')
       setIsOwner(e2eRole === 'admin')
       setClinicalAccess(E2E_CLINICAL_ACCESS)
+      setSettlesRevenues(window.localStorage.getItem('surgimetrics_e2e_settle_revenues') === 'true')
       setProfessionalName('Dra. Clínica E2E')
       setProfessionalRegistration('CRM-E2E 0001')
       setProfessionalCouncil('CRM')
@@ -117,7 +121,7 @@ export function UserRoleProvider({ children }) {
       // seguia para o passo 3 e criava uma clínica para quem já era membro de uma.
       const { data: memberships, error: membershipError } = await supabase
         .from('clinic_members')
-        .select('clinic_id, role, clinical_access')
+        .select('clinic_id, role, clinical_access, can_settle_revenues')
         .eq('user_id', user.id)
         .order('created_at', { ascending:true })
         .limit(1)
@@ -138,6 +142,7 @@ export function UserRoleProvider({ children }) {
         setRole(membership.role)
         setIsOwner(false)
         setClinicalAccess(membership.clinical_access === true)
+        setSettlesRevenues(membership.can_settle_revenues === true)
         // Toda a equipe usa a identidade profissional da conta owner. A função é a mesma
         // que o banco usa para gravar o autor, então tela e documento não divergem; ela
         // volta vazia para quem não tem acesso clínico.
@@ -215,13 +220,14 @@ export function UserRoleProvider({ children }) {
     loading,
     scopeError,
     clinicalAccess,
+    canSettleRevenues:role === 'admin' || role === 'gestao' || settlesRevenues,
     professionalName,
     professionalRegistration,
     professionalCouncil,
     canAccess(sectionId) {
       return canRoleAccess(role, sectionId, { clinicalAccess })
     },
-  }), [role, clinicId, clinicName, ownerId, isOwner, loading, scopeError, clinicalAccess, professionalName, professionalRegistration, professionalCouncil])
+  }), [role, clinicId, clinicName, ownerId, isOwner, loading, scopeError, clinicalAccess, settlesRevenues, professionalName, professionalRegistration, professionalCouncil])
 
   return (
     <UserRoleContext.Provider value={value}>

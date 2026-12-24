@@ -6,7 +6,7 @@ import { useToast } from '../context/ToastContext.jsx'
 import { applyReceiptDecision } from '../lib/revenueReceiptMatch.js'
 import { canSettleSurgeryWith, saveRevenueDecision, settleRevenueOnSurgery, surgeryMoney } from '../lib/surgeryRevenueSettlement.js'
 
-// Ação da gestão em uma entrada da ficha: abater de uma cirurgia ou desfazer.
+// Ação da gestão, ou de quem foi liberado em Configurações → Equipe, em uma entrada da ficha: abater de uma cirurgia ou desfazer.
 export function RevenueSurgerySettlement({ revenue, surgeries, surgeryName, saveDataNow }) {
   const { toast } = useToast()
   const [open, setOpen] = useState(false)

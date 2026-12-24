@@ -8,12 +8,16 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 ## [Unreleased] - 2026-12-02
 
 ### Added
+- Pacientes: botão de ajuda (?) ao lado de “Registrar cirurgia” explica que os pagamentos já recebidos não entram sozinhos na cirurgia e mostra como abatê-los sem contar em dobro (`src/components/SurgeryRegistrationHelp.jsx`, `src/components/Patients.jsx`).
+- Configurações → Equipe: dono e administradores podem liberar, por pessoa, o abatimento de pagamentos do extrato nas cirurgias. Confirmar pagamentos repetidos continua só com a gestão. Requer `supabase/member_revenue_settlement.sql` antes da publicação (`src/components/Settings.jsx`, `src/context/UserRoleContext.jsx`, `src/components/Patients.jsx`).
+- Pacientes: a lista mostra 25 por página; busca, filtros e ordem continuam valendo para todos os pacientes (`src/components/Patients.jsx`).
 - Pacientes: cada cirurgia da ficha mostra nome, valor, quanto foi pago e quanto falta; quando há pagamentos sem cirurgia registrada, um aviso leva ao cadastro já com a paciente (`src/components/Patients.jsx`, `src/components/Sales.jsx`).
 - Pacientes: a gestão pode abater uma entrada do extrato de uma cirurgia, sem relançar o pagamento, e desfazer depois. O valor sai do que falta pagar e conta uma vez só. Requer `supabase/extra_revenue_surgery_settlement.sql` antes da publicação (`src/lib/surgeryRevenueSettlement.js`, `src/components/RevenueSurgerySettlement.jsx`).
 - Pacientes: a aba Financeiro da ficha lista os recebimentos da planilha (ou lançados à mão) ligados ao paciente, fora do saldo das cirurgias e com aviso de possível repetido; o “último pagamento” passa a considerá-los (`src/components/Patients.jsx`, `src/lib/patientReceivables.js`).
 - Importar lançamentos: cada entrada sugere o paciente pelo nome e só é ligada depois de confirmada; a aba “Entradas sem paciente” permite ligar o que já foi importado. Requer `supabase/financial_import_patient_link.sql` antes da publicação (`src/components/FinancialImport.jsx`, `src/components/RevenuePatientPicker.jsx`, `src/components/RevenuePatientReview.jsx`, `src/lib/revenuePatientMatch.js`, `src/lib/financialImportStore.js`).
 
 ### Fixed
+- Cirurgias: o perfil Equipe volta a gravar o financeiro derivado da cirurgia; a correção de 12/11 havia sido desfeita por `financeiro_operacional_role.sql` (`supabase/member_revenue_settlement.sql`).
 - Importar lançamentos: aprovar logo depois de confirmar o paciente não importa mais a entrada sem o vínculo; a aprovação espera a confirmação ser gravada (`src/components/FinancialImport.jsx`).
 - Cirurgias: editar data, local ou observações de uma cirurgia com parcela recebida não é mais barrado quando o pagamento não mudou (`src/components/Sales.jsx`).
 - Financeiro: o mesmo pagamento registrado na cirurgia/consulta e importado do extrato deixa de contar duas vezes depois de confirmado em Importar lançamentos → “Pagamentos repetidos”. Os dois registros são mantidos, a escolha pode ser desfeita e a entrada volta a contar se o atendimento mudar; DRE, fluxo, relatórios, ficha do paciente e assistente seguem a mesma regra. Requer `supabase/extra_revenue_receipt_match.sql` antes da publicação (`src/lib/revenueReceiptMatch.js`, `src/lib/financialLedger.js`, `src/components/RevenueReceiptReview.jsx`).

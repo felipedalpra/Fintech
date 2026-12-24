@@ -72,11 +72,27 @@ test('pagamentos sem cirurgia levam ao cadastro com a paciente', async ({ page }
   const notice = page.getByTestId('patient-missing-surgery')
   await expect(notice).toContainText('nenhuma cirurgia registrada')
   await page.screenshot({ path:test.info().outputPath('sem-cirurgia.png') })
-  await notice.getByRole('button', { name:'Registrar cirurgia' }).click()
+  await notice.getByRole('button', { name:'Registrar cirurgia', exact:true }).click()
   await expect(page).toHaveURL(/\/app\/sales/)
   await expect(page.getByRole('button', { name:'Salvar cirurgia' })).toBeEnabled()
   await expect(page.getByLabel('Identificador interno (opcional)')).toHaveValue(patient.full_name)
 })
+
+for (const viewport of [{ width:1440, height:900 }, { width:390, height:844 }]) {
+  test(`ajuda explica o que acontece ao registrar a cirurgia (${viewport.width}px)`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await mockDatabase(page, { surgeries:[] })
+    await openSheet(page)
+    await page.getByRole('button', { name:'Como funciona registrar cirurgia' }).click()
+    const help = page.getByTestId('surgery-registration-help')
+    await expect(help).toContainText(/R\$\s5\.000,00 já recebidos não entram sozinhos/)
+    await expect(help).toContainText('Abater de uma cirurgia')
+    await page.screenshot({ path:test.info().outputPath('ajuda.png') })
+    await help.getByRole('button', { name:'Entendi' }).click()
+    await expect(help).toBeHidden()
+    await expect(page.getByTestId('patient-missing-surgery')).toBeVisible()
+  })
+}
 
 test('cirurgia abatida aceita mudar o local sem perder o pagamento', async ({ page }) => {
   const state = await mockDatabase(page)
@@ -92,3 +108,32 @@ test('cirurgia abatida aceita mudar o local sem perder o pagamento', async ({ pa
   await expect.poll(() => state.surgeries[0].location_detail).toBe('Hospital Teste')
   expect(state.surgeries[0].receipt_settlements).toEqual(paid)
 })
+
+for (const allowed of [true, false]) {
+  test(`perfil Equipe ${allowed ? 'liberado abate' : 'sem liberação não abate'}`, async ({ page }) => {
+    const state = await mockDatabase(page)
+    await page.addInitScript(value => {
+      localStorage.setItem('surgimetrics_e2e_role', 'equipe')
+      localStorage.setItem('surgimetrics_e2e_settle_revenues', String(value))
+    }, allowed)
+    await openSheet(page)
+    await expect(page.getByTestId('patient-linked-revenues')).toContainText('PIX Beatriz')
+    const settle = page.getByRole('button', { name:'Abater de uma cirurgia' })
+    if (!allowed) return expect(settle).toHaveCount(0)
+    await settle.click()
+    await page.getByTestId(`settle-surgery-${surgeryId}`).getByRole('button', { name:'Abater' }).click()
+    await expect.poll(() => state.revenues[0].receipt_match?.createdReceipt).toBe(true)
+    await expect.poll(() => state.surgeries[0].payment_method).toContain('pagamentos:')
+  })
+
+  test(`ajuda para o perfil Equipe ${allowed ? 'liberado' : 'sem liberação'}`, async ({ page }) => {
+    await mockDatabase(page, { surgeries:[] })
+    await page.addInitScript(value => {
+      localStorage.setItem('surgimetrics_e2e_role', 'equipe')
+      localStorage.setItem('surgimetrics_e2e_settle_revenues', String(value))
+    }, allowed)
+    await openSheet(page)
+    await page.getByRole('button', { name:'Como funciona registrar cirurgia' }).click()
+    await expect(page.getByTestId('surgery-registration-help')).toContainText(allowed ? 'Volte aqui e abata o pagamento' : 'Peça para a gestão abater o pagamento')
+  })
+}

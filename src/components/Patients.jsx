@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { C, base } from '../theme.js'
 import { fmt, formatDateBR, today } from '../utils.js'
-import { Card, Btn, FInput, Modal, ConfirmModal, Badge } from './UI.jsx'
+import { Card, Btn, FInput, Modal, ConfirmModal, Badge, Pager } from './UI.jsx'
+import { paginate } from '../lib/listPagination.js'
 import { WhatsAppChat } from './WhatsAppChat.jsx'
 import { BudgetDocuments } from './BudgetDocuments.jsx'
 import { FilterBar } from './FilterBar.jsx'
@@ -18,6 +19,7 @@ import { procedureDisplayName } from '../lib/customProcedure.js'
 import { confirmedReceiptMatches } from '../lib/revenueReceiptMatch.js'
 import { surgeryMoney } from '../lib/surgeryRevenueSettlement.js'
 import { RevenueSurgerySettlement } from './RevenueSurgerySettlement.jsx'
+import { SurgeryRegistrationHelp } from './SurgeryRegistrationHelp.jsx'
 import { buildPatientLinkedRevenues, buildPatientReceivables } from '../lib/patientReceivables.js'
 import { applyReceivableSettlement } from '../lib/receivablePaymentSettlement.js'
 import { paymentScheduleFlow } from '../lib/paymentScheduleFlow.js'
@@ -80,7 +82,7 @@ const emptyForm = {
 export function Patients({ data, setData, saveDataNow }) {
   const receiptMatches = useMemo(() => confirmedReceiptMatches(data || {}), [data])
   const { user } = useAuth()
-  const { ownerId, clinicalAccess, role } = useUserRole()
+  const { ownerId, clinicalAccess, canSettleRevenues, role } = useUserRole()
   const effectiveUserId = ownerId || user?.id
   const isMobile = typeof window !== 'undefined' ? window.innerWidth < 900 : false
 
@@ -91,6 +93,10 @@ export function Patients({ data, setData, saveDataNow }) {
   const [statusFilter, setStatusFilter] = useState('ativos') // 'ativos' | 'arquivados' | 'todos'
   const [consentFilter, setConsentFilter] = useState('todos') // 'todos' | 'assinado' | 'pendente'
   const [sortBy, setSortBy] = useState('nome')                // 'nome' | 'recentes'
+  const [page, setPage] = useState(1)
+  const listTop = useRef(null)
+  // Outra busca ou ordem é outra lista: volta ao começo dela.
+  useEffect(() => { setPage(1) }, [search, statusFilter, consentFilter, sortBy])
 
   const [selected, setSelected] = useState(null)
   const [drawerTab, setDrawerTab] = useState('dados')
@@ -274,6 +280,13 @@ export function Patients({ data, setData, saveDataNow }) {
       ? new Date(b.created_at || 0) - new Date(a.created_at || 0)
       : (a.full_name || '').localeCompare(b.full_name || ''))
 
+  // Busca, filtros e ordem valem para todos os pacientes; só o resultado é dividido em páginas.
+  const pageView = paginate(filtered, page)
+  const goToPage = next => {
+    setPage(next)
+    listTop.current?.scrollIntoView({ block:'start' })
+  }
+
   const clearFilters = () => { setSearch(''); setStatusFilter('ativos'); setConsentFilter('todos'); setSortBy('nome') }
 
   // Financeiro tab: filter surgeries and consultations linked to selected patient
@@ -325,6 +338,7 @@ export function Patients({ data, setData, saveDataNow }) {
       )}
 
       {/* Lista */}
+      <div ref={listTop} style={{ scrollMarginTop:90, marginBottom:-20 }} />
       {loading ? (
         <div style={{ color: C.textDim, fontSize: 13, textAlign: 'center', padding: 32 }}>Carregando…</div>
       ) : !loadError && isMobile ? (
@@ -336,7 +350,7 @@ export function Patients({ data, setData, saveDataNow }) {
           </Card>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {filtered.map(p => (
+            {pageView.rows.map(p => (
               <Card key={p.id} onClick={() => { setSelected(p); setDrawerTab('resumo') }}
                 style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10, cursor: 'pointer', background: selected?.id === p.id ? C.accent + '10' : C.card }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -361,6 +375,7 @@ export function Patients({ data, setData, saveDataNow }) {
                 </div>
               </Card>
             ))}
+            <Pager view={pageView} onPage={goToPage} label="pacientes" testId="patients-pager" />
           </div>
         )
       ) : !loadError && (
@@ -382,7 +397,7 @@ export function Patients({ data, setData, saveDataNow }) {
                     </td>
                   </tr>
                 )}
-                {filtered.map(p => (
+                {pageView.rows.map(p => (
                   <tr
                     key={p.id}
                     style={{
@@ -414,6 +429,7 @@ export function Patients({ data, setData, saveDataNow }) {
               </tbody>
             </table>
           </div>
+          {pageView.needed && <div style={{ padding:'0 18px 16px' }}><Pager view={pageView} onPage={goToPage} label="pacientes" testId="patients-pager" /></div>}
         </Card>
       )}
 
@@ -438,6 +454,7 @@ export function Patients({ data, setData, saveDataNow }) {
           setData={setData}
           saveDataNow={saveDataNow}
           canLinkRevenues={role === 'admin' || role === 'gestao'}
+          canSettleRevenues={canSettleRevenues}
           canSettlePayments={['admin', 'gestao', 'equipe', 'financeiro'].includes(role)}
         />
       )}
@@ -528,7 +545,7 @@ function PatientPhoto({ patient, ownerId }) {
   )
 }
 
-function Drawer({ patient, tab, onTabChange, onClose, onEdit, userId, surgeries, consultations, procedures, extraRevenues, receiptMatches, chartAccounts, totalFinanceiro, clinicalAccess, canArchiveBudgetDocuments, setData, saveDataNow, canLinkRevenues, canSettlePayments }) {
+function Drawer({ patient, tab, onTabChange, onClose, onEdit, userId, surgeries, consultations, procedures, extraRevenues, receiptMatches, chartAccounts, totalFinanceiro, clinicalAccess, canArchiveBudgetDocuments, setData, saveDataNow, canLinkRevenues, canSettleRevenues, canSettlePayments }) {
   const isMobile = typeof window !== 'undefined' ? window.innerWidth < 900 : false
   const drawerTabs = ['resumo', 'pessoal', ...(clinicalAccess ? ['anamnese'] : []), 'financeiro', 'whatsapp']
 
@@ -635,6 +652,7 @@ function Drawer({ patient, tab, onTabChange, onClose, onEdit, userId, surgeries,
               setData={setData}
               saveDataNow={saveDataNow}
               canLinkRevenues={canLinkRevenues}
+              canSettleRevenues={canSettleRevenues}
               canSettlePayments={canSettlePayments}
             />
           )}
@@ -865,7 +883,7 @@ function AnamneseTab({ patient }) {
   )
 }
 
-function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries, consultations, procedures, extraRevenues = [], receiptMatches, chartAccounts = [], total, setData, saveDataNow, canLinkRevenues, canSettlePayments }) {
+function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries, consultations, procedures, extraRevenues = [], receiptMatches, chartAccounts = [], total, setData, saveDataNow, canLinkRevenues, canSettleRevenues, canSettlePayments }) {
   const navigate = useNavigate()
   const surgeryName = surgery => procedureDisplayName(surgery, procedures || [], 'Cirurgia')
   const [paymentState, setPaymentState] = useState(null)
@@ -957,7 +975,12 @@ function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries,
           <div style={{ flex: '1 1 240px', fontSize: 13, color: C.text, lineHeight: 1.45 }}>
             Há {fmt(linked.received)} em pagamentos, mas nenhuma cirurgia registrada. Se forem de uma cirurgia, registre-a para ver o valor total e quanto falta.
           </div>
-          {canSettlePayments && <Btn onClick={() => navigate('/app/sales', { state: { newSurgeryFor: { id: patient.id, name: patient.full_name } } })} style={{ padding: '7px 12px', fontSize: 12 }}>Registrar cirurgia</Btn>}
+          {canSettlePayments && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Btn onClick={() => navigate('/app/sales', { state: { newSurgeryFor: { id: patient.id, name: patient.full_name } } })} style={{ padding: '7px 12px', fontSize: 12 }}>Registrar cirurgia</Btn>
+              <SurgeryRegistrationHelp received={linked.received} canSettle={canSettleRevenues} />
+            </div>
+          )}
         </div>
       )}
 
@@ -984,7 +1007,7 @@ function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries,
                 {item.confirmedReceipt && <div style={{ fontSize: 12, color: C.textSub, marginTop: 3 }}>{item.decision?.createdReceipt ? 'Abatido da' : 'Mesmo pagamento já registrado:'} {item.confirmedReceipt.label}{item.decision?.createdReceipt ? '' : ` em ${formatDateBR(item.confirmedReceipt.date)}`}. Conta uma vez só.</div>}
                 {item.possibleDuplicate && <div style={{ fontSize: 12, color: C.yellow, marginTop: 3 }}>Possível repetido: {item.possibleDuplicate.label.toLowerCase()} tem o mesmo valor em {formatDateBR(item.possibleDuplicate.date)}</div>}
                 {canLinkRevenues && item.possibleDuplicate && <Btn variant="ghost" onClick={() => navigate('/app/financial-import?view=repetidos')} style={{ padding: '5px 10px', fontSize: 12, marginTop: 8 }}>Conferir repetido</Btn>}
-                {canLinkRevenues && item.received && !item.possibleDuplicate && (!item.confirmedReceipt || item.decision?.createdReceipt) && (
+                {canSettleRevenues && item.received && !item.possibleDuplicate && (!item.confirmedReceipt || item.decision?.createdReceipt) && (
                   <RevenueSurgerySettlement revenue={extraRevenues.find(row => row.id === item.id)} surgeries={surgeries} surgeryName={surgeryName} saveDataNow={saveDataNow} />
                 )}
               </div>
