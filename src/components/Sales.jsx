@@ -5,6 +5,7 @@ import { C, base } from '../theme.js'
 import { fmt, formatDateBR, today, uid } from '../utils.js'
 import { Card, Btn, FInput, Modal, ConfirmModal, Badge, Pager } from './UI.jsx'
 import { FilterBar } from './FilterBar.jsx'
+import { ListExportButton } from './ListExportButton.jsx'
 import { decodePaymentMethod, encodePaymentMethod } from '../lib/paymentMethodCodec.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useUserRole } from '../context/UserRoleContext.jsx'
@@ -398,6 +399,11 @@ export function Sales({ data, setData, saveDataNow }) {
   const visible = pageView.rows
   useEffect(() => { setPage(1) }, [search, filterStatus, recordTypeFilter, sortBy, period, periodFrom, periodTo, procedureFilter, surgeonFilter, cityFilter, data.surgeries.length])
 
+  const exportExcel = async () => {
+    const { exportSurgeryList } = await import('../lib/attendanceListExport.js')
+    exportSurgeryList(filtered, { date:today(), procedures:data.procedures, cityOptions:CITY_OPTIONS.map(item => ({ v:item.value, l:item.label })) })
+  }
+
   // Summary stats
   const surgeryFlow = item => paymentScheduleFlow(item.totalValue || 0, item)
   const totalAReceber = data.surgeries
@@ -465,7 +471,7 @@ export function Sales({ data, setData, saveDataNow }) {
         count={filtered.length}
         countLabel={recordTypeFilter === 'procedure' ? 'procedimento' : 'cirurgia'}
         onClear={() => { setSearch(''); setFilterStatus('todos'); setRecordTypeFilter('surgery'); setProcedureFilter('todos'); setSurgeonFilter('todos'); setCityFilter('todos'); setPeriod('todos'); setPeriodFrom(''); setPeriodTo(''); setSortBy('recentes') }}
-        right={<div style={{ display:'flex', gap:8, flexWrap:'wrap' }}><Btn variant="ghost" onClick={() => openAdd('procedure')}>+ Novo procedimento</Btn><Btn onClick={() => openAdd('surgery')}>+ Nova cirurgia</Btn></div>}
+        right={<div style={{ display:'flex', gap:8, flexWrap:'wrap' }}><ListExportButton onExport={exportExcel} disabled={filtered.length === 0} /><Btn variant="ghost" onClick={() => openAdd('procedure')}>+ Novo procedimento</Btn><Btn onClick={() => openAdd('surgery')}>+ Nova cirurgia</Btn></div>}
       />
 
       {/* Summary stats bar */}

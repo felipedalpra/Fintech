@@ -176,3 +176,37 @@ for (const viewport of [{ width:1440, height:900 }, { width:390, height:844 }]) 
     await expect(button).toBeDisabled()
   })
 }
+
+const CONSULTATIONS = Array.from({ length:TOTAL }, (_, index) => ({
+  id:`c${index + 1}`, user_id:'e2e-user-id', patient:`Paciente ${String(index + 1).padStart(3, '0')}`,
+  date:HOJE, value:300, consultation_type:'avaliacao', payment_type:'particular', payment_status:'pendente', payment_method:'pix',
+}))
+const PROCEDURES = Array.from({ length:3 }, (_, index) => ({ id:`p${index + 1}`, user_id:'e2e-user-id', name:`Procedimento ${index + 1}`, price:1000 }))
+const EXPORTS = [
+  { path:'sales', tables:{ surgeries:SURGERIES }, sheet:'Cirurgias', column:'Paciente', placeholder:'Buscar paciente ou ID interno…', search:'Paciente 01', total:60, found:10 },
+  { path:'consultations', tables:{ consultations:CONSULTATIONS }, sheet:'Consultas', column:'Paciente', placeholder:'Buscar paciente ou ID interno…', search:'Paciente 01', total:60, found:10 },
+  { path:'plans', tables:{ procedures:PROCEDURES }, sheet:'Procedimentos', column:'Procedimento', placeholder:'Buscar procedimento…', search:'Procedimento 2', total:3, found:1 },
+]
+for (const { path, tables, sheet, column, placeholder, search, total, found } of EXPORTS) {
+  test(`${sheet}: Baixar lista em Excel leva tudo e respeita a busca`, async ({ page }) => {
+    await mock(page, tables)
+    await page.goto(`/app/${path}`)
+    const button = page.getByRole('button', { name:'Baixar lista em Excel', exact:true })
+    const names = async () => {
+      const [download] = await Promise.all([page.waitForEvent('download'), button.click()])
+      expect(download.suggestedFilename()).toMatch(new RegExp(`^${sheet}_\\d{4}-\\d{2}-\\d{2}\\.xlsx$`))
+      return XLSX.utils.sheet_to_json(XLSX.readFile(await download.path()).Sheets[sheet]).map(row => row[column])
+    }
+    await expect(button).toBeEnabled()
+    await expect(page.getByRole('button', { name:/exportar esta funcionalidade/ })).toHaveCount(0)
+    await page.screenshot({ path:test.info().outputPath(`${path}.png`) })
+    expect(await names()).toHaveLength(total)
+    await page.getByPlaceholder(placeholder).fill(search)
+    const filtered = await names()
+    expect(filtered).toHaveLength(found)
+    expect(filtered.every(name => name.startsWith(search))).toBe(true)
+    await page.setViewportSize({ width:390, height:844 })
+    await button.scrollIntoViewIfNeeded()
+    await page.screenshot({ path:test.info().outputPath(`${path}-mobile.png`) })
+  })
+}

@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { C, base } from '../theme.js'
-import { fmt, uid } from '../utils.js'
+import { fmt, today, uid } from '../utils.js'
 import { useMetrics } from '../useMetrics.js'
 import { Card, Btn, FInput, Modal, ConfirmModal } from './UI.jsx'
 import { FilterBar } from './FilterBar.jsx'
+import { ListExportButton } from './ListExportButton.jsx'
 import { findChartAccount, postingAccountOptions } from '../lib/chartOfAccounts.js'
 
 const COLORS = ['#0EA5E9', '#3FB585', '#F97316', '#EC4899', '#A97BD0', '#B08A14', '#22C55E', '#D0683A']
@@ -30,6 +31,11 @@ export function Plans({ data, setData }) {
       if (sortBy === 'preco_menor') return (a.price || 0) - (b.price || 0)
       return (a.name || '').localeCompare(b.name || '')
     })
+
+  const exportExcel = async () => {
+    const { exportProcedureList } = await import('../lib/attendanceListExport.js')
+    exportProcedureList(filtered, { date:today(), stats:procedureMap, accounts:data.chartAccounts || [] })
+  }
 
   const openAdd = () => {
     setForm({ ...empty, id:uid() })
@@ -74,7 +80,7 @@ export function Plans({ data, setData }) {
         count={filtered.length}
         countLabel="procedimento"
         onClear={() => { setSearch(''); setSortBy('nome'); setTypeFilter('all') }}
-        right={<Btn onClick={openAdd}>+ Novo Procedimento</Btn>}
+        right={<><ListExportButton onExport={exportExcel} disabled={filtered.length === 0} /><Btn onClick={openAdd}>+ Novo Procedimento</Btn></>}
       />
 
       <div style={{ display:'flex', gap:8, flexWrap:'wrap', borderBottom:`1px solid ${C.border}`, paddingBottom:10 }}>
