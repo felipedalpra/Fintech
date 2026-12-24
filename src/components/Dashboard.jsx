@@ -140,7 +140,7 @@ function Sparkline({ values, color }) {
 }
 
 // Tons para o banner, que é escuro nos dois temas.
-const HERO_TONE = { good:'#B2F5C2', bad:'#FFC9C9' }
+const HERO_TONE = { good:'#B2F5C2', bad:'#FFD2D2' }
 
 function DeltaBadge({ current, previous, isPositiveGood = true, onDark = false }) {
   if (previous === undefined || previous === null || previous === 0) return null
