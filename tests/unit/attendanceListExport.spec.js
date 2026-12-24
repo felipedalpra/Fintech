@@ -30,10 +30,10 @@ test('cirurgias: valor, recebido, em aberto e líquido batem com o app, inclusiv
 
 test('consultas: nomes legíveis, convênio e líquido da nota', () => {
   const { rows } = read(createConsultationListWorkbook([
-    { patient:'Ana', date:'2026-12-02', consultationType:'retorno_pre_operatorio', paymentType:'particular', value:500, invoiceIssuancePercent:10, paymentStatus:'pago', paymentMethod:'misto:pix=200.00;cartao=300.00' },
+    { patient:'Ana', date:'2026-12-02', consultationType:'retorno_pre_operatorio', surgeon:'Cirurgião Teste', paymentType:'particular', value:500, invoiceIssuancePercent:10, paymentStatus:'pago', paymentMethod:'misto:pix=200.00;cartao=300.00' },
     { patient:'Bia', date:'2026-12-03', consultationType:'avaliacao', paymentType:'outros_convenios', insurance:'Convênio X', value:0, paymentStatus:'pendente', paymentMethod:'pix' },
   ], { typeOptions:[{ v:'retorno_pre_operatorio', l:'Retorno pré-operatório' }], paymentTypeOptions:[{ v:'particular', l:'Particular' }] }))
-  expect(rows[0]).toMatchObject({ Tipo:'Retorno pré-operatório', Atendimento:'Particular', Valor:500, Recebido:500, 'Falta receber':0, 'Líquido':450 })
+  expect(rows[0]).toMatchObject({ Tipo:'Retorno pré-operatório', 'Cirurgião':'Cirurgião Teste', Atendimento:'Particular', Valor:500, Recebido:500, 'Falta receber':0, 'Líquido':450 })
   expect(rows[0]['Forma de pagamento']).toMatch(/PIX R\$\s200,00 \+ Cartão R\$\s300,00/)
   expect(rows[1]).toMatchObject({ Atendimento:'Convênio X', Valor:0 })
 })

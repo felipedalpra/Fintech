@@ -8,6 +8,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 ## [Unreleased] - 2026-12-02
 
 ### Added
+- Cirurgias, Consultas e Agenda: o campo “Cirurgião” é uma seleção com o profissional cadastrado na clínica, já escolhido em registros novos, com opção de digitar outro. Consultas passam a guardar o cirurgião, que também sai no Excel e no relatório. Registros antigos não mudam. Requer `supabase/clinic_surgeon.sql` antes da publicação (`src/components/SurgeonField.jsx`, `src/context/UserRoleContext.jsx`).
 - Cirurgias, Consultas e Procedimentos: “Baixar lista em Excel”, como em Pacientes, com busca, filtros e ordem da tela e todas as páginas; valor, recebido e em aberto usam as mesmas contas do app (`src/lib/attendanceListExport.js`, `src/lib/listWorkbook.js`, `src/components/ListExportButton.jsx`).
 - Pacientes: “Baixar lista em Excel” traz a lista com os dados cadastrais, respeitando busca, filtros e ordem e incluindo todas as páginas. Dados clínicos ficam de fora (`src/lib/patientListExport.js`, `src/components/Patients.jsx`).
 - Pacientes: botão de ajuda (?) ao lado de “Registrar cirurgia” explica que os pagamentos já recebidos não entram sozinhos na cirurgia e mostra como abatê-los sem contar em dobro (`src/components/SurgeryRegistrationHelp.jsx`, `src/components/Patients.jsx`).

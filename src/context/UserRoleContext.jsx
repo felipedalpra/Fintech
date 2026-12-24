@@ -25,6 +25,8 @@ export function UserRoleProvider({ children }) {
   const [clinicalAccess, setClinicalAccess] = useState(false)
   // Liberação por pessoa (Configurações → Equipe); gestão e administradores já podem pelo perfil.
   const [settlesRevenues, setSettlesRevenues] = useState(false)
+  // Cirurgião cadastrado na clínica; ao contrário de professionalName, vale para toda a equipe.
+  const [surgeonName, setSurgeonName] = useState('')
   const [professionalName, setProfessionalName] = useState('')
   const [professionalRegistration, setProfessionalRegistration] = useState('')
   const [professionalCouncil, setProfessionalCouncil] = useState('CRM')
@@ -48,6 +50,7 @@ export function UserRoleProvider({ children }) {
     }
     setScopeError(false)
     setSettlesRevenues(false)
+    setSurgeonName('')
     setOwnerId(null) // limpa escopo do usuário anterior antes de reresolver (não vaza ownerId obsoleto)
     setClinicalAccess(false)
     setProfessionalName('')
@@ -67,6 +70,7 @@ export function UserRoleProvider({ children }) {
       setClinicalAccess(E2E_CLINICAL_ACCESS)
       setSettlesRevenues(window.localStorage.getItem('surgimetrics_e2e_settle_revenues') === 'true')
       setProfessionalName('Dra. Clínica E2E')
+      setSurgeonName(window.localStorage.getItem('surgimetrics_e2e_surgeon') ?? 'Dra. Clínica E2E')
       setProfessionalRegistration('CRM-E2E 0001')
       setProfessionalCouncil('CRM')
       setLoading(false)
@@ -110,6 +114,7 @@ export function UserRoleProvider({ children }) {
         setIsOwner(true)
         setClinicalAccess(true)
         setProfessionalName(ownedClinic.clinical_professional_name || '')
+        setSurgeonName(String(ownedClinic.clinical_professional_name || '').trim())
         setProfessionalRegistration(ownedClinic.clinical_professional_registration || '')
         setProfessionalCouncil(ownedClinic.clinical_professional_council || 'CRM')
         setLoading(false)
@@ -146,7 +151,12 @@ export function UserRoleProvider({ children }) {
         // Toda a equipe usa a identidade profissional da conta owner. A função é a mesma
         // que o banco usa para gravar o autor, então tela e documento não divergem; ela
         // volta vazia para quem não tem acesso clínico.
-        const { data:identityRows } = await supabase.rpc('clinical_author_identity')
+        const [{ data:identityRows }, { data:clinicSurgeon }] = await Promise.all([
+          supabase.rpc('clinical_author_identity'),
+          supabase.rpc('clinic_surgeon_name'),
+        ])
+        if (!mounted) return
+        setSurgeonName(clinicSurgeon || '')
         const identity = Array.isArray(identityRows) ? identityRows[0] : identityRows
         setProfessionalName(identity?.author_name || '')
         setProfessionalRegistration(identity?.author_registration || '')
@@ -221,13 +231,14 @@ export function UserRoleProvider({ children }) {
     scopeError,
     clinicalAccess,
     canSettleRevenues:role === 'admin' || role === 'gestao' || settlesRevenues,
+    surgeonName,
     professionalName,
     professionalRegistration,
     professionalCouncil,
     canAccess(sectionId) {
       return canRoleAccess(role, sectionId, { clinicalAccess })
     },
-  }), [role, clinicId, clinicName, ownerId, isOwner, loading, scopeError, clinicalAccess, settlesRevenues, professionalName, professionalRegistration, professionalCouncil])
+  }), [role, clinicId, clinicName, ownerId, isOwner, loading, scopeError, clinicalAccess, settlesRevenues, surgeonName, professionalName, professionalRegistration, professionalCouncil])
 
   return (
     <UserRoleContext.Provider value={value}>

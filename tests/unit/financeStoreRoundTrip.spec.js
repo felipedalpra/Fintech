@@ -38,7 +38,7 @@ test('cirurgia: todo campo escrito no Supabase volta intacto na leitura', () => 
 test('consulta: todo campo escrito no Supabase volta intacto na leitura', () => {
   const original = {
     id:'c1', patient:'Bia', patientId:'pat-2', date:'2026-11-13',
-    startTime:'10:00', durationMinutes:60, consultationType:'avaliacao',
+    startTime:'10:00', durationMinutes:60, consultationType:'avaliacao', surgeon:'Cirurgião Teste',
     city:'brasilia', locationDetail:'Consultório X',
     value:400, paymentType:'particular', paymentMethod:'pix',
     invoiceIssuancePercent:5, invoiceTaxRate:5, invoiceTaxAmount:20,
