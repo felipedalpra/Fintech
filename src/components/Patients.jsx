@@ -18,6 +18,7 @@ import { procedureDisplayName } from '../lib/customProcedure.js'
 import { confirmedReceiptMatches } from '../lib/revenueReceiptMatch.js'
 import { surgeryMoney } from '../lib/surgeryRevenueSettlement.js'
 import { RevenueSurgerySettlement } from './RevenueSurgerySettlement.jsx'
+import { SurgeryRegistrationHelp } from './SurgeryRegistrationHelp.jsx'
 import { buildPatientLinkedRevenues, buildPatientReceivables } from '../lib/patientReceivables.js'
 import { applyReceivableSettlement } from '../lib/receivablePaymentSettlement.js'
 import { paymentScheduleFlow } from '../lib/paymentScheduleFlow.js'
@@ -957,7 +958,12 @@ function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries,
           <div style={{ flex: '1 1 240px', fontSize: 13, color: C.text, lineHeight: 1.45 }}>
             Há {fmt(linked.received)} em pagamentos, mas nenhuma cirurgia registrada. Se forem de uma cirurgia, registre-a para ver o valor total e quanto falta.
           </div>
-          {canSettlePayments && <Btn onClick={() => navigate('/app/sales', { state: { newSurgeryFor: { id: patient.id, name: patient.full_name } } })} style={{ padding: '7px 12px', fontSize: 12 }}>Registrar cirurgia</Btn>}
+          {canSettlePayments && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <Btn onClick={() => navigate('/app/sales', { state: { newSurgeryFor: { id: patient.id, name: patient.full_name } } })} style={{ padding: '7px 12px', fontSize: 12 }}>Registrar cirurgia</Btn>
+              <SurgeryRegistrationHelp received={linked.received} canSettle={canLinkRevenues} />
+            </div>
+          )}
         </div>
       )}
 

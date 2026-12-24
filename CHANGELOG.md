@@ -8,6 +8,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 ## [Unreleased] - 2026-12-02
 
 ### Added
+- Pacientes: botão de ajuda (?) ao lado de “Registrar cirurgia” explica que os pagamentos já recebidos não entram sozinhos na cirurgia e mostra como abatê-los sem contar em dobro (`src/components/SurgeryRegistrationHelp.jsx`, `src/components/Patients.jsx`).
 - Pacientes: cada cirurgia da ficha mostra nome, valor, quanto foi pago e quanto falta; quando há pagamentos sem cirurgia registrada, um aviso leva ao cadastro já com a paciente (`src/components/Patients.jsx`, `src/components/Sales.jsx`).
 - Pacientes: a gestão pode abater uma entrada do extrato de uma cirurgia, sem relançar o pagamento, e desfazer depois. O valor sai do que falta pagar e conta uma vez só. Requer `supabase/extra_revenue_surgery_settlement.sql` antes da publicação (`src/lib/surgeryRevenueSettlement.js`, `src/components/RevenueSurgerySettlement.jsx`).
 - Pacientes: a aba Financeiro da ficha lista os recebimentos da planilha (ou lançados à mão) ligados ao paciente, fora do saldo das cirurgias e com aviso de possível repetido; o “último pagamento” passa a considerá-los (`src/components/Patients.jsx`, `src/lib/patientReceivables.js`).

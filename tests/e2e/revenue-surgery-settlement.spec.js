@@ -72,11 +72,27 @@ test('pagamentos sem cirurgia levam ao cadastro com a paciente', async ({ page }
   const notice = page.getByTestId('patient-missing-surgery')
   await expect(notice).toContainText('nenhuma cirurgia registrada')
   await page.screenshot({ path:test.info().outputPath('sem-cirurgia.png') })
-  await notice.getByRole('button', { name:'Registrar cirurgia' }).click()
+  await notice.getByRole('button', { name:'Registrar cirurgia', exact:true }).click()
   await expect(page).toHaveURL(/\/app\/sales/)
   await expect(page.getByRole('button', { name:'Salvar cirurgia' })).toBeEnabled()
   await expect(page.getByLabel('Identificador interno (opcional)')).toHaveValue(patient.full_name)
 })
+
+for (const viewport of [{ width:1440, height:900 }, { width:390, height:844 }]) {
+  test(`ajuda explica o que acontece ao registrar a cirurgia (${viewport.width}px)`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await mockDatabase(page, { surgeries:[] })
+    await openSheet(page)
+    await page.getByRole('button', { name:'Como funciona registrar cirurgia' }).click()
+    const help = page.getByTestId('surgery-registration-help')
+    await expect(help).toContainText(/R\$\s5\.000,00 já recebidos não entram sozinhos/)
+    await expect(help).toContainText('Abater de uma cirurgia')
+    await page.screenshot({ path:test.info().outputPath('ajuda.png') })
+    await help.getByRole('button', { name:'Entendi' }).click()
+    await expect(help).toBeHidden()
+    await expect(page.getByTestId('patient-missing-surgery')).toBeVisible()
+  })
+}
 
 test('cirurgia abatida aceita mudar o local sem perder o pagamento', async ({ page }) => {
   const state = await mockDatabase(page)
