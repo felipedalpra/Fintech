@@ -1,3 +1,26 @@
+export function extraRevenueFromRow(item) {
+  return {
+    id:item.id,
+    description:item.description || '',
+    category:item.category || 'outras_receitas',
+    value:Number(item.value || 0),
+    date:item.date || '',
+    receivedDate:item.received_date || '',
+    patientId:item.patient_id || null,
+    receiptMatch:item.receipt_match || null,
+    costCenter:item.cost_center || '',
+    competenceDate:item.competence_date || item.date || '',
+    dueDate:item.due_date || item.date || '',
+    originLabel:item.origin_label || '',
+    isFinancialImport:item.is_financial_import === true,
+    status:item.status || 'recebido',
+    paymentMethod:item.payment_method || '',
+    financialAccountId:item.financial_account_id || null,
+    feesAmount:Number(item.fees_amount || 0), interestAmount:Number(item.interest_amount || 0), discountAmount:Number(item.discount_amount || 0),
+    chartAccountId:item.chart_account_id || null,
+  }
+}
+
 export function mapExtraRevenuesRows(userId, data) {
   return data.extraRevenues.map(item => ({
     id:item.id,
@@ -13,6 +36,7 @@ export function mapExtraRevenuesRows(userId, data) {
     date:item.date || item.competenceDate || item.dueDate || null,
     received_date:item.status === 'pendente' ? null : (item.receivedDate || item.date || null),
     patient_id:item.patientId || null,
+    receipt_match:item.receiptMatch || null,
     competence_date:item.competenceDate || item.date || null,
     due_date:item.dueDate || item.date || null,
     cost_center:item.costCenter || null,

@@ -11,6 +11,7 @@ import { paymentScheduleFlow } from './paymentScheduleFlow.js'
 import { clinicalCostRows } from './clinicalCosts.js'
 import { generateRecurringOccurrences, matchesRecurringExpense, matchesRecurringRevenue } from './recurrenceSchedule.js'
 import { chartAccountFields, findChartAccount } from './chartOfAccounts.js'
+import { confirmedReceiptMatches } from './revenueReceiptMatch.js'
 
 function num(v) { return Number(v) || 0 }
 function round2(n) { return Math.round((Number(n) || 0) * 100) / 100 }
@@ -197,13 +198,16 @@ export function buildLedger(data = {}, options = {}) {
   })))
 
   // Receita extra: recebida (status padrão 'recebido') → caixa em received_date||date; senão em aberto.
+  // Entrada confirmada como o mesmo pagamento da cirurgia/consulta fica no razão como cancelada: o
+  // dinheiro já conta pela origem do atendimento. Sem arquivar, a decisão pode ser desfeita.
+  const matchedReceipts = confirmedReceiptMatches(data)
   extraRevenues.forEach(item => {
     const received = (item.status || 'recebido') === 'recebido'
     parts.push(singleEntry({
       sourceType: 'extra_revenue', direction: 'receivable', item, total: item.value || 0,
       competenceDate: item.competenceDate || item.date, issueDate: item.date || item.competenceDate || item.dueDate,
       dueDate: item.dueDate || item.date, paidDate: item.receivedDate || item.date,
-      isPaid: received, canceled: item.status === 'cancelado',
+      isPaid: received, canceled: item.status === 'cancelado' || matchedReceipts.has(item.id),
       partyType: item.patientId ? 'patient' : 'other', partyId: item.patientId || null,
       partyName: item.patient || item.description || '', category: item.category || 'outras_receitas',
       costCenter:item.costCenter || null, originLabel:item.originLabel || null,
@@ -263,6 +267,7 @@ export function reconcileLedger(data = {}) {
   const notCanceled = (arr, statusKey) => (arr || []).filter(i => i[statusKey] !== 'cancelado')
   const sumBy = (arr, f) => round2((arr || []).reduce((a, i) => a + num(f(i)), 0))
   const { entries, installments } = buildLedger(data)
+  const matchedReceipts = confirmedReceiptMatches(data)
   const ledgerSum = (type, component) => round2(entries
     .filter(e => e.source_type === type && e.source_component === component && e.status !== 'canceled')
     .reduce((a, e) => a + e.total_amount, 0))
@@ -282,7 +287,7 @@ export function reconcileLedger(data = {}) {
     { label: 'Cirurgias (receita)', raw: sumBy(notCanceled(surgeries, 'paymentStatus'), s => s.totalValue), ledger: ledgerSum('surgery', 'revenue') },
     { label: 'Consultas (receita)', raw: sumBy(notCanceled(consults, 'paymentStatus'), c => c.value), ledger: ledgerSum('consultation', 'revenue') },
     { label: 'Vendas de produto', raw: sumBy(notCanceled(data.productSales, 'paymentStatus'), s => s.totalValue), ledger: ledgerSum('product_sale', 'revenue') },
-    { label: 'Receitas extras', raw: sumBy(notCanceled(data.extraRevenues, 'status'), r => r.value), ledger: ledgerSum('extra_revenue', 'revenue') },
+    { label: 'Receitas extras', raw: sumBy(notCanceled(data.extraRevenues, 'status').filter(r => !matchedReceipts.has(r.id)), r => r.value), ledger: ledgerSum('extra_revenue', 'revenue') },
     { label: 'Despesas', raw: sumBy(notCanceled(data.expenses, 'status'), e => e.value), ledger: ledgerSum('expense', 'revenue') },
     { label: 'Compras de produto', raw: sumBy(notCanceled(data.productPurchases, 'status'), p => p.totalValue), ledger: ledgerSum('product_purchase', 'revenue') },
     { label: 'Custos de cirurgia', raw: rawSurgeryCost, ledger: round2(['hospital_cost', 'anesthesia_cost', 'material_cost', 'instrumentation_cost', 'prosthesis_cost', 'other_cost', 'invoice_tax'].reduce((a, c) => a + ledgerSum('surgery', c), 0)) },
