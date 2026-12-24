@@ -64,7 +64,7 @@ export function FinancialImport({ data, saveDataNow, applyServerConfirmedData })
   // Abre em 'new' e só salta para o histórico quando o banco confirma que existe histórico: numa
   // clínica que nunca importou, cair numa lista vazia esconderia a única ação possível. O salto
   // acontece UMA vez e nunca por cima de uma escolha da usuária (viewTouchedRef).
-  const [view, setView] = useState('new')
+  const [view, setView] = useState(() => (new URLSearchParams(window.location.search).get('view') === 'repetidos' ? 'repeated' : 'new'))
   const receiptReview = useMemo(() => reviewReceiptMatches(data), [data])
   const viewTouchedRef = useRef(false)
   const [history, setHistory] = useState([])
@@ -745,7 +745,7 @@ export function FinancialImport({ data, saveDataNow, applyServerConfirmedData })
           <div style={{ ...s.row, justifyContent:'space-between' }}>
             <div><strong style={{ color:C.text }}>{parsed.fileName}</strong><div style={{ ...s.muted, marginTop:4 }}>{lines.length} de {lines.length} linhas exibidas · entradas {fmt(totals.receipts)} · saídas {fmt(totals.expenses)} · líquido {fmt(totals.net)}</div>
               {batch && <div style={{ color:C.green, fontSize:12, fontWeight:700, marginTop:4 }} data-testid="financial-import-saved-review">● Revisão salva — pode fechar a aba e voltar depois</div>}</div>
-            <div style={s.row}><Btn variant="ghost" onClick={() => reject(pending)}>Rejeitar todas pendentes</Btn><Btn variant="success" onClick={() => requestApproval(approvable)} disabled={!approvable.length || busy}>Aprovar todas elegíveis ({approvable.length})</Btn></div>
+            <div style={s.row}><Btn variant="ghost" onClick={() => reject(pending)}>Rejeitar todas pendentes</Btn><Btn variant="success" onClick={() => requestApproval(approvable)} disabled={!approvable.length || savingPatient || busy}>Aprovar todas elegíveis ({approvable.length})</Btn></div>
           </div>
           {parsed.errors.length > 0 && <div style={{ color:C.red, fontSize:12, lineHeight:1.6, marginTop:12 }}><strong>{parsed.errors.length} linha(s) inválida(s) não foram incluídas:</strong>{parsed.errors.map(item => <div key={`${item.line}-${item.reason}`}>Linha {item.line}: {item.reason}</div>)}</div>}
           <div style={{ display:'grid', gridTemplateColumns:isMobile ? 'repeat(2,minmax(0,1fr))' : 'repeat(6,minmax(100px,1fr))', gap:8, marginTop:16 }}>
@@ -754,7 +754,7 @@ export function FinancialImport({ data, saveDataNow, applyServerConfirmedData })
           <div style={{ ...s.row, marginTop:14 }}>
             <input aria-label="Buscar lançamentos importados" value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar descrição, categoria, data ou valor…" style={{ ...s.input, flex:'1 1 260px' }} />
             <Btn variant="ghost" onClick={() => reject(selectedItems)} disabled={!selectedItems.length}>Rejeitar selecionados ({selectedItems.length})</Btn>
-            <Btn variant="success" onClick={() => requestApproval(selectedItems)} disabled={!selectedItems.some(approvableFinancialImportItem) || busy}>Aprovar selecionados ({selectedItems.length})</Btn>
+            <Btn variant="success" onClick={() => requestApproval(selectedItems)} disabled={!selectedItems.some(approvableFinancialImportItem) || busy || savingPatient}>Aprovar selecionados ({selectedItems.length})</Btn>
           </div>
         </Card>
 
@@ -790,7 +790,7 @@ export function FinancialImport({ data, saveDataNow, applyServerConfirmedData })
                   {approved
                     ? <Btn variant="danger" onClick={() => openImportedRemoval(item)} disabled={busy}>Remover importado</Btn>
                     : rejected ? <Btn variant="ghost" onClick={() => reopen(item.line.id)}>Reabrir</Btn> : <Btn variant="ghost" onClick={() => reject([item])}>Rejeitar</Btn>}
-                  {canApprove && <Btn variant="success" onClick={() => requestApproval([item])}>Aprovar</Btn>}
+                  {canApprove && <Btn variant="success" onClick={() => requestApproval([item])} disabled={busy || savingPatient}>Aprovar</Btn>}
                 </div>
               </div>
             </Card>

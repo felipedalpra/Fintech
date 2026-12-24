@@ -4,6 +4,7 @@ import { fmt, formatDateBR } from '../utils.js'
 import { Btn, Card } from './UI.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import { applyReceiptDecision } from '../lib/revenueReceiptMatch.js'
+import { saveRevenueDecision } from '../lib/surgeryRevenueSettlement.js'
 
 const receiptName = receipt => `${receipt.isSignal ? 'Sinal da' : 'Pagamento da'} ${receipt.label}`.replace('da procedimento', 'do procedimento')
 
@@ -21,16 +22,10 @@ export function RevenueReceiptReview({ review, saveDataNow }) {
     setBusyId(revenue.id)
     setError('')
     try {
-      await saveDataNow(current => applyReceiptDecision(current, revenue.id, receipt, status))
+      await saveRevenueDecision(saveDataNow, revenue.id, current => applyReceiptDecision(current, revenue.id, receipt, status))
       toast(message)
     } catch (caught) {
-      // A tela já mostrava a escolha. Voltar ao que estava salvo evita que uma recusa do banco
-      // continue pendente e derrube os próximos salvamentos.
-      await Promise.resolve(saveDataNow(current => ({
-        ...current,
-        extraRevenues:(current.extraRevenues || []).map(item => (item.id === revenue.id ? { ...item, patientId:revenue.patientId || null, receiptMatch:revenue.receiptMatch || null } : item)),
-      }))).catch(() => {})
-      setError(`A escolha não foi confirmada no banco. ${caught?.message || 'Tente novamente.'}`)
+      setError(`A escolha não foi confirmada no banco. ${caught.message}`)
     } finally {
       setBusyId('')
     }

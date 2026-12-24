@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { paginate } from '../lib/listPagination.js'
 import { C, base } from '../theme.js'
 import { fmt, formatDateBR, today, uid } from '../utils.js'
@@ -105,7 +106,17 @@ function readDraft() {
   } catch { return null }
 }
 
+// Tudo que o formulário usa para descrever o pagamento. Se nada disto mudou, editar data, local ou
+// observações de uma cirurgia com parcela recebida não pode mexer nem esbarrar nas baixas.
+const PAYMENT_FORM_FIELDS = ['totalValue', 'paymentMode', 'paymentMethod', 'mixMethodA', 'mixMethodB', 'mixAmountA', 'mixAmountB', 'paymentScheduleMode',
+  'payment1Date', 'payment1Amount', 'payment1Method', 'payment2Date', 'payment2Amount', 'payment2Method', 'schedulePayments',
+  'paymentStatus', 'paymentDate', 'dueDate', 'signalAmount', 'signalDate', 'signalPaymentMethod']
+const paymentFormSignature = form => JSON.stringify(PAYMENT_FORM_FIELDS.map(field => form[field] ?? null))
+
 export function Sales({ data, setData, saveDataNow }) {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const [openedPayment, setOpenedPayment] = useState('')
   // Blindagem (Fase 3): grava IMEDIATO e confirmado no servidor (não depende do autosave).
   // Erro aparece no banner global; cai para setData se saveDataNow não vier.
   const persist = updater => { const r = (saveDataNow || setData)(updater); if (r && r.catch) r.catch(() => {}) }
@@ -218,13 +229,24 @@ export function Sales({ data, setData, saveDataNow }) {
     setShowModal(true)
   }
 
+  // Atalho da ficha do paciente: abre o cadastro já com a pessoa escolhida.
+  const newSurgeryFor = location.state?.newSurgeryFor
+  useEffect(() => {
+    if (!newSurgeryFor?.id) return
+    const firstProcedure = data.procedures.find(item => (item.procedureType || 'surgery') === 'surgery')
+    setForm({ ...empty, recordType:'surgery', procedureId:firstProcedure?.id || '', patientId:newSurgeryFor.id, patient:newSurgeryFor.name || '' })
+    setEditing(null)
+    setShowModal(true)
+    navigate(location.pathname, { replace:true, state:null })
+  }, [newSurgeryFor?.id])
+
   const openEdit = item => {
     const payment = decodePaymentMethod(item.paymentMethod)
     const payment1 = payment.payments?.[0]
     const payment2 = payment.payments?.[1]
     const scheduledPayments = Array.isArray(payment.payments) ? payment.payments : []
     const isScheduled = scheduledPayments.length > 2
-    setForm({
+    const nextForm = {
       ...item,
       recordType:item.recordType || 'surgery',
       patientId: item.patientId || '',
@@ -244,7 +266,9 @@ export function Sales({ data, setData, saveDataNow }) {
       signalAmount:Number(item.signalAmount || 0),
       signalDate:item.signalDate || '',
       signalPaymentMethod:item.signalPaymentMethod || 'pix',
-    })
+    }
+    setForm(nextForm)
+    setOpenedPayment(paymentFormSignature(nextForm))
     setEditing(item.id)
     setShowModal(true)
   }
@@ -258,6 +282,8 @@ export function Sales({ data, setData, saveDataNow }) {
       toast(procedureNameError, 'warning')
       return
     }
+    const existing = editing ? data.surgeries.find(item => item.id === editing) : null
+    const keepReceipts = hasRecognizedReceipt(existing) && openedPayment === paymentFormSignature(form)
     const procedureValue = data.procedures.find(item => item.id === form.procedureId)?.price || 0
     const resolvedTotal = form.totalValue || procedureValue
     const signalAmount = surgerySignalAmount(form, resolvedTotal)
@@ -287,7 +313,7 @@ export function Sales({ data, setData, saveDataNow }) {
       payments,
     })
     const scheduledTotal = (form.payment1Amount || 0) + (form.payment2Amount || 0)
-    if (form.paymentScheduleMode === 'duas_datas' && (
+    if (!keepReceipts && form.paymentScheduleMode === 'duas_datas' && (
       !form.payment1Date
       || !form.payment2Date
       || !form.payment1Method
@@ -295,7 +321,7 @@ export function Sales({ data, setData, saveDataNow }) {
       || scheduledTotal <= 0
       || Math.abs(Number(scheduledTotal) - remainingBalance) > 0.01
     )) return
-    if (form.paymentScheduleMode === 'parcelas' && (payments.length < 2 || payments.some(p => !p.date || !(p.amount > 0)) || Math.abs(payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0) - remainingBalance) > 0.01)) return
+    if (!keepReceipts && form.paymentScheduleMode === 'parcelas' && (payments.length < 2 || payments.some(p => !p.date || !(p.amount > 0)) || Math.abs(payments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0) - remainingBalance) > 0.01)) return
     const mixedTotal = (form.mixAmountA || 0) + (form.mixAmountB || 0)
     if (form.paymentScheduleMode !== 'duas_datas' && form.paymentScheduleMode !== 'parcelas' && form.paymentMode === 'misto' && (!form.mixMethodA || !form.mixMethodB || form.mixMethodA === form.mixMethodB || mixedTotal <= 0)) return
     const {
@@ -335,9 +361,9 @@ export function Sales({ data, setData, saveDataNow }) {
       signalPaymentMethod:signalAmount > 0 ? form.signalPaymentMethod : '',
       netRevenue:resolvedTotal - totalCosts,
       installmentValue,
+      ...(keepReceipts ? Object.fromEntries(['totalValue', 'paymentMethod', 'paymentStatus', 'paymentDate', 'dueDate', 'signalAmount', 'signalDate', 'signalPaymentMethod', 'receiptSettlements'].map(field => [field, existing[field]])) : {}),
     }, 'surgery')
 
-    const existing = editing ? data.surgeries.find(item => item.id === editing) : null
     if (hasRecognizedReceipt(existing) && hasChangedReceiptFields(existing, nextRecord, ['totalValue', 'paymentMethod', 'paymentStatus', 'paymentDate', 'dueDate'])) {
       toast('Há parcelas recebidas. Estorne cada recebimento no Financeiro antes de alterar valor, forma, status ou vencimento.', 'warning')
       return
