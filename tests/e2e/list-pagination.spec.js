@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import XLSX from 'xlsx-js-style'
 
 const HOJE = new Date().toISOString().slice(0, 10)
 const TOTAL = 60
@@ -147,5 +148,29 @@ for (const viewport of [{ width:1440, height:900 }, { width:390, height:844 }]) 
     await expect(pager).toHaveCount(0)
     await search.fill('')
     await expect(pager).toContainText('Página 1 de 3')
+  })
+}
+
+for (const viewport of [{ width:1440, height:900 }, { width:390, height:844 }]) {
+  test(`Baixar lista em Excel leva todas as páginas e respeita a busca (${viewport.width}px)`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await mock(page, { patients:PATIENTS })
+    await page.goto('/app/patients')
+    const button = page.getByRole('button', { name:'Baixar lista em Excel', exact:true })
+    const names = async () => {
+      const [download] = await Promise.all([page.waitForEvent('download'), button.click()])
+      expect(download.suggestedFilename()).toMatch(/^Pacientes_\d{4}-\d{2}-\d{2}\.xlsx$/)
+      return XLSX.utils.sheet_to_json(XLSX.readFile(await download.path()).Sheets.Pacientes).map(row => row.Nome)
+    }
+    await expect(button).toBeEnabled()
+    await page.screenshot({ path:test.info().outputPath('exportar.png') })
+    const all = await names()
+    expect(all).toHaveLength(59)
+    expect(all.at(-1)).toBe('Paciente 059')
+    await page.getByPlaceholder('Buscar por nome, CPF ou telefone…').fill('Paciente 01')
+    await expect(page.getByTestId('patients-pager')).toHaveCount(0)
+    expect(await names()).toHaveLength(10)
+    await page.getByPlaceholder('Buscar por nome, CPF ou telefone…').fill('ninguém')
+    await expect(button).toBeDisabled()
   })
 }
