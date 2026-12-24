@@ -25,7 +25,8 @@ async function open(page, path, storage = {}) {
   const saved = (table, match) => writes.filter(item => item.table === table).flatMap(item => item.rows).filter(match).at(-1)
   return { saved }
 }
-const field = page => page.getByLabel('Cirurgião', { exact:true })
+// O último é o do formulário: a lista tem um filtro com o mesmo nome.
+const field = page => page.getByLabel('Cirurgião', { exact:true }).last()
 
 for (const role of ['admin', 'gestao', 'equipe']) {
   test(`cirurgia nova já vem com o cirurgião da clínica (${role})`, async ({ page }) => {
@@ -33,9 +34,8 @@ for (const role of ['admin', 'gestao', 'equipe']) {
     await page.getByRole('button', { name:/Nova cirurgia/i }).first().click()
     await expect(field(page)).toHaveValue(DR)
     await page.getByLabel(/Identificador interno/).fill('Cirurgia Nova')
-    await page.getByLabel('Procedimento', { exact:true }).selectOption('Outro / combinado (digitar)').catch(() => {})
-    const custom = page.getByLabel(/Nome do procedimento/)
-    if (await custom.count()) await custom.fill('Combinado')
+    await page.getByLabel('Procedimento', { exact:true }).last().selectOption({ label:'Outro / combinado (digitar)' })
+    await page.getByLabel(/Nome do procedimento/).fill('Combinado')
     await page.getByRole('button', { name:'Salvar cirurgia' }).click()
     await expect.poll(() => saved('surgeries', item => item.patient === 'Cirurgia Nova')?.surgeon).toBe(DR)
   })
