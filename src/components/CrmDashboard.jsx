@@ -6,13 +6,15 @@ import { useAuth } from '../context/AuthContext.jsx'
 import { useUserRole } from '../context/UserRoleContext.jsx'
 import { fetchAllRows } from '../lib/fetchAllRows.js'
 import { OriginPeriodPicker, PatientOriginInsights } from './PatientOriginInsights.jsx'
+import { ConsultationConversion } from './ConsultationConversion.jsx'
+import { crmDataReadiness } from '../lib/consultationConversion.js'
 import { initials, avatarColor } from '../lib/avatar.js'
 import { funnelCounts, weightedPipeline, byResponsible, lossReasons, avgDaysPerStage, crmKpis } from '../lib/crmMetrics.js'
 import { slaForLead, SLA_CONFIG } from '../lib/slaBusinessTime.js'
 import { resolveStages, stageProbFractions } from '../lib/crmStages.js'
 
 // Painel de CRM: lê oportunidades + histórico de estágios e calcula tudo no cliente
-// (módulo puro crmMetrics.js). Só a origem dos pacientes cruza com o financeiro (receita por origem).
+// (módulo puro crmMetrics.js). Origem e consulta → cirurgia usam os registros de atendimento.
 
 // Ordem e cor das etapas do funil de conversão (follow_up é pós-venda, fica fora).
 const STAGE_META = [
@@ -112,6 +114,7 @@ export function CrmDashboard({ data }) {
   const responsibles = useMemo(() => byResponsible(opps), [opps])
   const times = useMemo(() => avgDaysPerStage(history), [history])
   const losses = useMemo(() => lossReasons(opps), [opps])
+  const ready = useMemo(() => crmDataReadiness(opps), [opps])
 
   if (loading) return <div style={{ color: C.textSub, fontSize: 14, padding: '40px 0', textAlign: 'center' }}>Carregando painel…</div>
   if (error) return <div style={{ color: C.red || '#D0683A', fontSize: 14, padding: 24 }}>Erro: {error}</div>
@@ -131,6 +134,7 @@ export function CrmDashboard({ data }) {
         <OriginPeriodPicker period={period} onChange={setPeriod} />
       </div>
 
+      <ConsultationConversion data={data} period={period} />
       <PatientOriginInsights data={data} period={period} />
 
       {empty && <div style={{ color: C.textSub, fontSize: 14, padding: '40px 0', textAlign: 'center' }}>Nenhuma oportunidade no período. Crie leads no <strong>Funil</strong>.</div>}
@@ -139,9 +143,9 @@ export function CrmDashboard({ data }) {
         {/* KPIs */}
         <div className="crm-kpis" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, marginBottom: 16 }}>
           <Kpi label="Leads no período" value={kpis.leads} />
-          <Kpi label="Taxa de conversão" value={pct(kpis.convRate)} color={C.green || '#3FB585'} />
-          <Kpi label="Pipeline ponderado" value={fmtBRL(pipeline.total)} color={C.accent} note={`${pipeline.count} oportunidades abertas`} />
-          <Kpi label="Ticket médio (ganho)" value={fmtBRL(kpis.avgTicket)} />
+          {ready.conversion && <Kpi label="Taxa de conversão" value={pct(kpis.convRate)} color={C.green || '#3FB585'} />}
+          {ready.pipeline && <Kpi label="Pipeline ponderado" value={fmtBRL(pipeline.total)} color={C.accent} note={`${pipeline.count} oportunidades abertas`} />}
+          {ready.ticket && <Kpi label="Ticket médio (ganho)" value={fmtBRL(kpis.avgTicket)} />}
           <Kpi label="Ganhos · Perdidos" value={<span>{kpis.won} · <span style={{ color: C.red || '#D0683A' }}>{kpis.lost}</span></span>} />
           <Kpi label="1ª resposta média" value={sla.avg == null ? '—' : `${sla.avg} min`} color={C.green || '#3FB585'} note="em horário comercial" />
           <Kpi label={`Dentro do SLA (${SLA_CONFIG.targetMin} min)`} value={pct(sla.withinPct)} note="dos leads respondidos" />
@@ -166,15 +170,15 @@ export function CrmDashboard({ data }) {
         </div>
 
         {/* Responsável + Tempo por etapa */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 14, marginBottom: 14 }} className="crm-two">
-          <div className="crm-panel" style={panel}>
+        <div style={{ display: 'grid', gridTemplateColumns: ready.responsibles ? 'minmax(0, 1fr) minmax(0, 1fr)' : 'minmax(0, 1fr)', gap: 14, marginBottom: 14 }} className="crm-two">
+          {ready.responsibles && <div className="crm-panel" style={panel}>
             <h3 style={h3}>Desempenho por responsável</h3><div style={sub}>Oportunidades, ganhos e conversão de cada um.</div>
             {responsibles.length === 0 ? <Dim>Sem responsáveis atribuídos.</Dim> : responsibles.map(r => {
               const label = r.userId === 'none' ? 'Sem responsável' : (memberLabel[r.userId] || r.userId)
               return <BarRow key={r.userId} avatarLabel={r.userId === 'none' ? null : label} label={label} frac={r.total / maxResp}
                 color={C.green || '#3FB585'} value={`${r.won}/${r.total} · ${pct(r.conv)}`} />
             })}
-          </div>
+          </div>}
 
           <div className="crm-panel" style={panel}>
             <h3 style={h3}>Tempo médio por etapa</h3><div style={sub}>Onde os leads empacam (dias médios por etapa já encerrada, via histórico).</div>
@@ -188,7 +192,7 @@ export function CrmDashboard({ data }) {
         </div>
 
         {/* Motivos de perda */}
-        <div className="crm-panel" style={panel}>
+        {ready.losses && <div className="crm-panel" style={panel}>
           <h3 style={h3}>Motivos de perda</h3><div style={sub}>Por que as oportunidades são perdidas ({kpis.lost} no período).</div>
           {losses.length === 0 ? <Dim>Nenhuma perda registrada no período. 🎉</Dim> : (
             <div>
@@ -198,11 +202,30 @@ export function CrmDashboard({ data }) {
               })}
             </div>
           )}
-        </div>
+        </div>}
+        <MissingData ready={ready} />
       </>}
 
       <style>{`@media (max-width: 820px){ .crm-two{ grid-template-columns: 1fr !important } }`}</style>
     </div>
+  )
+}
+
+// Diz o que falta preencher, em vez de mostrar zero ou uma taxa feita com uma ou duas oportunidades.
+function MissingData({ ready }) {
+  const items = [
+    !ready.conversion && 'Taxa de conversão: marque as oportunidades como ganhas ou perdidas.',
+    !ready.ticket && 'Ticket médio: informe o valor das oportunidades ganhas.',
+    !ready.pipeline && 'Pipeline ponderado: informe o valor das oportunidades abertas.',
+    !ready.responsibles && 'Desempenho por responsável: escolha o responsável de cada oportunidade.',
+    !ready.losses && 'Motivos de perda: registre o motivo ao marcar uma oportunidade como perdida.',
+  ].filter(Boolean)
+  if (!items.length) return null
+  return (
+    <section aria-label="Indicadores sem dados suficientes" style={{ marginTop: 14, color: C.textSub, fontSize: 12.5, lineHeight: 1.7 }}>
+      <strong style={{ color: C.text }}>Aparecem quando houver dados suficientes no período</strong>
+      <ul style={{ margin: '4px 0 0', paddingLeft: 18 }}>{items.map(item => <li key={item}>{item}</li>)}</ul>
+    </section>
   )
 }
 

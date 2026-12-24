@@ -30,7 +30,14 @@ test('quick-add inline aparece em cada coluna do funil', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Adicionar lead' }).first()).toBeVisible()
 })
 
-test('Painel de CRM renderiza KPIs e o funil de conversão', async ({ page }) => {
+test('Painel de CRM: poucos registros não viram taxa; com dados suficientes os KPIs aparecem', async ({ page }) => {
+  await page.goto('/app/crm-painel')
+  await expect(page.getByRole('heading', { name: 'Funil de conversão' })).toBeVisible()
+  await expect(page.getByText('Taxa de conversão', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Indicadores sem dados suficientes' })).toContainText('Taxa de conversão')
+
+  const many = Array.from({ length: 6 }, (_, i) => OPPS.map(item => ({ ...item, id: `${item.id}-${i}` }))).flat()
+  await page.route('**/rest/v1/opportunities*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(many) }))
   await page.goto('/app/crm-painel')
   await expect(page).toHaveURL(/\/app\/crm-painel$/)
   await expect(page.getByText('Taxa de conversão', { exact: true })).toBeVisible()
