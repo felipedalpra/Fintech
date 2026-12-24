@@ -1,0 +1,24 @@
+.origin-insights { display: flex; flex-direction: column; gap: 14px; margin-bottom: 14px; }
+.origin-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.origin-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; }
+.origin-missing { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-radius: 12px; font-size: 13px; line-height: 1.5; margin-bottom: 10px; }
+.origin-missing > span { flex: 1 1 240px; }
+
+.origin-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.origin-table th, .origin-table td { padding: 10px 0 10px 12px; font-size: 13px; text-align: right; vertical-align: top; }
+.origin-table thead th { font-size: 12px; font-weight: 600; padding-top: 4px; }
+.origin-table th:first-child { text-align: left; padding-left: 0; font-weight: 600; overflow-wrap: anywhere; }
+.origin-table tbody tr:last-child > * { border-bottom: none !important; }
+.origin-table small { font-size: 11.5px; font-weight: 500; margin-left: 6px; }
+.origin-bar { display: block; height: 5px; border-radius: 3px; margin-top: 7px; overflow: hidden; }
+.origin-bar i { display: block; height: 100%; border-radius: 3px; }
+
+.origin-person { width: 100%; min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 10px; font: inherit; font-size: 13.5px; font-weight: 600; text-align: left; cursor: pointer; }
+.origin-person small { font-size: 12px; font-weight: 500; white-space: nowrap; }
+
+@media (max-width: 1100px) { .origin-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+  .origin-table th, .origin-table td { padding-left: 7px; font-size: 12.5px; }
+  .origin-table thead th { font-size: 10.5px; }
+  .origin-table td small { display: block; margin-left: 0; }
+}

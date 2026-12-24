@@ -1,3 +1,5 @@
+// 'patient-origins' é da equipe: administração e gestão veem o mesmo conteúdo, com receita, dentro
+// de 'crm-painel'.
 export const ROLE_ACCESS = {
   admin: [
     'dashboard', 'meu-dia', 'plans', 'sales', 'consultations', 'calendar', 'products', 'patients', 'funnel', 'crm-painel', 'inbox', 'ads', 'tarefas', 'esteiras',
@@ -10,18 +12,18 @@ export const ROLE_ACCESS = {
   financeiro: [
     // Perfil cumulativo para o Jonas: mantém o acesso operacional anterior e adiciona
     // as rotinas financeiras sem liberar a camada gerencial.
-    'meu-dia', 'plans', 'sales', 'consultations', 'calendar', 'products', 'patients', 'funnel', 'inbox', 'tarefas', 'esteiras', 'settings',
+    'meu-dia', 'plans', 'sales', 'consultations', 'calendar', 'products', 'patients', 'funnel', 'patient-origins', 'inbox', 'tarefas', 'esteiras', 'settings',
     'finance', 'bank-reconciliation',
   ],
   concierge: [
-    'meu-dia', 'plans', 'sales', 'consultations', 'calendar', 'products', 'patients', 'funnel', 'inbox', 'tarefas', 'esteiras', 'settings',
+    'meu-dia', 'plans', 'sales', 'consultations', 'calendar', 'products', 'patients', 'funnel', 'patient-origins', 'inbox', 'tarefas', 'esteiras', 'settings',
   ],
   // 'equipe' tinha ficado sem 'sales' (Cirurgias) e 'plans' (Procedimentos, com os valores de
   // cada um) — só o concierge tinha. Pedido da Dra. Vitória (2026-11-12): toda a equipe agenda
   // cirurgia e consulta e lança o valor do procedimento, então 'equipe' ganha a mesma lista do
   // concierge. O financeiro completo ('finance' etc.) continua fora dos dois.
   equipe: [
-    'meu-dia', 'plans', 'sales', 'consultations', 'calendar', 'products', 'patients', 'funnel', 'inbox', 'tarefas', 'esteiras', 'settings',
+    'meu-dia', 'plans', 'sales', 'consultations', 'calendar', 'products', 'patients', 'funnel', 'patient-origins', 'inbox', 'tarefas', 'esteiras', 'settings',
   ],
 }
 

@@ -1,6 +1,6 @@
 import XLSXStyle from 'xlsx-js-style'
 
-// Base das planilhas "Baixar lista em Excel": uma aba, cabeçalho em português, datas e valores como
+// Base das planilhas "Baixar lista em Excel": uma aba por lista, cabeçalho em português, datas e valores como
 // data e número de verdade (ordenam, filtram e somam). Cada lista só declara as próprias colunas.
 
 const FORMATS = { date:'dd/mm/yyyy', money:'"R$" #,##0.00', number:'#,##0.##' }
@@ -19,6 +19,10 @@ export const numberColumn = (label, width, get) => ({ label, width, format:FORMA
 export const optionLabel = (options, value) => (value ? options.find(option => option.v === value)?.l || value : '')
 
 export function createListWorkbook(title, columns, items) {
+  return appendListSheet(XLSXStyle.utils.book_new(), title, columns, items)
+}
+
+export function appendListSheet(workbook, title, columns, items) {
   const sheet = XLSXStyle.utils.aoa_to_sheet([
     columns.map(column => column.label),
     ...items.map(item => columns.map(column => column.get(item))),
@@ -36,7 +40,6 @@ export function createListWorkbook(title, columns, items) {
   })
   sheet['!cols'] = columns.map(column => ({ wch:column.width }))
   sheet['!autofilter'] = { ref:`A1:${XLSXStyle.utils.encode_col(columns.length - 1)}${items.length + 1}` }
-  const workbook = XLSXStyle.utils.book_new()
   XLSXStyle.utils.book_append_sheet(workbook, sheet, title)
   return workbook
 }

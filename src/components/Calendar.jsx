@@ -5,6 +5,7 @@ import { Btn, FInput, Modal } from './UI.jsx'
 import { GoogleCalendarBar } from './GoogleCalendarBar.jsx'
 import { CalendarFinancialFields } from './CalendarFinancialFields.jsx'
 import { PatientSelector } from './PatientSelector.jsx'
+import { PatientOriginCard } from './PatientOrigin.jsx'
 import { SurgeonField } from './SurgeonField.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import { useUserRole } from '../context/UserRoleContext.jsx'
@@ -342,6 +343,7 @@ function EventEditor({ open, draft, setDraft, event, procedures, canCreateSurger
             value={draft.patientId}
             onChange={(patientId, patient) => setDraft(current => ({ ...current, patientId, patient }))}
           />
+          {draft.patientId && <PatientOriginCard patientId={draft.patientId} onlyWhenMissing />}
           {!draft.patientId && draft.patient && <div className="cal-editor__legacy-patient">Paciente atual: <strong>{draft.patient}</strong>. Selecione ou crie o cadastro para vinculá-lo.</div>}
           <div className="cal-editor__row">
             <FInput label="Data" type="date" value={draft.date} onChange={date => setDraft(current => ({ ...current, date }))} required />
@@ -627,7 +629,6 @@ export function Calendar({ data, setData, saveDataNow, google }) {
             surgeon:draft.surgeon || '',
             costSettlements:{},
             notes:'',
-            referredBy:'',
           }
           const financialRecord = withClinicalCostSettlementDefaults(record, 'surgery')
           await persist(current => ({ ...current, surgeries:[...(current.surgeries || []), financialRecord] }))

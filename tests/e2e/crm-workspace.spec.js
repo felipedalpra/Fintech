@@ -127,7 +127,7 @@ test('Tabela e Kanban abrem o mesmo cadastro completo e a Tabela permite criar g
   await page.getByRole('button', { name: 'Adicionar lead' }).first().click()
   await expect(page.getByText('Novo lead', { exact: true })).toBeVisible()
   const dialog = page.locator('h3').filter({ hasText: 'Novo lead' }).locator('..')
-  for (const label of ['Nome', 'WhatsApp / Telefone', 'Valor estimado', 'Procedimento de interesse', 'Origem', 'Responsável']) {
+  for (const label of ['Nome', 'WhatsApp / Telefone', 'Valor estimado', 'Procedimento de interesse', 'Como conheceu', 'Por onde falou primeiro', 'Responsável']) {
     await expect(page.getByText(label, { exact: true })).toBeVisible()
   }
   await expect(page.getByText(/O lead cai no funil em/)).toBeVisible()

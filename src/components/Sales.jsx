@@ -10,6 +10,7 @@ import { decodePaymentMethod, encodePaymentMethod } from '../lib/paymentMethodCo
 import { useAuth } from '../context/AuthContext.jsx'
 import { useUserRole } from '../context/UserRoleContext.jsx'
 import { PatientSelector } from './PatientSelector.jsx'
+import { PatientOriginCard } from './PatientOrigin.jsx'
 import { SurgeonField } from './SurgeonField.jsx'
 import { ClinicalCostSettlementFields } from './ClinicalCostSettlementFields.jsx'
 import { clinicSurgeryCostAmount, withClinicalCostSettlementDefaults } from '../lib/clinicalCosts.js'
@@ -176,7 +177,6 @@ export function Sales({ data, setData, saveDataNow }) {
     costSettlements:{},
     paymentDate:'',
     notes:'',
-    referredBy:'',
     installmentCount:2,
     installmentValue:0,
     firstInstallmentDate:'',
@@ -526,9 +526,6 @@ export function Sales({ data, setData, saveDataNow }) {
                   <tr key={item.id} style={{ borderBottom:`1px solid ${C.border}` }}>
                     <td style={{ padding:'13px 18px' }}>
                       <div style={{ color:C.text, fontWeight:600 }}>{item.patient}</div>
-                      {item.referredBy && (
-                        <div style={{ fontSize:11, color:C.textDim, marginTop:2 }}>via {item.referredBy}</div>
-                      )}
                     </td>
                     <td style={{ padding:'13px 18px' }}><Badge color={procedure?.color || C.textDim} small>{procedureDisplayName(item, data.procedures, 'Sem procedimento')}</Badge></td>
                     <td style={{ padding:'13px 18px', color:C.textSub }}><div>{formatDateBR(item.date)}</div>{item.startTime && <div style={{ fontSize:11, color:C.textDim, marginTop:2 }}>{item.startTime}</div>}</td>
@@ -580,7 +577,6 @@ export function Sales({ data, setData, saveDataNow }) {
             return (
               <Card key={item.id} style={{ padding:14 }}>
                 <div style={{ color:C.text, fontWeight:700 }}>{item.patient}</div>
-                {item.referredBy && <div style={{ fontSize:11, color:C.textDim, marginTop:2 }}>via {item.referredBy}</div>}
                 <div style={{ display:'grid', gridTemplateColumns:isNarrow ? '1fr' : '1fr 1fr', gap:8, marginTop:10 }}>
                   <MetricPill label="Procedimento" value={procedureDisplayName(item, data.procedures, 'Sem procedimento')} color={procedure?.color || C.textSub} />
                   <MetricPill label="Data" value={formatDateBR(item.date)} color={C.textSub} />
@@ -613,6 +609,7 @@ export function Sales({ data, setData, saveDataNow }) {
               value={form.patientId}
               onChange={(id, name) => setForm(current => ({ ...current, patientId: id, patient: name || current.patient }))}
             />
+            {form.patientId && <div style={{ marginTop:12 }}><PatientOriginCard patientId={form.patientId} onlyWhenMissing /></div>}
           </div>
           <FInput label="Identificador interno (opcional)" value={form.patient} onChange={value => setForm(current => ({ ...current, patient:value }))} placeholder="Apelido, código ou observação" />
           {!isProcedureRecord && <SurgeonField value={form.surgeon} onChange={surgeon => setForm(current => ({ ...current, surgeon }))} />}
@@ -749,9 +746,6 @@ export function Sales({ data, setData, saveDataNow }) {
           <ClinicalCostSettlementFields sourceType="surgery" form={form} setForm={setForm} />
           <div style={{ gridColumn:'1 / -1' }}>
             <FInput label="Observações operacionais" value={form.notes} onChange={value => setForm(current => ({ ...current, notes:value }))} placeholder="Evite inserir dados clínicos sensíveis" />
-          </div>
-          <div style={{ gridColumn:'1 / -1' }}>
-            <FInput label="Indicado por (opcional)" value={form.referredBy} onChange={value => setForm(current => ({ ...current, referredBy:value }))} placeholder="Ex: Paciente anterior, Instagram, Google..." />
           </div>
           <div style={{ gridColumn:'1 / -1', display:'flex', gap:10, justifyContent:'flex-end', marginTop:8 }}>
             <Btn variant="ghost" onClick={() => setShowModal(false)}>Cancelar</Btn>
