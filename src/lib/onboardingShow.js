@@ -1,4 +1,4 @@
-// Roteiro do show da Coruja: puro, sem React nem banco. As falas são nossas, não geradas por IA.
+// Roteiro do show da Íris: puro, sem React nem banco. As falas são nossas, não geradas por IA.
 // "Pronto" nunca é gravado aqui: vem sempre da conferência no sistema (ver useOnboardingChecks).
 
 // Contas criadas a partir daqui veem o show no primeiro acesso; as anteriores só recebem um convite.
@@ -64,7 +64,7 @@ const SETUP = [
     title:'Os números! Minha parte favorita',
     text:'Tem planilhas antigas? Importe os lançamentos e confira linha por linha antes de aprovar. O Plano de contas, logo ali no menu, já vem pronto para você revisar.',
     work:'Escolha a planilha, confira as linhas e aprove. Prefere começar do zero? Registre a primeira receita ou despesa no Financeiro.',
-    done:'Já temos números no palco. Daqui em diante, eu não pisco.',
+    done:'Já temos números no palco. Deles eu cuido com precisão de beija-flor.',
   },
 ]
 
@@ -87,11 +87,11 @@ const TOUR = [
     text:'Registre o atendimento com o valor e a situação do pagamento. O financeiro acompanha sozinho.' },
   { id:'clinico', pages:['clinical-records'], targets:[area('clinico'), nav('clinical-records')], title:'Clínico: silêncio, por favor',
     text:'O espaço do cuidado: atendimentos, anamnese, pedidos de exame, documentos e retornos pendentes.' },
-  { id:'numeros', pages:['finance'], targets:[nav('finance'), area('financeiro')], title:'Financeiro: aqui eu não pisco',
+  { id:'numeros', pages:['finance'], targets:[nav('finance'), area('financeiro')], title:'Financeiro: aqui eu paro no ar para olhar',
     text:'Caixa, contas a pagar e a receber e o resultado do mês, sempre calculados a partir dos seus registros.' },
   { id:'metas', pages:['goals', 'reports'], targets:[nav('goals'), nav('reports'), area('financeiro')], title:'Metas e relatórios: a crítica do espetáculo',
     text:'Defina aonde quer chegar, acompanhe o caminho e leve os relatórios para o Excel.' },
-  { id:'coruja', needs:'ai', pages:['dashboard', 'meu-dia'], targets:[spot('coruja')], title:'E esta aqui... sou eu',
+  { id:'iris', needs:'ai', pages:['dashboard', 'meu-dia'], targets:[spot('iris')], title:'E esta aqui... sou eu',
     text:'Quer um número ou uma explicação? Clique em mim e pergunte. Respondo com os dados da sua clínica.' },
 ]
 
@@ -114,7 +114,7 @@ export function buildScenes({ role, isOwner = false, pages = [], canUseAi = fals
   })
   return [
     { id:'abertura', act:'opening', title:'Senhoras e senhores... a sua clínica!',
-      text:`Eu sou a Coruja Analítica. Durmo de dia, mas os seus números, jamais. ${setup.length
+      text:`Eu sou a Íris. Bato as asas 80 vezes por segundo e ainda sobra tempo para conferir os seus números. ${setup.length
         ? 'Primeiro deixamos a casa pronta, depois eu mostro tudo o que acontece aqui dentro.'
         : 'Em poucos minutos eu mostro onde fica cada coisa.'} Vamos acender as luzes?` },
     ...setup,
@@ -174,7 +174,8 @@ export function normalizeShowState(raw) {
   const value = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
   return {
     status:STATUSES.includes(value.status) ? value.status : null,
-    scene:typeof value.scene === 'string' ? value.scene : null,
+    // 'coruja' é o nome antigo da cena em que a assistente se apresenta.
+    scene:typeof value.scene === 'string' ? (value.scene === 'coruja' ? 'iris' : value.scene) : null,
     mode:value.mode === 'work' ? 'work' : 'show',
     // Um passo só, aberto pelo cartão da tela Hoje: ao concluir, volta para lá em vez de seguir o show.
     solo:value.solo === true,

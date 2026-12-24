@@ -6,8 +6,8 @@ import { useOnboardingChecks } from './useOnboardingChecks.js'
 
 const E2E_BYPASS_AUTH = import.meta.env.VITE_E2E_BYPASS_AUTH === 'true'
 
-/** Estado do show da Coruja. `view`: closed, scene, interlude (voltou no meio) ou chat (pausa para perguntar). */
-export function useOwlShow({ ready, user, ownerId, clinicId, role, isOwner, pages, page, canUseAi, data, google }) {
+/** Estado do show da Íris. `view`: closed, scene, interlude (voltou no meio) ou chat (pausa para perguntar). */
+export function useIrisShow({ ready, user, ownerId, clinicId, role, isOwner, pages, page, canUseAi, data, google }) {
   const navigate = useNavigate()
   const location = useLocation()
   const actorId = user?.id

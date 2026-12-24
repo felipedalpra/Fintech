@@ -8,7 +8,7 @@ const NEW = '2026-12-26T10:00:00Z', OLD = '2026-05-01T10:00:00Z'
 
 test('dono prepara a clínica e depois faz o tour completo', () => {
   expect(ids(owner)).toEqual(['abertura', 'perfil', 'whatsapp', 'google', 'procedimentos', 'equipe', 'memed', 'financeiro', 'intervalo',
-    'hoje', 'crm', 'painel', 'pacientes', 'conversas', 'agenda', 'atendimentos', 'clinico', 'numeros', 'metas', 'coruja', 'final'])
+    'hoje', 'crm', 'painel', 'pacientes', 'conversas', 'agenda', 'atendimentos', 'clinico', 'numeros', 'metas', 'iris', 'final'])
   expect(sceneProgress(owner, owner[2])).toEqual({ position:2, total:7, act:'Primeiro ato' })
 })
 

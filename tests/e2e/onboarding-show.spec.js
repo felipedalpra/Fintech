@@ -31,8 +31,8 @@ async function open(page, { created = '2026-12-26T10:00:00Z', role = 'admin', sa
   return db
 }
 
-const stage = page => page.getByTestId('owl-show')
-const scene = (page, id) => expect(page.locator(`[data-testid=owl-show][data-scene=${id}]`)).toBeVisible()
+const stage = page => page.getByTestId('iris-show')
+const scene = (page, id) => expect(page.locator(`[data-testid=iris-show][data-scene=${id}]`)).toBeVisible()
 const click = (page, name) => page.getByRole('button', { name, exact:true }).click()
 
 test('primeiro acesso do dono: prepara, confere no sistema e segue o show', async ({ page }) => {
@@ -44,7 +44,7 @@ test('primeiro acesso do dono: prepara, confere no sistema e segue o show', asyn
   await click(page, 'Deixar para depois')
   await scene(page, 'whatsapp')
   await click(page, 'Fazer agora')
-  const helper = page.getByTestId('owl-helper')
+  const helper = page.getByTestId('iris-helper')
   await expect(stage(page)).toHaveCount(0)
   await expect(helper).toContainText('QR Code')
   // Só vira "Pronto" quando o número existe de verdade.
@@ -59,10 +59,10 @@ test('primeiro acesso do dono: prepara, confere no sistema e segue o show', asyn
 test('volta do Google continua no mesmo passo, já conferido', async ({ page }) => {
   const saved = { status:'running', scene:'google', mode:'work' }
   const db = await open(page, { saved, path:'/app/calendar?google=connected' })
-  await expect(page.getByTestId('owl-helper')).toContainText('Google Agenda')
+  await expect(page.getByTestId('iris-helper')).toContainText('Google Agenda')
   db.google = true
   await page.reload()
-  await expect(page.getByTestId('owl-helper')).toContainText('Pronto!')
+  await expect(page.getByTestId('iris-helper')).toContainText('Pronto!')
 })
 
 test('equipe faz o tour do que pode abrir, até o fim, e não vê de novo', async ({ page }) => {
@@ -97,10 +97,10 @@ test('fechar no meio oferece continuar; pular deixa as pendências em Hoje', asy
   await click(page, 'Pular apresentação')
   await expect.poll(() => db.onboarding?.status).toBe('skipped')
   await page.goto('/app/dashboard')
-  const card = page.getByTestId('owl-home-card')
+  const card = page.getByTestId('iris-home-card')
   await expect(card).toContainText('Falta pouco')
   await card.getByRole('button', { name:'WhatsApp da clínica' }).click()
-  await expect(page.getByTestId('owl-helper')).toContainText('WhatsApp da clínica')
+  await expect(page.getByTestId('iris-helper')).toContainText('WhatsApp da clínica')
   await expect(page).toHaveURL(/tab=whatsapp/)
   await click(page, 'Deixar para depois')
   await expect(page).toHaveURL(/dashboard/)
@@ -109,8 +109,8 @@ test('fechar no meio oferece continuar; pular deixa as pendências em Hoje', asy
 
 test('quem já usava recebe só um convite, e pode rever em Configurações', async ({ page }) => {
   const db = await open(page, { created:'2026-05-01T10:00:00Z' })
-  const card = page.getByTestId('owl-home-card')
-  await expect(card).toContainText('A Coruja preparou uma apresentação')
+  const card = page.getByTestId('iris-home-card')
+  await expect(card).toContainText('A Íris preparou uma apresentação')
   await expect(stage(page)).toHaveCount(0)
   await card.getByRole('button', { name:'Agora não' }).click()
   await expect(card).toHaveCount(0)
@@ -135,23 +135,23 @@ test('sem conseguir ler o progresso, o show não interrompe', async ({ page }) =
   await expect(stage(page)).toHaveCount(0)
 })
 
-test('perguntar à Coruja abre o chat e guarda o lugar', async ({ page }) => {
-  await open(page, { saved:{ status:'running', scene:'coruja', mode:'show' } })
-  await scene(page, 'coruja')
-  await click(page, 'Perguntar à Coruja')
+test('perguntar à Íris abre o chat e guarda o lugar', async ({ page }) => {
+  await open(page, { saved:{ status:'running', scene:'iris', mode:'show' } })
+  await scene(page, 'iris')
+  await click(page, 'Perguntar à Íris')
   await expect(stage(page)).toHaveCount(0)
   await expect(page.getByRole('button', { name:/Nova conversa/ })).toBeVisible()
   await click(page, 'Voltar para a apresentação')
-  await scene(page, 'coruja')
+  await scene(page, 'iris')
 })
 
 test('no celular o destaque cai na barra de baixo e nada sai da tela', async ({ page }) => {
   await page.setViewportSize({ width:390, height:844 })
   await open(page, { saved:{ status:'running', scene:'crm', mode:'show' }, path:'/app/funnel' })
   await scene(page, 'crm')
-  await expect.poll(() => page.locator('.owl-spot').evaluate(element => element.getBoundingClientRect().top)).toBeGreaterThan(700)
+  await expect.poll(() => page.locator('.iris-spot').evaluate(element => element.getBoundingClientRect().top)).toBeGreaterThan(700)
   await expect.poll(async () => {
-    const speech = await page.locator('.owl-speech').boundingBox(), spot = await page.locator('.owl-spot').boundingBox()
+    const speech = await page.locator('.iris-speech').boundingBox(), spot = await page.locator('.iris-spot').boundingBox()
     return speech.y >= 0 && (speech.y + speech.height <= spot.y + 1 || speech.y >= spot.y + spot.height)
   }).toBe(true)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)

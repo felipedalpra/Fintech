@@ -26,6 +26,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 - Importar lançamentos: cada entrada sugere o paciente pelo nome e só é ligada depois de confirmada; a aba “Entradas sem paciente” permite ligar o que já foi importado. Requer `supabase/financial_import_patient_link.sql` antes da publicação (`src/components/FinancialImport.jsx`, `src/components/RevenuePatientPicker.jsx`, `src/components/RevenuePatientReview.jsx`, `src/lib/revenuePatientMatch.js`, `src/lib/financialImportStore.js`).
 
 ### Changed
+- A Íris, um beija-flor em ilustração vetorial, substitui a Coruja Analítica na apresentação guiada, no cartão da tela Hoje e no assistente. No tour ela voa até o que está mostrando (`src/components/IrisShow.jsx`, `public/assets/iris/`).
 - Painel de CRM: taxa de conversão, ticket médio e pipeline só aparecem com pelo menos 5 oportunidades preenchidas no período; responsáveis e motivos de perda, quando houver algum. Até lá, o painel diz o que falta preencher (`src/components/CrmDashboard.jsx`).
 - Criar conta: não pede mais confirmação do e-mail; a pessoa vai direto para o cadastro do cartão. Requer “Confirm email” desligado no Supabase; se for religado, a confirmação volta a valer sem mudar o código. Contas criadas a partir de 24/12/2026 não recebem acesso à administração da Zentri só pelo e-mail. Erros de cadastro e login aparecem em português (`src/context/AuthContext.jsx`, `src/pages/LoginPage.jsx`, `api/_lib/platformAdmin.js`).
 
