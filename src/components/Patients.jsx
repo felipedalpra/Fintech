@@ -81,7 +81,7 @@ const emptyForm = {
 export function Patients({ data, setData, saveDataNow }) {
   const receiptMatches = useMemo(() => confirmedReceiptMatches(data || {}), [data])
   const { user } = useAuth()
-  const { ownerId, clinicalAccess, role } = useUserRole()
+  const { ownerId, clinicalAccess, canSettleRevenues, role } = useUserRole()
   const effectiveUserId = ownerId || user?.id
   const isMobile = typeof window !== 'undefined' ? window.innerWidth < 900 : false
 
@@ -439,6 +439,7 @@ export function Patients({ data, setData, saveDataNow }) {
           setData={setData}
           saveDataNow={saveDataNow}
           canLinkRevenues={role === 'admin' || role === 'gestao'}
+          canSettleRevenues={canSettleRevenues}
           canSettlePayments={['admin', 'gestao', 'equipe', 'financeiro'].includes(role)}
         />
       )}
@@ -529,7 +530,7 @@ function PatientPhoto({ patient, ownerId }) {
   )
 }
 
-function Drawer({ patient, tab, onTabChange, onClose, onEdit, userId, surgeries, consultations, procedures, extraRevenues, receiptMatches, chartAccounts, totalFinanceiro, clinicalAccess, canArchiveBudgetDocuments, setData, saveDataNow, canLinkRevenues, canSettlePayments }) {
+function Drawer({ patient, tab, onTabChange, onClose, onEdit, userId, surgeries, consultations, procedures, extraRevenues, receiptMatches, chartAccounts, totalFinanceiro, clinicalAccess, canArchiveBudgetDocuments, setData, saveDataNow, canLinkRevenues, canSettleRevenues, canSettlePayments }) {
   const isMobile = typeof window !== 'undefined' ? window.innerWidth < 900 : false
   const drawerTabs = ['resumo', 'pessoal', ...(clinicalAccess ? ['anamnese'] : []), 'financeiro', 'whatsapp']
 
@@ -636,6 +637,7 @@ function Drawer({ patient, tab, onTabChange, onClose, onEdit, userId, surgeries,
               setData={setData}
               saveDataNow={saveDataNow}
               canLinkRevenues={canLinkRevenues}
+              canSettleRevenues={canSettleRevenues}
               canSettlePayments={canSettlePayments}
             />
           )}
@@ -866,7 +868,7 @@ function AnamneseTab({ patient }) {
   )
 }
 
-function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries, consultations, procedures, extraRevenues = [], receiptMatches, chartAccounts = [], total, setData, saveDataNow, canLinkRevenues, canSettlePayments }) {
+function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries, consultations, procedures, extraRevenues = [], receiptMatches, chartAccounts = [], total, setData, saveDataNow, canLinkRevenues, canSettleRevenues, canSettlePayments }) {
   const navigate = useNavigate()
   const surgeryName = surgery => procedureDisplayName(surgery, procedures || [], 'Cirurgia')
   const [paymentState, setPaymentState] = useState(null)
@@ -961,7 +963,7 @@ function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries,
           {canSettlePayments && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <Btn onClick={() => navigate('/app/sales', { state: { newSurgeryFor: { id: patient.id, name: patient.full_name } } })} style={{ padding: '7px 12px', fontSize: 12 }}>Registrar cirurgia</Btn>
-              <SurgeryRegistrationHelp received={linked.received} canSettle={canLinkRevenues} />
+              <SurgeryRegistrationHelp received={linked.received} canSettle={canSettleRevenues} />
             </div>
           )}
         </div>
@@ -990,7 +992,7 @@ function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries,
                 {item.confirmedReceipt && <div style={{ fontSize: 12, color: C.textSub, marginTop: 3 }}>{item.decision?.createdReceipt ? 'Abatido da' : 'Mesmo pagamento já registrado:'} {item.confirmedReceipt.label}{item.decision?.createdReceipt ? '' : ` em ${formatDateBR(item.confirmedReceipt.date)}`}. Conta uma vez só.</div>}
                 {item.possibleDuplicate && <div style={{ fontSize: 12, color: C.yellow, marginTop: 3 }}>Possível repetido: {item.possibleDuplicate.label.toLowerCase()} tem o mesmo valor em {formatDateBR(item.possibleDuplicate.date)}</div>}
                 {canLinkRevenues && item.possibleDuplicate && <Btn variant="ghost" onClick={() => navigate('/app/financial-import?view=repetidos')} style={{ padding: '5px 10px', fontSize: 12, marginTop: 8 }}>Conferir repetido</Btn>}
-                {canLinkRevenues && item.received && !item.possibleDuplicate && (!item.confirmedReceipt || item.decision?.createdReceipt) && (
+                {canSettleRevenues && item.received && !item.possibleDuplicate && (!item.confirmedReceipt || item.decision?.createdReceipt) && (
                   <RevenueSurgerySettlement revenue={extraRevenues.find(row => row.id === item.id)} surgeries={surgeries} surgeryName={surgeryName} saveDataNow={saveDataNow} />
                 )}
               </div>

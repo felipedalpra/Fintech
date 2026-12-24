@@ -95,3 +95,20 @@ test('gestão não chega nem em Configurações, então não vê o organograma',
   await expect(page.getByRole('button', { name:'Organograma', exact:true })).toHaveCount(0)
   await expect(page.getByTestId('team-org-chart')).toHaveCount(0)
 })
+
+test('admin libera o abatimento por pessoa, só para quem ainda não pode pelo perfil', async ({ page }) => {
+  await mockTeam(page, 'admin')
+  const patches = []
+  page.on('request', request => {
+    if (request.method() === 'PATCH' && request.url().includes('/clinic_members')) patches.push({ url:request.url(), body:request.postDataJSON() })
+  })
+  await page.goto('/app/settings')
+  await page.getByRole('button', { name:'Equipe', exact:true }).click()
+  const toggle = page.getByLabel('Pode abater pagamentos do extrato nas cirurgias')
+  await expect(toggle).toHaveCount(1) // só o Jonas; Augusto é admin e Luh é gestão
+  await toggle.click()
+  await expect(toggle).toBeChecked()
+  expect(patches).toHaveLength(1)
+  expect(patches[0].url).toContain('id=eq.m4')
+  expect(patches[0].body).toEqual({ can_settle_revenues:true })
+})

@@ -398,7 +398,7 @@ function TeamSettings({ clinicId }) {
     const [{ data, error }, ownerResult] = await Promise.all([
       supabase
         .from('clinic_members')
-        .select('id, user_id, role, member_email, clinical_access, professional_name, professional_registration, professional_council, created_at')
+        .select('id, user_id, role, member_email, clinical_access, can_settle_revenues, professional_name, professional_registration, professional_council, created_at')
         .eq('clinic_id', clinicId)
         .order('created_at'),
       supabase.rpc('clinic_owner_profile'),
@@ -454,7 +454,7 @@ function TeamSettings({ clinicId }) {
       .update(patch)
       .eq('id', memberId)
     if (!error) setMembers(prev => prev.map(m => m.id === memberId ? { ...m, ...patch } : m))
-    else setTeamError(error.message || 'Não foi possível atualizar o acesso clínico.')
+    else setTeamError(error.message || 'Não foi possível atualizar o acesso.')
   }
 
   const removeMember = async (memberId) => {
@@ -568,6 +568,14 @@ function TeamSettings({ clinicId }) {
                     onChange={event => updateClinicalIdentity(m.id, { clinical_access:event.target.checked })}
                   />
                   Acesso ao prontuário clínico
+                </label>}
+                {!m.readOnly && !['admin', 'gestao'].includes(m.role) && <label style={{ display:'flex', gap:9, alignItems:'center', color:C.text, fontSize:12, fontWeight:700 }}>
+                  <input
+                    type="checkbox"
+                    checked={m.can_settle_revenues === true}
+                    onChange={event => updateClinicalIdentity(m.id, { can_settle_revenues:event.target.checked })}
+                  />
+                  Pode abater pagamentos do extrato nas cirurgias
                 </label>}
                 {!m.readOnly && m.clinical_access && (
                   <div style={{ color:C.textSub, fontSize:11.5, lineHeight:1.6, marginTop:-2 }}>
