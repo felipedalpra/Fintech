@@ -10,7 +10,8 @@ alter table public.billing_accounts
   add column if not exists access_policy text,
   add column if not exists asaas_checkout_id text,
   add column if not exists first_due_date date,
-  add column if not exists card_registered_at timestamptz;
+  add column if not exists card_registered_at timestamptz,
+  add column if not exists card_change_started_at timestamptz;
 
 -- Só na primeira execução a coluna está vazia: tudo o que já existe vira 'livre'.
 update public.billing_accounts set access_policy = 'livre' where access_policy is null;

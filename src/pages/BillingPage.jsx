@@ -4,13 +4,13 @@ import { C } from '../theme.js'
 import { BILLING_CYCLES, getBillingCycle } from '../billing/plans.js'
 import { Btn, Card, Badge, FInput } from '../components/UI.jsx'
 import { FIELD_STANDARDS } from '../lib/formFieldStandards.js'
-import { CONTACT_LINK } from '../components/LegalPage.jsx'
+import { CardSubscriptionPanel } from '../components/CardSubscriptionPanel.jsx'
 import { useBilling } from '../context/BillingContext.jsx'
 import { fetchSaasBillingStatus, saveSaasBillingContact, createSaasBillingCheckout } from '../lib/billingClient.js'
 
 export function BillingPage() {
   const location = useLocation()
-  const { billing, billingLoading, refreshBilling } = useBilling()
+  const { billing, access, billingLoading, refreshBilling } = useBilling()
   const [busyPlan, setBusyPlan] = useState('')
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -73,7 +73,7 @@ export function BillingPage() {
     }
   }
 
-  if (!billingLoading && billing?.access_policy === 'cartao') return <CardTrialPanel billing={billing} />
+  if (access?.policy === 'cartao') return <CardSubscriptionPanel />
 
   const statusText = isActive ? 'Assinatura ativa' : 'Acesso ao ERP liberado'
 
@@ -170,32 +170,6 @@ export function BillingPage() {
         })}
       </div>
     </div>
-  )
-}
-
-function CardTrialPanel({ billing }) {
-  const date = key => (key ? String(key).slice(0, 10).split('-').reverse().join('/') : 'A definir')
-  const cents = billing.contracted_monthly_value_cents ?? getBillingCycle('mensal').chargeAmountCents
-  const price = (cents / 100).toLocaleString('pt-BR', { style:'currency', currency:'BRL' })
-  const view = {
-    trialing:['Período grátis', C.green, 'Primeira cobrança', 'O cartão está cadastrado. A cobrança é automática nessa data.'],
-    active:['Assinatura ativa', C.green, 'Próxima cobrança', 'Cobrança automática no cartão cadastrado.'],
-    past_due:['Pagamento pendente', C.red, 'Venceu em', 'Não conseguimos cobrar o cartão. O acesso continua por 7 dias após o vencimento.'],
-    canceled:['Assinatura cancelada', C.yellow, 'Acesso até', 'Não haverá novas cobranças.'],
-  }[billing.status] || ['Em conferência', C.yellow, 'Próxima cobrança', 'Aguardando confirmação do Asaas.']
-  return (
-    <Card style={{ padding:'22px 24px' }}>
-      <div style={{ display:'flex', justifyContent:'space-between', gap:16, flexWrap:'wrap' }}>
-        <h2 style={{ margin:0, color:C.text, fontSize:28 }}>Assinatura SurgiMetrics</h2>
-        <Badge color={view[1]}>{view[0]}</Badge>
-      </div>
-      <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(220px, 1fr))', gap:14, margin:'20px 0' }}>
-        <MiniStat label="Mensalidade" value={price} sub="Cobrança mensal no cartão" />
-        <MiniStat label={view[2]} value={date(billing.next_due_date)} sub={view[3]} />
-      </div>
-      {billing.status === 'past_due' && billing.invoice_url ? <p style={{ margin:'0 0 14px' }}><a href={billing.invoice_url} style={{ color:C.accentLight, fontWeight:700 }}>Pagar agora</a></p> : null}
-      <p style={{ margin:0, color:C.textDim, fontSize:14, lineHeight:1.6 }}>Para trocar o cartão ou cancelar, <a href={CONTACT_LINK} target="_blank" rel="noreferrer" style={{ color:C.accentLight }}>fale com a gente</a>.</p>
-    </Card>
   )
 }
 

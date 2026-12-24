@@ -10,6 +10,8 @@
 - `access_policy = 'cartao'`: contas novas. Sem cartão não há clínica nem acesso.
 - Cobrança não paga: 7 dias de tolerância, depois bloqueio. Dados preservados.
 - Cancelada: acesso até o fim do período. Voltar cobra a partir do dia seguinte (teste vale uma vez).
+- Trocar cartão: novo cadastro no Asaas com a mesma data da próxima cobrança; a assinatura antiga só é encerrada depois que a nova é aceita. Se a antiga foi paga nesse meio tempo, a nova é descartada para não cobrar duas vezes.
+- Cancelar: encerra no Asaas, remove cobranças abertas e mantém o acesso até o fim do período.
 - A equipe segue a situação do dono e nunca cadastra cartão.
 - Se a consulta de acesso falhar, o app abre: uma instabilidade não pode parar a clínica.
 
@@ -20,7 +22,7 @@
 
 ## Limites conhecidos
 - O bloqueio por atraso é na tela, não nas regras de cada tabela.
-- Trocar cartão e cancelar são feitos pela Zentri no Asaas.
+- Contas livres com assinatura antiga continuam tratando troca e cancelamento com a Zentri.
 
 ## Publicação
 1. Aplicar `supabase/billing_card_trial.sql`.

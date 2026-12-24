@@ -10,7 +10,9 @@ import {
   createAsaasSubscription,
   findNextAsaasSubscriptionPayment,
   createAsaasCardCheckout,
-  findActiveCardSubscription,
+  listActiveCardSubscriptions,
+  cancelAsaasSubscription,
+  cancelAsaasPayment,
   listAsaasSubscriptionPayments,
 } from './billingProvider.js'
 
@@ -257,23 +259,56 @@ async function updateAccount(admin, ownerId, patch) {
   return data
 }
 
+const saoPauloDate = date => new Intl.DateTimeFormat('en-CA', { timeZone:'America/Sao_Paulo' }).format(date)
+
+// Encerra a assinatura e confere que nenhuma cobrança dela ficou aberta. Pode repetir.
+export async function endSubscription(config, customerId, subscriptionId) {
+  try {
+    await cancelAsaasSubscription(config, subscriptionId)
+  } catch (error) {
+    // Outra chamada pode ter encerrado primeiro; só é erro se ela continua ativa.
+    const active = await listActiveCardSubscriptions(config, customerId)
+    if (active.some(item => item.id === subscriptionId)) throw error
+  }
+  const open = (await listAsaasSubscriptionPayments(config, subscriptionId))
+    .filter(item => !item.deleted && ['PENDING', 'OVERDUE'].includes(String(item.status || '').toUpperCase()))
+  for (const payment of open) await cancelAsaasPayment(config, payment.id)
+}
+
 // Fonte da verdade é o Asaas: serve para a volta do checkout, para o webhook e para
 // "já paguei". Repetir não muda o resultado.
 export async function syncCardAccount({ admin, account, config, now = new Date() }) {
   if (account.access_policy !== 'cartao' || !account.asaas_customer_id) return account
-  const subscription = await findActiveCardSubscription(config, account.asaas_customer_id)
+  const active = await listActiveCardSubscriptions(config, account.asaas_customer_id)
+  const today = saoPauloDate(now)
+  const current = active.find(item => item.id === account.asaas_subscription_id)
+  const replacement = account.card_change_started_at ? active.find(item => item.id !== account.asaas_subscription_id) : null
+  let subscription = current || active[0]
+  const patch = {}
+
+  if (current && replacement) {
+    // Troca de cartão: o novo já foi aceito. Se a cobrança do período foi paga no cartão
+    // antigo enquanto isso, manter a nova cobraria duas vezes; nesse caso fica a antiga.
+    const state = statusFromPayments(await listAsaasSubscriptionPayments(config, current.id), today)
+    const wouldDuplicate = state?.status === 'active' && state.next_due_date > account.first_due_date
+    await endSubscription(config, account.asaas_customer_id, wouldDuplicate ? replacement.id : current.id)
+    subscription = wouldDuplicate ? current : replacement
+    patch.card_change_started_at = null
+  } else if (replacement) {
+    patch.card_change_started_at = null
+  }
+
   if (!subscription) {
     if (account.card_registered_at && account.asaas_subscription_id && account.status !== 'canceled') {
-      return updateAccount(admin, account.user_id, { status:'canceled' })
+      return updateAccount(admin, account.user_id, { status:'canceled', card_change_started_at:null })
     }
     return account
   }
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone:'America/Sao_Paulo' }).format(now)
-  const patch = { provider:'asaas', asaas_subscription_id:subscription.id }
+  Object.assign(patch, { provider:'asaas', asaas_subscription_id:subscription.id })
   if (subscription.id !== account.asaas_subscription_id || !account.card_registered_at) {
     const firstDue = account.first_due_date || firstChargeDate({ trialUsed:Boolean(account.trial_started_at), now })
     Object.assign(patch, {
-      status:'trialing',
+      status:['active', 'past_due'].includes(account.status) ? 'active' : 'trialing',
       card_registered_at:now.toISOString(),
       next_due_date:firstDue,
       invoice_url:null,
@@ -283,6 +318,39 @@ export async function syncCardAccount({ admin, account, config, now = new Date()
   const paymentState = statusFromPayments(await listAsaasSubscriptionPayments(config, subscription.id), today)
   if (paymentState) Object.assign(patch, { invoice_url:null }, paymentState)
   return updateAccount(admin, account.user_id, patch)
+}
+
+// Troca de cartão e reativação preservam o período já garantido; nunca cobram no mesmo dia.
+export function continuationDate(nextDueDate, now = new Date()) {
+  const tomorrow = firstChargeDate({ trialUsed:true, now })
+  const next = String(nextDueDate || '').slice(0, 10)
+  return next > tomorrow ? next : tomorrow
+}
+
+export function publicSubscription(account) {
+  return {
+    registered:Boolean(account.card_registered_at),
+    status:account.status,
+    nextDueDate:account.next_due_date,
+    inTrial:account.status === 'trialing' && Boolean(account.trial_ends_at) && saoPauloDate(new Date(account.trial_ends_at)) === account.next_due_date,
+    monthlyValueCents:account.contracted_monthly_value_cents ?? getBillingCycle('mensal').chargeAmountCents,
+    invoiceUrl:account.invoice_url || null,
+    cardChangePending:Boolean(account.card_change_started_at),
+  }
+}
+
+async function openCardCheckout({ admin, config, account, firstDueDate, returnPath, extra = {} }) {
+  const checkout = await createAsaasCardCheckout(config, {
+    customerId:account.asaas_customer_id,
+    amount:Number(account.contracted_monthly_value_cents ?? getBillingCycle('mensal').chargeAmountCents) / 100,
+    firstDueDate,
+    externalReference:`saas:${account.user_id}`,
+    returnUrl:`${String(process.env.APP_URL || 'https://www.surgimetrics.com.br').replace(/\/$/, '')}${returnPath}`,
+    itemImage:CHECKOUT_ITEM_IMAGE,
+  })
+  if (!checkout?.id || !checkout?.link) throw new Error('O Asaas não devolveu a página do cartão. Tente novamente.')
+  await updateAccount(admin, account.user_id, { asaas_checkout_id:checkout.id, first_due_date:firstDueDate, ...extra })
+  return checkout.link
 }
 
 async function loadCardAccount(admin, ownerId) {
@@ -296,8 +364,12 @@ async function loadCardAccount(admin, ownerId) {
 async function handleStartTrial(req, res) {
   if (!isEnabled()) return res.status(409).json({ error:'O cadastro do cartão está indisponível agora. Fale com a Zentri Tech.' })
   const { admin, ownerId } = await requireAdminOwner(req)
-  const contact = parseContact(readBody(req))
-  await loadCardAccount(admin, ownerId)
+  const saved = await loadCardAccount(admin, ownerId)
+  const body = readBody(req)
+  // "Reativar" não repete o formulário: usa os dados de cobrança já guardados.
+  const contact = parseContact(Object.keys(body).length ? body : {
+    name:saved.billing_contact_name, document:saved.billing_contact_document, email:saved.billing_contact_email, phone:saved.billing_contact_phone,
+  })
   let account = await saveContact(admin, ownerId, contact)
   const config = asaasConfig()
 
@@ -310,29 +382,49 @@ async function handleStartTrial(req, res) {
   }
 
   // Nunca abrir um segundo checkout para quem já tem assinatura ativa: cobraria em dobro.
-  if (await findActiveCardSubscription(config, account.asaas_customer_id)) {
+  if ((await listActiveCardSubscriptions(config, account.asaas_customer_id)).length) {
     await syncCardAccount({ admin, account, config })
     return res.status(200).json({ registered:true, url:null })
   }
 
-  const firstDueDate = firstChargeDate({ trialUsed:Boolean(account.trial_started_at) })
-  const checkout = await createAsaasCardCheckout(config, {
-    customerId:account.asaas_customer_id,
-    amount:Number(account.contracted_monthly_value_cents ?? getBillingCycle('mensal').chargeAmountCents) / 100,
-    firstDueDate,
-    externalReference:`saas:${ownerId}`,
-    returnUrl:`${String(process.env.APP_URL || 'https://www.surgimetrics.com.br').replace(/\/$/, '')}/app/dashboard`,
-    itemImage:CHECKOUT_ITEM_IMAGE,
-  })
-  if (!checkout?.id || !checkout?.link) throw new Error('O Asaas não devolveu a página do cartão. Tente novamente.')
-  await updateAccount(admin, ownerId, { asaas_checkout_id:checkout.id, first_due_date:firstDueDate })
-  return res.status(200).json({ registered:false, url:checkout.link })
+  const firstDueDate = account.trial_started_at ? continuationDate(account.next_due_date) : firstChargeDate({ trialUsed:false })
+  const url = await openCardCheckout({ admin, config, account, firstDueDate, returnPath:'/app/dashboard' })
+  return res.status(200).json({ registered:false, url })
 }
 
 async function handleSync(req, res) {
   const { admin, ownerId } = await requireAdminOwner(req)
   const account = await syncCardAccount({ admin, account:await loadCardAccount(admin, ownerId), config:asaasConfig() })
-  return res.status(200).json({ registered:Boolean(account.card_registered_at), status:account.status, invoiceUrl:account.invoice_url || null })
+  return res.status(200).json(publicSubscription(account))
+}
+
+async function requireLiveSubscription(req) {
+  const { admin, ownerId } = await requireAdminOwner(req)
+  const config = asaasConfig()
+  const account = await syncCardAccount({ admin, account:await loadCardAccount(admin, ownerId), config })
+  if (!account.asaas_subscription_id || account.status === 'canceled') {
+    throw Object.assign(new Error('Não há assinatura ativa nesta conta.'), { statusCode:409 })
+  }
+  return { admin, config, account }
+}
+
+async function handleChangeCard(req, res) {
+  if (!isEnabled()) return res.status(409).json({ error:'O cadastro do cartão está indisponível agora. Fale com a Zentri Tech.' })
+  const { admin, config, account } = await requireLiveSubscription(req)
+  const url = await openCardCheckout({
+    admin, config, account,
+    firstDueDate:continuationDate(account.next_due_date),
+    returnPath:'/app/billing',
+    extra:{ card_change_started_at:new Date().toISOString() },
+  })
+  return res.status(200).json({ url })
+}
+
+async function handleCancel(req, res) {
+  const { admin, config, account } = await requireLiveSubscription(req)
+  await endSubscription(config, account.asaas_customer_id, account.asaas_subscription_id)
+  const updated = await updateAccount(admin, account.user_id, { status:'canceled', invoice_url:null, card_change_started_at:null })
+  return res.status(200).json(publicSubscription(updated))
 }
 
 async function findCardAccountByEvent(admin, body) {
@@ -390,6 +482,8 @@ export async function handleSaasBillingRequest(req, res, action) {
     if (action === 'saas-billing-checkout' && req.method === 'POST') return await handleCheckout(req, res)
     if (action === 'saas-billing-start-trial' && req.method === 'POST') return await handleStartTrial(req, res)
     if (action === 'saas-billing-sync' && req.method === 'POST') return await handleSync(req, res)
+    if (action === 'saas-billing-change-card' && req.method === 'POST') return await handleChangeCard(req, res)
+    if (action === 'saas-billing-cancel' && req.method === 'POST') return await handleCancel(req, res)
     if (action === 'saas-billing-webhook' && req.method === 'POST') return await handleWebhook(req, res)
     res.setHeader('Allow', action === 'saas-billing-status' ? 'GET' : 'POST')
     return res.status(405).json({ error:'Método não permitido.' })

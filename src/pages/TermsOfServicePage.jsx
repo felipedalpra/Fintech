@@ -38,10 +38,10 @@ const SECTIONS = [
   {
     title:'5. Cancelamento e reembolso',
     list:[
-      'Você pode cancelar a assinatura a qualquer momento. O cancelamento impede novas cobranças e o acesso segue até o fim do período já pago.',
+      'Você pode cancelar a assinatura ou trocar o cartão a qualquer momento, em Configurações, Assinatura. O cancelamento impede novas cobranças e o acesso segue até o fim do período já pago.',
       'Conforme o Código de Defesa do Consumidor (art. 49), na primeira contratação você pode desistir em até 7 dias após o pagamento e receber o valor integral de volta.',
       'Fora desse prazo, não há reembolso proporcional do período já iniciado, salvo quando a lei exigir.',
-      'Para cancelar ou pedir reembolso, fale conosco pelos canais indicados no fim desta página.',
+      'Para pedir reembolso ou tirar dúvidas, fale conosco pelos canais indicados no fim desta página.',
     ],
   },
   {

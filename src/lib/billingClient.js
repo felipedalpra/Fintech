@@ -35,6 +35,8 @@ export const syncBillingCharge = chargeId => billingFetch('billing-sync', { body
 export const fetchSaasBillingStatus = () => billingFetch('saas-billing-status', { method:'GET' })
 export const saveSaasBillingContact = payload => billingFetch('saas-billing-save-contact', { body:payload })
 export const startCardTrial = payload => billingFetch('saas-billing-start-trial', { body:payload })
+export const changeSubscriptionCard = () => billingFetch('saas-billing-change-card', { body:{} })
+export const cancelSubscription = () => billingFetch('saas-billing-cancel', { body:{} })
 export const syncCardTrial = () => billingFetch('saas-billing-sync', { body:{} })
 export const createSaasBillingCheckout = payload => billingFetch('saas-billing-checkout', { body:payload })
 

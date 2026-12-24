@@ -15,7 +15,7 @@ const SALES_LINK = `${CONTACT_LINK}?text=${encodeURIComponent('Oi! Quero conhece
 const NAV = [['#jornada', 'Como funciona'], ['#recursos', 'Recursos'], ['#assistente', 'Assistente'], ['#simulador', 'Simulador'], ['#preco', 'Preço']]
 const FAQ = [
   ['Serve para uma clínica pequena?', 'Sim. Um consultório com cirurgião e secretária já usa agenda, WhatsApp, prontuário e financeiro no mesmo lugar, e dá para incluir mais pessoas quando a equipe crescer.'],
-  ['Como funcionam os 30 dias grátis?', 'Você cria a conta, confirma o e-mail e cadastra o cartão na página segura do Asaas. Nada é cobrado no dia. A primeira mensalidade é cobrada 30 dias depois; se você cancelar antes, não paga.'],
+  ['Como funcionam os 30 dias grátis?', 'Você cria a conta, confirma o e-mail e cadastra o cartão na página segura do Asaas. Nada é cobrado no dia. A primeira mensalidade é cobrada 30 dias depois; se você cancelar antes, dentro do próprio sistema, não paga.'],
   ['Consigo trazer o que já está nas planilhas?', 'Sim. Lançamentos financeiros em Excel podem ser importados. Você revisa cada linha antes de aprovar, e o sistema avisa quando algo parece repetido.'],
   ['A equipe continua usando o WhatsApp da clínica?', 'Sim. O número da clínica é conectado ao SurgiMetrics e a equipe atende pela mesma caixa de entrada, com a conversa ligada à ficha da paciente.'],
   ['A inteligência artificial altera meus dados sozinha?', 'Não. Ela consulta, responde e prepara a ação. Gravar um agendamento, uma tarefa ou um lançamento depende da sua confirmação.'],

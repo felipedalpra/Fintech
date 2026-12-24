@@ -238,11 +238,12 @@ export async function createAsaasCardCheckout(config, input) {
   return asaasRequest({ ...config, path:'/checkouts', method:'POST', body:buildAsaasCardCheckoutPayload(input) })
 }
 
-export async function findActiveCardSubscription(config, customerId) {
+export async function listActiveCardSubscriptions(config, customerId) {
   const params = new URLSearchParams({ customer:customerId, status:'ACTIVE', limit:'20', offset:'0' })
   const data = await asaasRequest({ ...config, path:`/subscriptions?${params}` })
   return (Array.isArray(data?.data) ? data.data : [])
-    .find(item => item?.billingType === 'CREDIT_CARD' && item?.status === 'ACTIVE' && !item?.deleted) || null
+    .filter(item => item?.billingType === 'CREDIT_CARD' && item?.status === 'ACTIVE' && !item?.deleted)
+    .sort((a, b) => String(b.dateCreated || '').localeCompare(String(a.dateCreated || '')))
 }
 
 export async function listAsaasSubscriptionPayments(config, subscriptionId) {

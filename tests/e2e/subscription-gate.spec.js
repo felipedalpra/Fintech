@@ -48,3 +48,42 @@ test('conta livre entra direto, sem aviso', async ({ page }) => {
   await expect(page.getByRole('navigation').first()).toBeVisible()
   await expect(page.locator('.gate-notice, .login-card')).toHaveCount(0)
 })
+
+const live = { registered:true, status:'active', nextDueDate:'2099-03-23', monthlyValueCents:50000, invoiceUrl:null, cardChangePending:false }
+
+test('responsável troca o cartão e cancela a assinatura sozinho', async ({ page }) => {
+  await access(page, { state:'ok', policy:'cartao', manager:true, status:'active', nextDueDate:'2099-03-23' })
+  let canceled = 0
+  await page.route(`${api}sync`, route => route.fulfill({ json:live }))
+  await page.route(`${api}cancel`, route => { canceled += 1; return route.fulfill({ json:{ ...live, status:'canceled' } }) })
+  await page.route(`${api}change-card`, route => route.fulfill({ json:{ url:'/termos?checkout=troca' } }))
+  await page.goto('/app/billing')
+  await expect(page.getByText('23/03/2099')).toBeVisible()
+  await page.getByRole('button', { name:'Cancelar assinatura' }).click()
+  await expect(page.getByText('A equipe continua usando até 23/03/2099')).toBeVisible()
+  await page.getByRole('button', { name:'Manter assinatura' }).click()
+  expect(canceled).toBe(0)
+  await page.getByRole('button', { name:'Cancelar assinatura' }).click()
+  await page.getByRole('button', { name:'Confirmar cancelamento' }).click()
+  await expect(page.getByRole('status').filter({ hasText:'Não haverá novas cobranças' })).toBeVisible()
+  await expect(page.getByRole('button', { name:'Reativar assinatura' })).toBeVisible()
+  expect(canceled).toBe(1)
+  await page.reload()
+  await page.getByRole('button', { name:'Trocar cartão' }).click()
+  await page.waitForURL('**/termos?checkout=troca')
+})
+
+test('falha ao cancelar não finge sucesso, e quem não administra não vê as ações', async ({ page }) => {
+  await access(page, { state:'ok', policy:'cartao', manager:true, status:'active' })
+  await page.route(`${api}sync`, route => route.fulfill({ json:live }))
+  await page.route(`${api}cancel`, route => route.fulfill({ status:400, json:{ error:'Asaas: indisponível' } }))
+  await page.goto('/app/billing')
+  await page.getByRole('button', { name:'Cancelar assinatura' }).click()
+  await page.getByRole('button', { name:'Confirmar cancelamento' }).click()
+  await expect(page.getByRole('alert')).toContainText('indisponível')
+  await expect(page.getByText('Assinatura ativa')).toBeVisible()
+  await access(page, { state:'ok', policy:'cartao', manager:false, status:'active' })
+  await page.reload()
+  await expect(page.getByText('administrada pelo responsável')).toBeVisible()
+  await expect(page.getByRole('button', { name:'Trocar cartão' })).toHaveCount(0)
+})
