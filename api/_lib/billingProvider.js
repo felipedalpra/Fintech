@@ -214,6 +214,43 @@ export async function createAsaasSubscription(config, input) {
   return asaasRequest({ ...config, path:'/subscriptions', method:'POST', body:buildAsaasSubscriptionPayload(input) })
 }
 
+// Checkout hospedado do Asaas: o cartão é digitado lá e a primeira cobrança só ocorre
+// em `firstDueDate`. É o que permite os 30 dias grátis com cartão cadastrado.
+export function buildAsaasCardCheckoutPayload({ customerId, amount, firstDueDate, externalReference, returnUrl, itemImage }) {
+  const value = Math.round(Number(amount || 0) * 100) / 100
+  if (!customerId) throw new Error('Cliente do Asaas não informado.')
+  if (!(value > 0)) throw new Error('Valor da assinatura inválido.')
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(firstDueDate || ''))) throw new Error('Data da primeira cobrança inválida.')
+  const back = result => `${returnUrl}?cartao=${result}`
+  return {
+    billingTypes:['CREDIT_CARD'],
+    chargeTypes:['RECURRENT'],
+    minutesToExpire:60,
+    externalReference,
+    callback:{ successUrl:back('ok'), cancelUrl:back('cancelado'), expiredUrl:back('expirado') },
+    items:[{ name:'SurgiMetrics mensal', description:`Primeira cobrança em ${firstDueDate.split('-').reverse().join('/')}`, quantity:1, value, imageBase64:itemImage }],
+    subscription:{ cycle:asaasSubscriptionCycle(), nextDueDate:firstDueDate },
+    customer:customerId,
+  }
+}
+
+export async function createAsaasCardCheckout(config, input) {
+  return asaasRequest({ ...config, path:'/checkouts', method:'POST', body:buildAsaasCardCheckoutPayload(input) })
+}
+
+export async function findActiveCardSubscription(config, customerId) {
+  const params = new URLSearchParams({ customer:customerId, status:'ACTIVE', limit:'20', offset:'0' })
+  const data = await asaasRequest({ ...config, path:`/subscriptions?${params}` })
+  return (Array.isArray(data?.data) ? data.data : [])
+    .find(item => item?.billingType === 'CREDIT_CARD' && item?.status === 'ACTIVE' && !item?.deleted) || null
+}
+
+export async function listAsaasSubscriptionPayments(config, subscriptionId) {
+  const params = new URLSearchParams({ subscription:subscriptionId, limit:'20', offset:'0' })
+  const data = await asaasRequest({ ...config, path:`/payments?${params}` })
+  return Array.isArray(data?.data) ? data.data : []
+}
+
 export async function cancelAsaasSubscription(config, subscriptionId) {
   return asaasRequest({ ...config, path:`/subscriptions/${encodeURIComponent(subscriptionId)}`, method:'DELETE' })
 }

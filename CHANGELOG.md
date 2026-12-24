@@ -8,6 +8,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 ## [Unreleased] - 2026-12-02
 
 ### Added
+- Assinatura: clínicas novas têm 30 dias grátis com cartão cadastrado no início. O cartão é digitado no Checkout do Asaas, a primeira cobrança ocorre 30 dias depois e, sem pagamento, o acesso é suspenso após 7 dias. Contas existentes ficam livres e não mudam. Landing e Termos de Uso dizem a mesma regra. Requer `supabase/billing_card_trial.sql` antes da publicação (`src/components/SubscriptionGate.jsx`, `api/_lib/saasBilling.js`, `api/_lib/billingProvider.js`).
 - Site: página inicial refeita com a marca nova, apresentando todas as áreas (relacionamento, WhatsApp, agenda, clínico, financeiro e assistente), com jornada animada, assistente de exemplo e simulador de margem. Saíram números, clínicas e depoimentos sem comprovação e a oferta de teste grátis, que não existe (`src/landing/`).
 - Site: imagem de compartilhamento em JPG 1200×630, porque o SVG anterior não aparecia na prévia dos links (`index.html`, `public/assets/brand/surgimetrics-compartilhar.jpg`).
 - Cirurgias, Consultas e Agenda: o campo “Cirurgião” é uma seleção com o profissional cadastrado na clínica, já escolhido em registros novos, com opção de digitar outro. Consultas passam a guardar o cirurgião, que também sai no Excel e no relatório. Registros antigos não mudam. Requer `supabase/clinic_surgeon.sql` antes da publicação (`src/components/SurgeonField.jsx`, `src/context/UserRoleContext.jsx`).
@@ -22,6 +23,8 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 - Importar lançamentos: cada entrada sugere o paciente pelo nome e só é ligada depois de confirmada; a aba “Entradas sem paciente” permite ligar o que já foi importado. Requer `supabase/financial_import_patient_link.sql` antes da publicação (`src/components/FinancialImport.jsx`, `src/components/RevenuePatientPicker.jsx`, `src/components/RevenuePatientReview.jsx`, `src/lib/revenuePatientMatch.js`, `src/lib/financialImportStore.js`).
 
 ### Fixed
+- Assinatura: preço contratado e situação da assinatura só podem ser alterados pelo servidor; antes, o próprio usuário conseguia mudá-los pela API (`supabase/billing_card_trial.sql`).
+- Criar conta: o cadastro sem plano na URL voltava para a página inicial em vez de criar a conta (`src/pages/LoginPage.jsx`).
 - Entrar: a tela no computador segue as medidas do desenho aprovado; o cartão estava maior e fora de proporção. “Fale com a gente” abre o WhatsApp, em vez de voltar à página inicial, e a tecla Enter envia o formulário (`src/pages/LoginPage.jsx`, `src/pages/LoginPage.css`).
 - Clínico: “Retomar” abre o atendimento no primeiro clique, e recarregar a página dentro de um atendimento volta para ele. A abertura cancelava a própria leitura e a pessoa ficava na lista (`src/components/ClinicalRecords.jsx`).
 - Cirurgias: o perfil Equipe volta a gravar o financeiro derivado da cirurgia; a correção de 12/11 havia sido desfeita por `financeiro_operacional_role.sql` (`supabase/member_revenue_settlement.sql`).

@@ -12,11 +12,6 @@ export const BILLING_CYCLES = [
   },
 ]
 
-export const BILLING_LABELS = BILLING_CYCLES.reduce((acc, cycle) => {
-  acc[cycle.id] = cycle.label
-  return acc
-}, {})
-
 export function getBillingCycle(cycleId = 'mensal') {
   return BILLING_CYCLES.find(item => item.id === cycleId) || BILLING_CYCLES[0]
 }

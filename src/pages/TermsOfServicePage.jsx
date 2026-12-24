@@ -1,6 +1,6 @@
 import { LegalPage } from '../components/LegalPage.jsx'
 
-const UPDATED_AT = '5 de outubro de 2026'
+const UPDATED_AT = '24 de dezembro de 2026'
 
 const SECTIONS = [
   {
@@ -27,12 +27,12 @@ const SECTIONS = [
   {
     title:'4. Período de teste, planos e pagamento',
     body:[
-      'Novas contas têm 30 dias de teste gratuito, sem necessidade de cartão. Depois do teste, o uso contínuo depende de uma assinatura paga.',
+      'Novas clínicas têm 30 dias de teste gratuito. Para começar, é preciso cadastrar um cartão de crédito. Nada é cobrado no cadastro: a primeira mensalidade é cobrada automaticamente no fim do teste, na data informada antes da confirmação. Se você cancelar antes dessa data, não há cobrança. O teste vale uma vez por clínica.',
     ],
     list:[
       'Plano único: R$ 500,00 por mês. O valor pode ser reajustado, com aviso prévio, antes da renovação seguinte.',
       'A cobrança é recorrente e processada pelo Asaas. Você autoriza a cobrança no ciclo escolhido até o cancelamento.',
-      'Se o pagamento falhar, podemos suspender o acesso até a regularização. Seus dados são mantidos conforme a Política de Privacidade.',
+      'Se o pagamento falhar, o acesso continua por 7 dias para regularização e depois pode ser suspenso até o pagamento. Seus dados são mantidos conforme a Política de Privacidade.',
     ],
   },
   {

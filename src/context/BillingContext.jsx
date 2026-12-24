@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import { ensureBillingAccount, updateSelectedPlan } from '../lib/billingStore.js'
+import { ensureBillingAccount, fetchBillingAccess } from '../lib/billingStore.js'
 import { useAuth } from './AuthContext.jsx'
 
 const BillingContext = createContext(null)
@@ -9,6 +9,7 @@ export function BillingProvider({ children }) {
   const { user } = useAuth()
   const [billing, setBilling] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [access, setAccess] = useState(null)
   const [error, setError] = useState('')
   const lastUserIdRef = useRef(null)
 
@@ -22,6 +23,8 @@ export function BillingProvider({ children }) {
         selected_plan:'mensal',
         ...(overrideCents ? { contracted_monthly_value_cents:Number(overrideCents) } : {}),
       })
+      const e2eAccess = typeof window !== 'undefined' ? window.localStorage.getItem('surgimetrics_e2e_billing_access') : null
+      setAccess(e2eAccess ? JSON.parse(e2eAccess) : null)
       setLoading(false)
       setError('')
       return
@@ -32,6 +35,7 @@ export function BillingProvider({ children }) {
     async function bootstrap(attempt = 0) {
       if (!user?.id) {
         setBilling(null)
+        setAccess(null)
         setLoading(false)
         lastUserIdRef.current = null
         return
@@ -44,9 +48,11 @@ export function BillingProvider({ children }) {
       }
 
       try {
-        const account = await ensureBillingAccount(user)
+        const account = await ensureBillingAccount()
         if (!active) return
         setBilling(account)
+        // Se a consulta falhar, ninguém é bloqueado: uma instabilidade não pode parar a clínica.
+        fetchBillingAccess().then(next => { if (active) setAccess(next) }).catch(() => {})
         lastUserIdRef.current = user.id
         if (active) setLoading(false)
       } catch (nextError) {
@@ -67,21 +73,21 @@ export function BillingProvider({ children }) {
 
   const value = useMemo(() => ({
     billing,
+    access,
     billingLoading:loading,
     billingError:error,
     async refreshBilling() {
       if (!user) return null
-      const account = await ensureBillingAccount(user)
+      const account = await ensureBillingAccount()
       setBilling(account)
       return account
     },
-    async selectPlan(planId) {
-      if (!user?.id) throw new Error('Usuario nao autenticado.')
-      const account = await updateSelectedPlan(user.id, planId)
-      setBilling(account)
-      return account
+    async refreshAccess() {
+      const next = await fetchBillingAccess()
+      setAccess(next)
+      return next
     },
-  }), [billing, error, loading, user])
+  }), [billing, access, error, loading, user])
 
   return <BillingContext.Provider value={value}>{children}</BillingContext.Provider>
 }

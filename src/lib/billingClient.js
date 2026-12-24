@@ -34,6 +34,8 @@ export const syncBillingCharge = chargeId => billingFetch('billing-sync', { body
 // separada das cobranças clínicas acima (a clínica cobrando seus próprios pacientes).
 export const fetchSaasBillingStatus = () => billingFetch('saas-billing-status', { method:'GET' })
 export const saveSaasBillingContact = payload => billingFetch('saas-billing-save-contact', { body:payload })
+export const startCardTrial = payload => billingFetch('saas-billing-start-trial', { body:payload })
+export const syncCardTrial = () => billingFetch('saas-billing-sync', { body:{} })
 export const createSaasBillingCheckout = payload => billingFetch('saas-billing-checkout', { body:payload })
 
 // Ferramenta interna da Zentri Tech para ajustar o preço contratado por clínica
