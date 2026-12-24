@@ -1,4 +1,5 @@
 import { paymentScheduleFlow } from './paymentScheduleFlow.js'
+import { unsettleSurgeryRevenue } from './surgeryRevenueSettlement.js'
 import { isPatientRevenueCandidate, suggestRevenuePatient } from './revenuePatientMatch.js'
 
 // A mesma quantia pode chegar por dois caminhos: o recebimento registrado na cirurgia/consulta e a
@@ -94,8 +95,12 @@ export function reviewReceiptMatches(data = {}) {
 }
 
 export function applyReceiptDecision(data, revenueId, receipt, status) {
+  // Entrada abatida criou uma parcela na cirurgia: desfazer devolve também a dívida.
+  const previous = (data.extraRevenues || []).find(item => item.id === revenueId)?.receiptMatch
+  const undo = !status && previous?.createdReceipt === true
   return {
     ...data,
+    ...(undo ? { surgeries:(data.surgeries || []).map(item => (item.id === previous.sourceId ? unsettleSurgeryRevenue(item, revenueId) : item)) } : {}),
     extraRevenues:(data.extraRevenues || []).map(item => {
       if (item.id !== revenueId) return item
       if (!status) return { ...item, receiptMatch:null }

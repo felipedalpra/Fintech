@@ -16,6 +16,8 @@ import { AutoGrowTextarea } from './AutoGrowTextarea.jsx'
 import { FIELD_STANDARDS, validateContactIdentity, isValidPhone } from '../lib/formFieldStandards.js'
 import { procedureDisplayName } from '../lib/customProcedure.js'
 import { confirmedReceiptMatches } from '../lib/revenueReceiptMatch.js'
+import { surgeryMoney } from '../lib/surgeryRevenueSettlement.js'
+import { RevenueSurgerySettlement } from './RevenueSurgerySettlement.jsx'
 import { buildPatientLinkedRevenues, buildPatientReceivables } from '../lib/patientReceivables.js'
 import { applyReceivableSettlement } from '../lib/receivablePaymentSettlement.js'
 import { paymentScheduleFlow } from '../lib/paymentScheduleFlow.js'
@@ -75,7 +77,7 @@ const emptyForm = {
   consent_date: '',
 }
 
-export function Patients({ data, setData }) {
+export function Patients({ data, setData, saveDataNow }) {
   const receiptMatches = useMemo(() => confirmedReceiptMatches(data || {}), [data])
   const { user } = useAuth()
   const { ownerId, clinicalAccess, role } = useUserRole()
@@ -434,6 +436,8 @@ export function Patients({ data, setData }) {
           clinicalAccess={clinicalAccess}
           canArchiveBudgetDocuments={role === 'admin' || role === 'gestao'}
           setData={setData}
+          saveDataNow={saveDataNow}
+          canLinkRevenues={role === 'admin' || role === 'gestao'}
           canSettlePayments={['admin', 'gestao', 'equipe', 'financeiro'].includes(role)}
         />
       )}
@@ -524,7 +528,7 @@ function PatientPhoto({ patient, ownerId }) {
   )
 }
 
-function Drawer({ patient, tab, onTabChange, onClose, onEdit, userId, surgeries, consultations, procedures, extraRevenues, receiptMatches, chartAccounts, totalFinanceiro, clinicalAccess, canArchiveBudgetDocuments, setData, canSettlePayments }) {
+function Drawer({ patient, tab, onTabChange, onClose, onEdit, userId, surgeries, consultations, procedures, extraRevenues, receiptMatches, chartAccounts, totalFinanceiro, clinicalAccess, canArchiveBudgetDocuments, setData, saveDataNow, canLinkRevenues, canSettlePayments }) {
   const isMobile = typeof window !== 'undefined' ? window.innerWidth < 900 : false
   const drawerTabs = ['resumo', 'pessoal', ...(clinicalAccess ? ['anamnese'] : []), 'financeiro', 'whatsapp']
 
@@ -629,6 +633,8 @@ function Drawer({ patient, tab, onTabChange, onClose, onEdit, userId, surgeries,
               chartAccounts={chartAccounts}
               total={totalFinanceiro}
               setData={setData}
+              saveDataNow={saveDataNow}
+              canLinkRevenues={canLinkRevenues}
               canSettlePayments={canSettlePayments}
             />
           )}
@@ -712,8 +718,8 @@ function ResumoTab({ patient, surgeries, consultations, procedures, totalFinance
       </div>
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <PatientEventSection title="Próximas cirurgias" items={upcomingSurgeries} color={C.cyan} empty="Nenhuma cirurgia futura cadastrada." renderTitle={surgeryName} />
-        <PatientEventSection title="Cirurgias realizadas" items={completedSurgeries} color={C.cyan} empty="Nenhuma cirurgia realizada cadastrada." renderTitle={surgeryName} />
+        <PatientEventSection title="Próximas cirurgias" items={upcomingSurgeries} color={C.cyan} empty="Nenhuma cirurgia futura cadastrada." renderTitle={surgeryName} renderDetail={item => <SurgeryMoney surgery={item} />} />
+        <PatientEventSection title="Cirurgias realizadas" items={completedSurgeries} color={C.cyan} empty="Nenhuma cirurgia realizada cadastrada." renderTitle={surgeryName} renderDetail={item => <SurgeryMoney surgery={item} />} />
         <PatientEventSection title="Próximas consultas" items={upcomingConsultations} color={C.green} empty="Nenhuma consulta futura cadastrada." renderTitle={consultationName} />
         <PatientEventSection title="Consultas realizadas" items={completedConsultations} color={C.green} empty="Nenhuma consulta realizada cadastrada." renderTitle={consultationName} />
       </div>
@@ -758,7 +764,21 @@ function ResumoTab({ patient, surgeries, consultations, procedures, totalFinance
   )
 }
 
-function PatientEventSection({ title, items, color, empty, renderTitle }) {
+// Sempre derivado do cronograma da cirurgia, a mesma conta do Financeiro.
+function SurgeryMoney({ surgery }) {
+  const { total, paid, open, canceled } = surgeryMoney(surgery)
+  if (!(total > 0)) return <div style={{ color: C.yellow, fontSize: 12, marginTop: 4 }}>Valor não informado</div>
+  if (canceled) return <div style={{ color: C.textDim, fontSize: 12, marginTop: 4 }}>Valor {fmt(total)}</div>
+  return (
+    <div data-testid={`surgery-money-${surgery.id}`} style={{ display: 'flex', flexWrap: 'wrap', gap: '2px 12px', fontSize: 12, color: C.textSub, marginTop: 4 }}>
+      <span>Valor <strong style={{ color: C.text }}>{fmt(total)}</strong></span>
+      <span>Pago <strong style={{ color: C.green }}>{fmt(paid)}</strong></span>
+      <span>Falta <strong style={{ color: open > 0 ? C.yellow : C.green }}>{fmt(open)}</strong></span>
+    </div>
+  )
+}
+
+function PatientEventSection({ title, items, color, empty, renderTitle, renderDetail }) {
   const ordered = [...items].sort((a, b) => (a.date || '').localeCompare(b.date || '') || String(a.startTime || '').localeCompare(String(b.startTime || '')))
   return (
     <div>
@@ -772,6 +792,7 @@ function PatientEventSection({ title, items, color, empty, renderTitle }) {
               <div style={{ minWidth: 0 }}>
                 <div style={{ color: C.text, fontSize: 13, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{renderTitle(item)}</div>
                 <div style={{ color: C.textDim, fontSize: 11, marginTop: 3 }}>{formatDateBR(item.date)}{item.startTime ? ` · ${item.startTime}` : ''}</div>
+                {renderDetail?.(item)}
               </div>
               {item.paymentStatus && <Badge color={item.paymentStatus === 'pago' ? C.green : item.paymentStatus === 'cancelado' ? C.red : C.yellow} small>{item.paymentStatus}</Badge>}
             </div>
@@ -844,8 +865,9 @@ function AnamneseTab({ patient }) {
   )
 }
 
-function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries, consultations, procedures, extraRevenues = [], receiptMatches, chartAccounts = [], total, setData, canSettlePayments }) {
+function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries, consultations, procedures, extraRevenues = [], receiptMatches, chartAccounts = [], total, setData, saveDataNow, canLinkRevenues, canSettlePayments }) {
   const navigate = useNavigate()
+  const surgeryName = surgery => procedureDisplayName(surgery, procedures || [], 'Cirurgia')
   const [paymentState, setPaymentState] = useState(null)
   const [paymentError, setPaymentError] = useState('')
 
@@ -930,11 +952,22 @@ function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries,
         </div>
       )}
 
+      {surgeries.length === 0 && linked.received > 0 && (
+        <div data-testid="patient-missing-surgery" role="note" style={{ background: C.yellow + '12', border: `1px solid ${C.yellow}40`, borderRadius: 10, padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+          <div style={{ flex: '1 1 240px', fontSize: 13, color: C.text, lineHeight: 1.45 }}>
+            Há {fmt(linked.received)} em pagamentos, mas nenhuma cirurgia registrada. Se forem de uma cirurgia, registre-a para ver o valor total e quanto falta.
+          </div>
+          {canSettlePayments && <Btn onClick={() => navigate('/app/sales', { state: { newSurgeryFor: { id: patient.id, name: patient.full_name } } })} style={{ padding: '7px 12px', fontSize: 12 }}>Registrar cirurgia</Btn>}
+        </div>
+      )}
+
       {linked.items.length > 0 && (
         <div data-testid="patient-linked-revenues" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <div style={{ fontSize: 11, color: C.textDim, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Recebimentos lançados no financeiro</div>
           <div style={{ fontSize: 12, color: C.textDim, lineHeight: 1.45 }}>
-            Vindos da planilha ou lançados à mão: <strong style={{ color: C.green }}>{fmt(linked.received)}</strong>{linked.items.some(item => item.confirmedReceipt) ? ', sem contar os já registrados no atendimento' : ''}. Ainda não abatem do saldo das cirurgias e consultas.
+            {linked.received > 0
+              ? <>Vindos da planilha ou lançados à mão. <strong style={{ color: C.green }}>{fmt(linked.received)}</strong> ainda sem ligação com uma cirurgia ou consulta: esse valor não diminui o que falta pagar.</>
+              : 'Vindos da planilha ou lançados à mão.'}
           </div>
           {linked.possibleDuplicates > 0 && (
             <div role="note" style={{ fontSize: 12, color: C.yellow, lineHeight: 1.45 }}>
@@ -948,8 +981,12 @@ function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries,
                 <div style={{ fontSize: 12, color: C.textDim }}>
                   {[item.date ? formatDateBR(item.date) : '—', accountName(item), item.imported ? 'planilha' : ''].filter(Boolean).join(' · ')}
                 </div>
-                {item.confirmedReceipt && <div style={{ fontSize: 12, color: C.textSub, marginTop: 3 }}>Mesmo pagamento já registrado: {item.confirmedReceipt.label} em {formatDateBR(item.confirmedReceipt.date)}. Conta uma vez só.</div>}
+                {item.confirmedReceipt && <div style={{ fontSize: 12, color: C.textSub, marginTop: 3 }}>{item.decision?.createdReceipt ? 'Abatido da' : 'Mesmo pagamento já registrado:'} {item.confirmedReceipt.label}{item.decision?.createdReceipt ? '' : ` em ${formatDateBR(item.confirmedReceipt.date)}`}. Conta uma vez só.</div>}
                 {item.possibleDuplicate && <div style={{ fontSize: 12, color: C.yellow, marginTop: 3 }}>Possível repetido: {item.possibleDuplicate.label.toLowerCase()} tem o mesmo valor em {formatDateBR(item.possibleDuplicate.date)}</div>}
+                {canLinkRevenues && item.possibleDuplicate && <Btn variant="ghost" onClick={() => navigate('/app/financial-import?view=repetidos')} style={{ padding: '5px 10px', fontSize: 12, marginTop: 8 }}>Conferir repetido</Btn>}
+                {canLinkRevenues && item.received && !item.possibleDuplicate && (!item.confirmedReceipt || item.decision?.createdReceipt) && (
+                  <RevenueSurgerySettlement revenue={extraRevenues.find(row => row.id === item.id)} surgeries={surgeries} surgeryName={surgeryName} saveDataNow={saveDataNow} />
+                )}
               </div>
               <div style={{ textAlign: 'right', flexShrink: 0 }}>
                 <div style={{ fontSize: 13, color: item.received ? C.green : C.yellow, fontWeight: 700 }}>{fmt(item.amount)}</div>
@@ -979,11 +1016,12 @@ function FinanceiroTab({ patient, ownerId, canArchiveBudgetDocuments, surgeries,
             return (
               <div key={r.id} style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: '10px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
                 <div>
-                  <div style={{ fontSize: 13, color: C.text, fontWeight: 600 }}>{r.tipo}</div>
+                  <div style={{ fontSize: 13, color: C.text, fontWeight: 600, overflowWrap: 'anywhere' }}>{r.tipo === 'Cirurgia' ? surgeryName(r) : r.tipo}</div>
                   <div style={{ fontSize: 12, color: C.textDim }}>{r.date ? formatDateBR(r.date) : '—'}</div>
+                  {r.tipo === 'Cirurgia' && <SurgeryMoney surgery={r} />}
                 </div>
                 <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-                  <span style={{ fontSize: 13, color: C.green, fontWeight: 700 }}>{fmt(r.valor)}</span>
+                  {r.tipo !== 'Cirurgia' && <span style={{ fontSize: 13, color: C.green, fontWeight: 700 }}>{fmt(r.valor)}</span>}
                   <Badge color={STATUS_COLOR[r.paymentStatus] || C.textDim} small>{statusLabel}</Badge>
                 </div>
               </div>
