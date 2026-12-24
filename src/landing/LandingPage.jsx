@@ -9,7 +9,6 @@ import { Journey } from './Journey.jsx'
 import { MarginSimulator } from './MarginSimulator.jsx'
 import { Modules } from './Modules.jsx'
 import { PrecisionGrid } from './PrecisionGrid.jsx'
-import { TeamAccess } from './TeamAccess.jsx'
 import './landing.css'
 
 const SALES_LINK = `${CONTACT_LINK}?text=${encodeURIComponent('Oi! Quero conhecer o SurgiMetrics para a minha clínica.')}`
@@ -105,7 +104,6 @@ export function LandingPage() {
         <Modules />
         <Assistant />
         <MarginSimulator />
-        <TeamAccess />
         <Pricing />
         <section id="duvidas" className="lp-section lp-faq">
           <div className="lp-wrap lp-faq__layout">

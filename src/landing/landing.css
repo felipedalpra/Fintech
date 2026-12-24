@@ -212,23 +212,6 @@ html:has(.lp) { scroll-behavior:smooth; scroll-padding-top:72px; }
 .lp-sim li::before { content:''; display:inline-block; width:9px; height:9px; margin-right:7px; border-radius:2px; }
 .lp-sim small { display:block; color:#BAD8C6; font-size:13px; line-height:1.55; }
 
-/* Equipe */
-.lp-team { background:#E8EDE3; }
-.lp-team__layout { display:grid; grid-template-columns:minmax(0, 1.1fr) minmax(0, 1fr); align-items:center; gap:clamp(40px, 6vw, 96px); }
-.lp-team figure { height:min(640px, 60vw); overflow:hidden; border-radius:28px 28px 28px 4px; }
-.lp-team figure img { width:100%; height:100%; object-fit:cover; object-position:32% center; }
-.lp-team h2 + p { margin-top:18px; color:#43544C; }
-.lp-team__roles { display:flex; gap:4px; width:fit-content; margin-top:28px; padding:5px; border-radius:13px; background:#D8E0D4; }
-.lp-team__roles button { min-height:44px; padding:0 20px; border:0; border-radius:9px; background:none; color:#43544C; font-size:15px; font-weight:600; transition:background .2s; }
-.lp-team__roles button[aria-pressed='true'] { background:#FFF; color:#073B2C; }
-.lp-team__text { min-height:3.2em; margin-top:20px; }
-.lp-team ul { margin:6px 0 22px; list-style:none; }
-.lp-team li { display:flex; justify-content:space-between; gap:20px; padding:13px 0; border-top:1px solid #BCC8BF; transition:color .3s; }
-.lp-team li b { font-size:14px; font-weight:600; color:#1F7A3E; }
-.lp-team li[data-access='Por pessoa'] b { color:#85490A; }
-.lp-team li[data-access='Fechado'] { color:#5B6B63; } .lp-team li[data-access='Fechado'] b { color:#5B6B63; }
-.lp-team small { display:block; color:#43544C; font-size:14px; }
-
 /* Preço, dúvidas e fechamento */
 .lp-price { padding-bottom:0; }
 .lp-price__card { position:relative; display:grid; grid-template-columns:1.3fr 1fr; align-items:end; gap:40px 72px; padding:clamp(32px, 5.4vw, 80px); border-radius:36px 36px 36px 4px; background:#C5F24A; }
@@ -256,7 +239,7 @@ html:has(.lp) { scroll-behavior:smooth; scroll-padding-top:72px; }
 @media (max-width:980px) {
   .lp { font-size:16px; }
   .lp-wrap { width:min(100% - 40px, 720px); }
-  .lp-heading, .lp-hero__copy, .lp-journey__body, .lp-modules__panel, .lp-ai__layout, .lp-sim__layout, .lp-team__layout, .lp-price__card, .lp-faq__layout { grid-template-columns:minmax(0, 1fr); }
+  .lp-heading, .lp-hero__copy, .lp-journey__body, .lp-modules__panel, .lp-ai__layout, .lp-sim__layout, .lp-price__card, .lp-faq__layout { grid-template-columns:minmax(0, 1fr); }
   .lp-heading { gap:18px; }
   .lp-header__toggle { display:block; }
   .lp-header nav { position:absolute; top:72px; right:0; left:0; display:none; flex-direction:column; align-items:stretch; gap:0; padding:8px 20px 24px; background:#04231A; }
@@ -286,7 +269,6 @@ html:has(.lp) { scroll-behavior:smooth; scroll-padding-top:72px; }
   .lp-modules__view:has(.lp-modules__record) { aspect-ratio:auto; height:430px; padding:16px; } .lp-modules__record { height:100%; margin:0; }
   .lp-modules__view img { width:150%; }
   .lp-ai__chat { min-height:380px; }
-  .lp-team figure { height:300px; }
   .lp-price__card { width:calc(100% - 24px); max-width:740px; border-radius:26px 26px 26px 4px; }
 }
 @media (max-width:480px) {
@@ -299,7 +281,6 @@ html:has(.lp) { scroll-behavior:smooth; scroll-padding-top:72px; }
   .jp-record ol { padding:8px 16px; } .jp-surgery__costs { padding:8px 16px; } .jp-surgery__costs p { grid-template-columns:1.6fr .7fr 66px; gap:8px; } .jp-surgery__hero { padding:18px 16px; } .jp-surgery__hero strong { font-size:38px; }
   .jp-result__chart { padding:32px 14px 14px; } .jp-result__chart b { font-size:11px; } .jp-result__chart small { font-size:10px; }
   .lp-actions .lp-btn { flex:1 1 auto; }
-  .lp-team__roles { width:100%; } .lp-team__roles button { flex:1; padding:0 8px; }
   .lp-ai__confirm { flex-direction:column; align-items:stretch; }
 }
 @media (prefers-reduced-motion:reduce) {
