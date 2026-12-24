@@ -8,7 +8,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 ## [Unreleased] - 2026-12-02
 
 ### Added
-- Site: página inicial refeita com a marca nova, apresentando todas as áreas (relacionamento, WhatsApp, agenda, clínico, financeiro e assistente), com jornada animada, assistente de exemplo, simulador de margem e acesso por perfil. Saíram números, clínicas e depoimentos sem comprovação e a oferta de teste grátis, que não existe (`src/landing/`).
+- Site: página inicial refeita com a marca nova, apresentando todas as áreas (relacionamento, WhatsApp, agenda, clínico, financeiro e assistente), com jornada animada, assistente de exemplo e simulador de margem. Saíram números, clínicas e depoimentos sem comprovação e a oferta de teste grátis, que não existe (`src/landing/`).
 - Site: imagem de compartilhamento em JPG 1200×630, porque o SVG anterior não aparecia na prévia dos links (`index.html`, `public/assets/brand/surgimetrics-compartilhar.jpg`).
 - Cirurgias, Consultas e Agenda: o campo “Cirurgião” é uma seleção com o profissional cadastrado na clínica, já escolhido em registros novos, com opção de digitar outro. Consultas passam a guardar o cirurgião, que também sai no Excel e no relatório. Registros antigos não mudam. Requer `supabase/clinic_surgeon.sql` antes da publicação (`src/components/SurgeonField.jsx`, `src/context/UserRoleContext.jsx`).
 - Cirurgias, Consultas e Procedimentos: “Baixar lista em Excel”, como em Pacientes, com busca, filtros e ordem da tela e todas as páginas; valor, recebido e em aberto usam as mesmas contas do app (`src/lib/attendanceListExport.js`, `src/lib/listWorkbook.js`, `src/components/ListExportButton.jsx`).

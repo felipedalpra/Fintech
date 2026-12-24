@@ -3,7 +3,7 @@
 **Pedido:** Felipe. A tela de entrar no computador deve ser igual ao desenho aprovado, e a landing deve ser refeita, mostrando todas as áreas do sistema.
 
 **Antes:** cartão de login ampliado (copiado da exportação em 1920 px, e não do desenho em 1440 px); landing com visual antigo, foco só em financeiro e provas sociais inventadas.
-**Depois:** login proporcional ao desenho; landing com jornada da paciente, áreas, assistente, simulador, perfis, preço e dúvidas.
+**Depois:** login proporcional ao desenho; landing com jornada da paciente, áreas, assistente, simulador, preço e dúvidas.
 
 ## Mapa de propagação
 - Nenhum registro-fonte é lido ou gravado. O simulador calcula só no navegador.
@@ -20,3 +20,6 @@
 
 ## Riscos
 Entrar, criar conta, recuperar senha e código por e-mail passam pela mesma tela refeita; a lógica de autenticação não mudou.
+
+## Ajuste
+A seção de permissões por perfil saiu da landing a pedido do Felipe.
