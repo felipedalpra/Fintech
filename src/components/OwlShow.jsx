@@ -185,7 +185,7 @@ export function OwlHomeCard({ show }) {
 }
 
 export function OwlReplay({ show }) {
-  if (!show.enabled) return null
+  if (!show.canReplay) return null
   return (
     <div className="owl-replay" style={{ borderTop:`1px solid ${C.border}`, color:C.textSub }}>
       <span>Quer rever a apresentação da plataforma?</span>

@@ -15,6 +15,8 @@ export function useOwlShow({ ready, user, ownerId, clinicId, role, isOwner, page
   const enabled = Boolean(ready && ownerId && actorId && (!E2E_BYPASS_AUTH || user.created_at))
   const [state, setState] = useState(() => normalizeShowState())
   const [loaded, setLoaded] = useState(false)
+  // A leitura terminou, com ou sem sucesso: antes disso, abrir o show seria desfeito pela resposta.
+  const [settled, setSettled] = useState(false)
   const [view, setView] = useState('closed')
   const stateRef = useRef(state)
   const decidedRef = useRef(false)
@@ -47,11 +49,13 @@ export function useOwlShow({ ready, user, ownerId, clinicId, role, isOwner, page
     if (!enabled) return undefined
     let current = true
     decidedRef.current = false
+    setSettled(false)
     loadShowState(ownerId, actorId).catch(() => ({ state:normalizeShowState(), loaded:false })).then(result => {
       if (!current) return
       stateRef.current = result.state
       setState(result.state)
       setLoaded(result.loaded)
+      setSettled(true)
     })
     return () => { current = false }
   }, [enabled, ownerId, actorId])
@@ -79,7 +83,7 @@ export function useOwlShow({ ready, user, ownerId, clinicId, role, isOwner, page
   }
 
   return {
-    enabled, scenes, scene, checks, view, working, page, state,
+    canReplay:enabled && settled, scenes, scene, checks, view, working, page, state,
     pending:pendingSteps(scenes, checks),
     card:enabled && onHome && view === 'closed' ? homeCard({ state, loaded, createdAt:user.created_at, scenes, checks }) : null,
     canGoBack:Boolean(scene && !state.solo && neighborScene(scenes, scene.id, -1, checks)?.act !== 'opening'),

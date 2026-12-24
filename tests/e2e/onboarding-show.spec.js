@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 const json = (body, status = 200) => ({ status, contentType:'application/json', headers:{ 'content-range':'0-0/0' }, body:JSON.stringify(body) })
 
 // Banco simulado: guarda o progresso da pessoa e o que a clínica já tem configurado.
-async function open(page, { created = '2026-12-26T10:00:00Z', role = 'admin', saved = null, path = '/app/dashboard', loadFails = false } = {}) {
+async function open(page, { created = '2026-12-26T10:00:00Z', role = 'admin', saved = null, path = '/app/dashboard', loadFails = false, loadDelay = 0 } = {}) {
   const db = { onboarding:saved, whatsapp:0, team:0, google:false, saves:[] }
   await page.addInitScript(([date, who]) => {
     window.localStorage.setItem('surgimetrics_e2e_created_at', date)
@@ -14,9 +14,10 @@ async function open(page, { created = '2026-12-26T10:00:00Z', role = 'admin', sa
     if (url.includes('google/calendar') && url.includes('action=status')) return route.fulfill(json({ configured:true, connected:db.google, canManage:true }))
     return route.fulfill(json({}))
   })
-  await page.route('**/rest/v1/**', route => {
+  await page.route('**/rest/v1/**', async route => {
     const request = route.request(), table = new URL(request.url()).pathname.split('/').pop()
     if (table === 'workspace_preferences') {
+      if (request.method() === 'GET' && loadDelay) await new Promise(resolve => setTimeout(resolve, loadDelay))
       if (request.method() === 'GET') return loadFails ? route.fulfill(json({ message:'fora do ar' }, 500)) : route.fulfill(json(db.onboarding ? [{ onboarding:db.onboarding }] : []))
       const body = request.postDataJSON()
       if (body.onboarding) { db.onboarding = body.onboarding; db.saves.push(body.onboarding) }
@@ -116,6 +117,14 @@ test('quem já usava recebe só um convite, e pode rever em Configurações', as
   await expect.poll(() => db.onboarding.invite_dismissed).toBe(true)
   await page.goto('/app/settings')
   await click(page, 'Rever apresentação')
+  await scene(page, 'abertura')
+})
+
+test('com internet lenta, rever a apresentação não se fecha sozinha', async ({ page }) => {
+  await open(page, { created:'2026-05-01T10:00:00Z', path:'/app/settings', loadDelay:1500 })
+  await click(page, 'Rever apresentação')
+  await scene(page, 'abertura')
+  await page.waitForTimeout(1800)
   await scene(page, 'abertura')
 })
 
