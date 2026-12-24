@@ -31,8 +31,8 @@ export function LoginPage({ initialMode = 'login' }) {
   const checkoutSummary = useMemo(() => {
     if (!searchParams.get('cycle')) return ''
     return initialMode === 'register'
-      ? '30 dias grátis. Depois de confirmar o e-mail, você cadastra o cartão, sem cobrança hoje.'
-      : 'Confirme o e-mail que enviamos e entre para começar os 30 dias grátis.'
+      ? '30 dias grátis. Você cadastra o cartão no próximo passo, sem cobrança hoje.'
+      : 'Entre para começar os 30 dias grátis.'
   }, [initialMode, searchParams])
 
   useEffect(() => {
@@ -90,7 +90,11 @@ export function LoginPage({ initialMode = 'login' }) {
 
     try {
       if (isRegister) {
-        await signUp({ ...form, billingCycle:searchParams.get('cycle') || 'mensal' })
+        const result = await signUp({ ...form, billingCycle:searchParams.get('cycle') || 'mensal' })
+        if (result?.signedIn) {
+          navigate('/app/dashboard', { replace:true })
+          return
+        }
         setMessage('Conta criada. Verifique seu e-mail e confirme o cadastro antes do primeiro login.')
         navigate(`/login${location.search}`, { replace:true })
       } else {
@@ -213,7 +217,6 @@ export function LoginPage({ initialMode = 'login' }) {
                   <PasswordRule ok={passwordChecks.lower}>1 letra minúscula</PasswordRule>
                   <PasswordRule ok={passwordChecks.number}>1 número</PasswordRule>
                   <PasswordRule ok={passwordChecks.special}>1 caractere especial</PasswordRule>
-                  <p>O primeiro acesso só é liberado após confirmação do e-mail.</p>
                 </div>
               )}
 

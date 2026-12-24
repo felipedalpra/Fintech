@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { clinicOwnerIds, handlePlatformAdminRequest, listPlatformBillingAccounts } from '../../api/_lib/platformAdmin.js'
+import { trustedAdminEmail, clinicOwnerIds, handlePlatformAdminRequest, listPlatformBillingAccounts } from '../../api/_lib/platformAdmin.js'
 
 function mockRes() {
   const res = {
@@ -70,4 +70,10 @@ test('checagem de status (usada pelo roteador do frontend) nunca lança erro, me
   await handlePlatformAdminRequest(req, res, 'platform-admin-status')
   expect(res.statusCode).toBe(200)
   expect(res.body).toEqual({ isPlatformAdmin: false })
+})
+
+test('conta criada sem confirmar o e-mail não vira administradora da plataforma', () => {
+  expect(trustedAdminEmail({ email:'Admin@zentri.test', created_at:'2026-11-20T10:00:00Z' })).toBe('admin@zentri.test')
+  expect(trustedAdminEmail({ email:'admin@zentri.test', created_at:'2026-12-24T19:00:00Z' })).toBe('')
+  expect(trustedAdminEmail({ email:'admin@zentri.test' })).toBe('')
 })

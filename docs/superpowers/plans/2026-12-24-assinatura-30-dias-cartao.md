@@ -3,7 +3,7 @@
 **Pedido:** Felipe. Quem clica em assinar na landing deve cadastrar o cartão para começar, com 30 dias grátis, e o acesso passa a depender da assinatura.
 
 **Antes:** a landing só levava ao cadastro; o acesso era total e sem prazo; o pagamento ficava escondido em Assinatura.
-**Depois:** conta, e-mail confirmado, cartão no Checkout do Asaas, acesso. Primeira cobrança em 30 dias.
+**Depois:** conta (sem confirmar o e-mail por enquanto, decisão de 24/12/2026), cartão no Checkout do Asaas, acesso. Primeira cobrança em 30 dias.
 
 ## Regras
 - `access_policy = 'livre'`: todas as contas que existiam na aplicação da migração. Nada muda.
