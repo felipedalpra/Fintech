@@ -13,7 +13,7 @@ function onScreen(element) {
 }
 
 /** Acompanha na tela o primeiro alvo visível; no celular o menu fica recolhido e vale o próximo da lista. */
-function useTargetRect(selectors) {
+function useTargetRect(selectors, centered = false) {
   const [rect, setRect] = useState(null)
   const key = (selectors || []).join('|')
   useEffect(() => {
@@ -25,7 +25,7 @@ function useTargetRect(selectors) {
       if (scrolled !== found) {
         scrolled = found
         const tall = found.getBoundingClientRect().height > window.innerHeight * 0.6
-        found.scrollIntoView({ block:tall ? 'start' : 'nearest', inline:'nearest' })
+        found.scrollIntoView({ block:tall ? 'start' : centered ? 'center' : 'nearest', inline:'nearest' })
       }
       const box = found.getBoundingClientRect()
       const top = Math.max(box.top - GAP, 4), left = Math.max(box.left - GAP, 4)
@@ -36,7 +36,7 @@ function useTargetRect(selectors) {
     const timer = setInterval(measure, 200)
     window.addEventListener('resize', measure)
     return () => { clearInterval(timer); window.removeEventListener('resize', measure) }
-  }, [key])
+  }, [key, centered])
   return rect
 }
 
@@ -128,7 +128,7 @@ function OwlHelper({ show, canAsk }) {
   const [small, setSmall] = useState(false)
   const done = checks[scene.id] === true
   const away = show.page !== scene.page
-  const rect = useTargetRect(!done && !away ? scene.workTargets : null)
+  const rect = useTargetRect(!done && !away ? scene.workTargets : null, true)
   useEffect(() => { if (done) setSmall(false) }, [done])
 
   if (small) return <button type="button" className="owl-return is-corner" onClick={() => setSmall(false)}><img src={OWL} alt="" />{scene.label}</button>
@@ -137,6 +137,7 @@ function OwlHelper({ show, canAsk }) {
     <section className={`owl-helper${done ? ' is-done' : ''}`} aria-label="Ajuda da Coruja" data-testid="owl-helper" data-scene={scene.id}>
       <img className="owl-host" src={OWL} alt="" />
       <div className="owl-lectern">
+        {!done && <button type="button" className="owl-link owl-fold" onClick={() => setSmall(true)}>Recolher</button>}
         <h2>{done ? 'Pronto!' : scene.label}</h2>
         <p aria-live="polite">{done ? scene.done : away ? 'Pode passear à vontade. Quando quiser, voltamos para este passo.' : `${scene.work} Eu aviso quando estiver pronto.`}</p>
         <div className="owl-actions">
@@ -146,7 +147,6 @@ function OwlHelper({ show, canAsk }) {
               {away && <button type="button" className="owl-primary" onClick={show.returnToStep}>Voltar ao passo</button>}
               <button type="button" className="owl-secondary" onClick={show.next}>Deixar para depois</button>
               {canAsk && <button type="button" className="owl-link" onClick={show.ask}>Perguntar à Coruja</button>}
-              <button type="button" className="owl-link" onClick={() => setSmall(true)}>Recolher</button>
             </>}
         </div>
       </div>

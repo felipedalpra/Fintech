@@ -22,9 +22,17 @@ export async function loadShowState(ownerId, actorId) {
   return { state:normalizeShowState(newest(data?.onboarding, local)), loaded:true }
 }
 
-export async function saveShowState(ownerId, actorId, state) {
+// Uma gravação por vez, na ordem: a antiga nunca chega depois e apaga a nova.
+let queue = Promise.resolve()
+
+export function saveShowState(ownerId, actorId, state) {
   const value = { ...state, updated_at:new Date().toISOString() }
   writeLocal(ownerId, actorId, value)
+  queue = queue.catch(() => {}).then(() => persistRemote(ownerId, actorId, value))
+  return queue
+}
+
+async function persistRemote(ownerId, actorId, value) {
   const { error } = await supabase.from('workspace_preferences')
     .upsert({ user_id:ownerId, actor_user_id:actorId, onboarding:value, updated_at:value.updated_at }, { onConflict:'user_id,actor_user_id' })
   if (error) console.warn('[onboarding] progresso guardado só neste navegador:', error.message)

@@ -52,12 +52,11 @@ test('primeiro acesso do dono: prepara, confere no sistema e segue o show', asyn
   await expect(helper).toContainText('Pronto!')
   await click(page, 'Continuar o show')
   await scene(page, 'google')
-  expect(db.onboarding).toMatchObject({ status:'running', scene:'google' })
+  await expect.poll(() => db.onboarding).toMatchObject({ status:'running', scene:'google' })
 })
 
 test('volta do Google continua no mesmo passo, já conferido', async ({ page }) => {
   const saved = { status:'running', scene:'google', mode:'work' }
-  await page.route('**/nada', route => route.abort())
   const db = await open(page, { saved, path:'/app/calendar?google=connected' })
   await expect(page.getByTestId('owl-helper')).toContainText('Google Agenda')
   db.google = true
@@ -82,7 +81,7 @@ test('equipe faz o tour do que pode abrir, até o fim, e não vê de novo', asyn
   expect(seen).not.toContain('perfil')
   await click(page, 'Entrar na clínica')
   await expect(stage(page)).toHaveCount(0)
-  expect(db.onboarding.status).toBe('finished')
+  await expect.poll(() => db.onboarding.status).toBe('finished')
   await page.reload()
   await expect(page.locator('.surgi-main')).toBeVisible()
   await page.waitForTimeout(600)
@@ -95,7 +94,7 @@ test('fechar no meio oferece continuar; pular deixa as pendências em Hoje', asy
   await click(page, 'Continuar')
   await scene(page, 'crm')
   await click(page, 'Pular apresentação')
-  expect(db.onboarding.status).toBe('skipped')
+  await expect.poll(() => db.onboarding.status).toBe('skipped')
   await page.goto('/app/dashboard')
   const card = page.getByTestId('owl-home-card')
   await expect(card).toContainText('Falta pouco')
@@ -114,7 +113,7 @@ test('quem já usava recebe só um convite, e pode rever em Configurações', as
   await expect(stage(page)).toHaveCount(0)
   await card.getByRole('button', { name:'Agora não' }).click()
   await expect(card).toHaveCount(0)
-  expect(db.onboarding.invite_dismissed).toBe(true)
+  await expect.poll(() => db.onboarding.invite_dismissed).toBe(true)
   await page.goto('/app/settings')
   await click(page, 'Rever apresentação')
   await scene(page, 'abertura')
