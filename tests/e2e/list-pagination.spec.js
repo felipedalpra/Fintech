@@ -163,6 +163,8 @@ for (const viewport of [{ width:1440, height:900 }, { width:390, height:844 }]) 
       return XLSX.utils.sheet_to_json(XLSX.readFile(await download.path()).Sheets.Pacientes).map(row => row.Nome)
     }
     await expect(button).toBeEnabled()
+    // O despejo genérico, com campos clínicos e códigos internos, não existe mais nesta tela.
+    await expect(page.getByRole('button', { name:/exportar esta funcionalidade/ })).toHaveCount(0)
     await page.screenshot({ path:test.info().outputPath('exportar.png') })
     const all = await names()
     expect(all).toHaveLength(59)

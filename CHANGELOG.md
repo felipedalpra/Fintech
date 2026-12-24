@@ -89,6 +89,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 - Copiloto financeiro: o guardrail agora reconhece “recebíveis” como consulta financeira válida, inclusive quando filtrada por paciente (`api/_lib/financialAssistant.js`, `tests/unit/financialAssistant.spec.js`).
 
 ### Changed
+- Pacientes: a exportação genérica do topo da tela foi retirada; ela ignorava os filtros e incluía campos clínicos e códigos internos. A lista agora sai por “Baixar lista em Excel” (`src/components/FeatureExportButton.jsx`).
 
 - CRM: a ordem e os rótulos padrão do funil foram alinhados para Primeiro contato, Consulta, Exames solicitados, Orçamento, Reserva paga / cirurgia agendada, Exames prontos, Encaminhado para Nutrologia, Pré-operatório agendado e Cirurgia realizada; Kanban e tabela compartilham essa configuração (`src/lib/crmStages.js`, `src/components/CrmDashboard.jsx`, `supabase/crm_pipeline_stages.sql`).
 

@@ -5,10 +5,11 @@ import { Btn, Modal } from './UI.jsx'
 import { ExportPeriodFields } from './ExportPeriodFields.jsx'
 import { emptyExportPeriod } from '../lib/exportPeriod.js'
 
+// Pacientes fica fora: a tela tem a própria planilha, só cadastral (lib/patientListExport.js).
 const EXPORTABLE_PAGES = new Set([
   'plans', 'sales', 'consultations', 'calendar', 'products', 'finance', 'cashflow', 'dre', 'balance',
   'goals', 'recurrences', 'ledger-check', 'chart-of-accounts', 'bank-reconciliation', 'financial-import',
-  'patients', 'funnel', 'crm-painel', 'meu-dia', 'tarefas', 'inbox', 'ads', 'clinical-records',
+  'funnel', 'crm-painel', 'meu-dia', 'tarefas', 'inbox', 'ads', 'clinical-records',
 ])
 
 export function FeatureExportButton({ page, data, clinicName, compact = false }) {
