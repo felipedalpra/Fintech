@@ -37,6 +37,8 @@ test('landing apresenta as áreas e os exemplos respondem', async ({ page }) => 
   await page.locator('.lp-ruler input').first().press('ArrowRight')
   await expect(result).not.toContainText('12.200')
   await expect(page.getByText('Cada pessoa vê o que precisa')).toHaveCount(0)
+  await expect(page.getByText('Um produto com assinatura Zentri Tech')).toBeVisible()
+  await expect(page.getByRole('link', { name:'Zentri Tech' })).toHaveAttribute('href', 'https://zentritechoficial.com.br')
   expect(errors).toEqual([])
 })
 

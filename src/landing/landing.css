@@ -234,6 +234,7 @@ html:has(.lp) { scroll-behavior:smooth; scroll-padding-top:72px; }
 .lp-footer img { width:150px; }
 .lp-footer nav { display:flex; flex-wrap:wrap; gap:10px 26px; }
 .lp-footer a { text-decoration:none; } .lp-footer a:hover { color:#F3F5EE; }
+.lp-footer .lp-footer__signature { color:#F3F5EE; font-weight:600; text-decoration:underline; text-underline-offset:4px; } .lp-footer .lp-footer__signature:hover { color:#C5F24A; }
 
 @media (max-width:1400px) { .lp-float.is-message { right:-14px; } .lp-float.is-event { right:-24px; } .lp-float.is-ai { left:-18px; } }
 @media (max-width:980px) {

@@ -95,6 +95,7 @@ Este projeto segue o padrão de changelog por versão, com categorias fixas:
 - Copiloto financeiro: o guardrail agora reconhece “recebíveis” como consulta financeira válida, inclusive quando filtrada por paciente (`api/_lib/financialAssistant.js`, `tests/unit/financialAssistant.spec.js`).
 
 ### Changed
+- Site: o rodapé passa a dizer “Um produto com assinatura Zentri Tech”, com link para o site da empresa (`src/landing/LandingPage.jsx`).
 - Cirurgias, Consultas e Procedimentos: a exportação genérica do topo foi retirada; a lista sai por “Baixar lista em Excel” (`src/components/FeatureExportButton.jsx`).
 - Pacientes: a exportação genérica do topo da tela foi retirada; ela ignorava os filtros e incluía campos clínicos e códigos internos. A lista agora sai por “Baixar lista em Excel” (`src/components/FeatureExportButton.jsx`).
 
