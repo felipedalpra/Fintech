@@ -66,7 +66,7 @@
 
 /* Cadastro do cartão e avisos de assinatura (SubscriptionGate) */
 .gate-hint { margin-top:calc(12 * var(--u)); color:#5B6B63; font-size:calc(12 * var(--u)); line-height:1.5; text-align:center; }
-.gate-hint.is-left { margin-top:calc(-6 * var(--u)); text-align:left; }
+.gate-hint.is-left { margin:calc(-13 * var(--u)) 0 calc(16 * var(--u)); text-align:left; }
 .gate-address { display:grid; grid-template-columns:3fr 2fr; gap:calc(12 * var(--u)); }
 .gate-links { display:flex; align-items:baseline; justify-content:center; flex-wrap:wrap; }
 .gate-pay { display:grid; place-items:center; text-decoration:none; }
