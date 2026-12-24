@@ -116,3 +116,36 @@ test('Cirurgias filtra por período e exibe o horário', async ({ page }) => {
   await expect(page.getByText('Paciente Hoje')).toBeVisible()
   await expect(page.getByText('Paciente Antigo')).toHaveCount(0)
 })
+
+const PATIENTS = Array.from({ length:TOTAL }, (_, index) => ({
+  id:`a0000000-0000-4000-8000-${String(index + 1).padStart(12, '0')}`, user_id:'e2e-user-id',
+  full_name:`Paciente ${String(index + 1).padStart(3, '0')}`, active:index !== 59,
+  created_at:`2026-01-01T00:${String(index).padStart(2, '0')}:00Z`,
+}))
+
+for (const viewport of [{ width:1440, height:900 }, { width:390, height:844 }]) {
+  test(`Pacientes pagina em 25 e a busca vale para todos (${viewport.width}px)`, async ({ page }) => {
+    await page.setViewportSize(viewport)
+    await mock(page, { patients:PATIENTS })
+    await page.goto('/app/patients')
+    const pager = page.getByTestId('patients-pager')
+    // 59 ativos: o arquivado fica fora da contagem do filtro padrão.
+    await expect(pager).toContainText('1–25 de 59 pacientes')
+    await expect(page.getByText('Paciente 026')).toHaveCount(0)
+    await pager.getByRole('button', { name:'Próxima' }).click()
+    await expect(pager).toContainText('26–50 de 59 pacientes')
+    await expect(page.getByText('Paciente 026')).toBeInViewport()
+    await page.screenshot({ path:test.info().outputPath('pagina2.png') })
+    await pager.getByRole('button', { name:'Próxima' }).click()
+    await expect(page.getByText('Paciente 059')).toBeVisible()
+    await expect(pager.getByRole('button', { name:'Próxima' })).toBeDisabled()
+
+    // Da última página, acha quem está na primeira.
+    const search = page.getByPlaceholder('Buscar por nome, CPF ou telefone…')
+    await search.fill('Paciente 003')
+    await expect(page.getByText('Paciente 003')).toBeVisible()
+    await expect(pager).toHaveCount(0)
+    await search.fill('')
+    await expect(pager).toContainText('Página 1 de 3')
+  })
+}

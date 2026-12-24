@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { C, base } from '../theme.js'
 import { fmt, formatDateBR, today } from '../utils.js'
-import { Card, Btn, FInput, Modal, ConfirmModal, Badge } from './UI.jsx'
+import { Card, Btn, FInput, Modal, ConfirmModal, Badge, Pager } from './UI.jsx'
+import { paginate } from '../lib/listPagination.js'
 import { WhatsAppChat } from './WhatsAppChat.jsx'
 import { BudgetDocuments } from './BudgetDocuments.jsx'
 import { FilterBar } from './FilterBar.jsx'
@@ -92,6 +93,10 @@ export function Patients({ data, setData, saveDataNow }) {
   const [statusFilter, setStatusFilter] = useState('ativos') // 'ativos' | 'arquivados' | 'todos'
   const [consentFilter, setConsentFilter] = useState('todos') // 'todos' | 'assinado' | 'pendente'
   const [sortBy, setSortBy] = useState('nome')                // 'nome' | 'recentes'
+  const [page, setPage] = useState(1)
+  const listTop = useRef(null)
+  // Outra busca ou ordem é outra lista: volta ao começo dela.
+  useEffect(() => { setPage(1) }, [search, statusFilter, consentFilter, sortBy])
 
   const [selected, setSelected] = useState(null)
   const [drawerTab, setDrawerTab] = useState('dados')
@@ -275,6 +280,13 @@ export function Patients({ data, setData, saveDataNow }) {
       ? new Date(b.created_at || 0) - new Date(a.created_at || 0)
       : (a.full_name || '').localeCompare(b.full_name || ''))
 
+  // Busca, filtros e ordem valem para todos os pacientes; só o resultado é dividido em páginas.
+  const pageView = paginate(filtered, page)
+  const goToPage = next => {
+    setPage(next)
+    listTop.current?.scrollIntoView({ block:'start' })
+  }
+
   const clearFilters = () => { setSearch(''); setStatusFilter('ativos'); setConsentFilter('todos'); setSortBy('nome') }
 
   // Financeiro tab: filter surgeries and consultations linked to selected patient
@@ -326,6 +338,7 @@ export function Patients({ data, setData, saveDataNow }) {
       )}
 
       {/* Lista */}
+      <div ref={listTop} style={{ scrollMarginTop:90, marginBottom:-20 }} />
       {loading ? (
         <div style={{ color: C.textDim, fontSize: 13, textAlign: 'center', padding: 32 }}>Carregando…</div>
       ) : !loadError && isMobile ? (
@@ -337,7 +350,7 @@ export function Patients({ data, setData, saveDataNow }) {
           </Card>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {filtered.map(p => (
+            {pageView.rows.map(p => (
               <Card key={p.id} onClick={() => { setSelected(p); setDrawerTab('resumo') }}
                 style={{ padding: 14, display: 'flex', flexDirection: 'column', gap: 10, cursor: 'pointer', background: selected?.id === p.id ? C.accent + '10' : C.card }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
@@ -362,6 +375,7 @@ export function Patients({ data, setData, saveDataNow }) {
                 </div>
               </Card>
             ))}
+            <Pager view={pageView} onPage={goToPage} label="pacientes" testId="patients-pager" />
           </div>
         )
       ) : !loadError && (
@@ -383,7 +397,7 @@ export function Patients({ data, setData, saveDataNow }) {
                     </td>
                   </tr>
                 )}
-                {filtered.map(p => (
+                {pageView.rows.map(p => (
                   <tr
                     key={p.id}
                     style={{
@@ -415,6 +429,7 @@ export function Patients({ data, setData, saveDataNow }) {
               </tbody>
             </table>
           </div>
+          {pageView.needed && <div style={{ padding:'0 18px 16px' }}><Pager view={pageView} onPage={goToPage} label="pacientes" testId="patients-pager" /></div>}
         </Card>
       )}
 
