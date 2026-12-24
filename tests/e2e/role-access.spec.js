@@ -18,10 +18,9 @@ test('equipe não recebe dados ou ações financeiras na interface', async ({ pa
 
   // Espera o perfil resolver de verdade. Antes, as asserções negativas passavam durante o
   // loading e a tela mudava para admin logo depois, produzindo falso positivo de permissão.
-  await expect(page.getByText('Cadastrar primeiro contato', { exact:true })).toBeVisible()
+  await expect(page.getByText('Conversas não lidas', { exact:true })).toBeVisible()
   await expect(page.getByRole('button', { name:'Financeiro', exact:true })).toHaveCount(0)
-  await expect(page.getByText('Revisar plano de contas', { exact:true })).toHaveCount(0)
-  await expect(page.getByText('Registrar primeiro lançamento', { exact:true })).toHaveCount(0)
+  await expect(page.getByText('Qualidade financeira', { exact:true })).toHaveCount(0)
 
   await page.getByTitle('Lançamento rápido').click()
   await expect(page.getByRole('button', { name:/Nova consulta$/ })).toBeVisible()

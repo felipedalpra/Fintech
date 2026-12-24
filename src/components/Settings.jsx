@@ -183,7 +183,7 @@ export function Settings({ google, data }) {
 
   return (
     <div style={{ display:'flex', flexDirection:'column', gap:24 }}>
-      <Card style={{ maxWidth:920 }}>
+      <Card data-tour={tab} style={{ maxWidth:920 }}>
         {tab === 'perfil' && (
           <>
             <div style={{ display:'flex', justifyContent:'space-between', gap:16, alignItems:'flex-start', flexWrap:'wrap' }}>

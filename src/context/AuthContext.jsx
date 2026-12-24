@@ -56,6 +56,7 @@ export function AuthProvider({ children }) {
         user:{
           id:E2E_USER_ID,
           email:'e2e@surgimetrics.local',
+          created_at:window.localStorage.getItem('surgimetrics_e2e_created_at') || undefined,
           email_confirmed_at:'2026-01-01T00:00:00.000Z',
           user_metadata:{ name:'E2E User' },
         },
