@@ -43,6 +43,11 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     if (E2E_BYPASS_AUTH) {
+      // Páginas públicas (site e login) só aparecem para quem está fora da conta.
+      if (window.localStorage.getItem('surgimetrics_e2e_signed_out') === 'true') {
+        setLoading(false)
+        return
+      }
       const mockSession = {
         user:{
           id:E2E_USER_ID,

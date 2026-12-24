@@ -1,12 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useId, useMemo, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext.jsx'
 import { hasSupabaseEnv } from '../lib/supabase.js'
-import { Btn, Card, FInput } from '../components/UI.jsx'
-import { BrandLogo } from '../components/BrandLogo.jsx'
+import { Card } from '../components/UI.jsx'
+import { CONTACT_LINK } from '../components/LegalPage.jsx'
 import { C, base } from '../theme.js'
 import { BILLING_LABELS } from '../billing/plans.js'
 import { FIELD_STANDARDS, isValidEmail } from '../lib/formFieldStandards.js'
+import './LoginPage.css'
 
 const PASSWORD_POLICY = {
   minLength:8,
@@ -73,6 +74,10 @@ export function LoginPage({ initialMode = 'login' }) {
   const submit = async () => {
     if (!isValidEmail(form.email)) {
       setError('Informe um e-mail válido.')
+      return
+    }
+    if (isRegister ? !form.name.trim() : !form.password) {
+      setError(isRegister ? 'Informe seu nome.' : 'Informe sua senha.')
       return
     }
     if (isRegister && !searchParams.get('cycle')) {
@@ -155,7 +160,7 @@ export function LoginPage({ initialMode = 'login' }) {
 
     try {
       await requestPasswordReset(form.email)
-      setMessage('Link de recuperacao enviado. Abra o e-mail e siga o fluxo para redefinir a senha.')
+      setMessage('Link de recuperação enviado. Abra o e-mail e siga o fluxo para redefinir a senha.')
     } catch (nextError) {
       setError(nextError.message)
     } finally {
@@ -163,133 +168,103 @@ export function LoginPage({ initialMode = 'login' }) {
     }
   }
 
+  const note = (tone, children, role) => <div className={`login-note is-${tone}`} role={role}>{children}</div>
+
   return (
-    <div className="login-page-shell">
-      <section className="login-hero-panel" aria-label="SurgiMetrics">
-        <div className="login-hero-content">
+    <div className="login-page">
+      <div className="login-stage">
+        <section className="login-brand" aria-label="SurgiMetrics">
           <div>
-            <div className="login-brand-lockup">
-              <BrandLogo size="sm" />
-              <img className="login-brand-lime-symbol" src="/assets/brand/surgimetrics-simbolo-verde.svg" alt="" aria-hidden="true" />
-            </div>
-            <p className="login-brand-descriptor">Gestão para clínicas de cirurgia plástica</p>
+            <Link to="/" className="login-brand__logo" aria-label="SurgiMetrics, voltar ao site">
+              <img src="/assets/brand/surgimetrics-horizontal-off-white.svg" alt="SurgiMetrics" />
+              <img className="login-brand__symbol" src="/assets/brand/surgimetrics-simbolo-lima.svg" alt="" aria-hidden="true" />
+            </Link>
+            <p className="login-brand__descriptor">Gestão para clínicas de cirurgia plástica</p>
           </div>
-          <div className="login-tagline-wrap">
-            <span className="login-lime-rule" aria-hidden="true" />
-            <h2>A mesma precisão, fora do<br className="login-hero-break" /> centro cirúrgico.</h2>
+          <div className="login-brand__tagline">
+            <span aria-hidden="true" />
+            <p>A mesma precisão, <br />fora do centro cirúrgico.</p>
           </div>
-        </div>
-      </section>
+        </section>
 
-      <section className="login-form-panel">
-        <Card className="login-card" style={{ width:'100%', maxWidth:420, padding:32 }}>
-          <div className="login-form-heading">
-            <h1>{isRegister ? 'Criar conta' : 'Entrar'}</h1>
-            <Link to="/">Voltar ao site</Link>
-          </div>
-          {!isRegister && !emailVerification && <p className="login-form-subtitle">Use o e-mail cadastrado na clínica.</p>}
-
-          {checkoutSummary && (
-            <div style={{ background:C.green+'14', border:`1px solid ${C.green}33`, borderRadius:12, padding:'12px 14px', color:C.green, fontSize:13, marginBottom:16 }}>
-              {checkoutSummary}
-            </div>
-          )}
+        <main className="login-card">
+          <h1>{isRegister ? 'Criar conta' : 'Entrar'}</h1>
+          {!isRegister && !emailVerification && <p className="login-card__subtitle">Use o e-mail cadastrado na clínica.</p>}
+          {checkoutSummary && note('ok', checkoutSummary)}
 
           {emailVerification ? (
-            <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
-              <div style={{ background:C.accent+'14', border:`1px solid ${C.accent}44`, borderRadius:12, padding:'14px 16px', color:C.textSub, fontSize:13, lineHeight:1.6 }}>
-                {emailVerification.reason === 'first_login'
-                  ? 'Como este é o seu primeiro acesso, confirme o código enviado para o seu e-mail antes de entrar na plataforma.'
-                  : 'Como passaram 10 dias desde o seu último login, confirme o código enviado para o seu e-mail.'}
-              </div>
-              <FInput label="Código de verificação" value={emailVerification.token} onChange={value => {
+            <form className="login-form" noValidate onSubmit={event => { event.preventDefault(); submitEmailVerification() }}>
+              {note('info', emailVerification.reason === 'first_login'
+                ? 'Como este é o seu primeiro acesso, confirme o código enviado para o seu e-mail antes de entrar na plataforma.'
+                : 'Como passaram 10 dias desde o seu último login, confirme o código enviado para o seu e-mail.')}
+              <LoginField label="Código de verificação" value={emailVerification.token} onChange={value => {
                 setEmailVerification(current => ({ ...current, token:value.replace(/\D/g, '').slice(0, 8) }))
                 if (error) setError('')
-              }} placeholder="Digite o código recebido" inputMode="numeric" autoComplete="one-time-code" maxLength={8} required />
-              {error && (
-                <div role="alert" style={{ background:C.red+'14', border:`1px solid ${C.red}33`, borderRadius:12, padding:'12px 14px', color:C.red, fontSize:13 }}>{error}</div>
-              )}
-              {message && (
-                <div style={{ background:C.green+'14', border:`1px solid ${C.green}33`, borderRadius:12, padding:'12px 14px', color:C.green, fontSize:13 }}>{message}</div>
-              )}
-              <Btn className="login-submit" onClick={submitEmailVerification} disabled={busy || !emailVerification.token} style={{ justifyContent:'center', display:'inline-flex' }}>
-                {busy ? 'Validando...' : 'Confirmar código'}
-              </Btn>
-              <button onClick={resendEmailVerification} disabled={busy} style={{ background:'transparent', border:'none', color:C.textSub, cursor:'pointer', fontFamily:'inherit', fontSize:13 }}>
-                Reenviar código
-              </button>
-              <button onClick={() => { setEmailVerification(null); setMessage(''); setError('') }} disabled={busy} style={{ background:'transparent', border:'none', color:C.textDim, cursor:'pointer', fontFamily:'inherit', fontSize:13 }}>
-                Voltar para o login
-              </button>
-            </div>
-          ) : <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
-            {isRegister && (
-              <FInput label="Nome" value={form.name} onChange={value => onChange('name', value)} placeholder="Seu nome" required />
-            )}
-            <FInput label="E-mail" type="email" value={form.email} onChange={value => onChange('email', value)} placeholder="voce@empresa.com" required
-              format={FIELD_STANDARDS.email.format} maxLength={FIELD_STANDARDS.email.maxLength} inputMode={FIELD_STANDARDS.email.inputMode} validator={FIELD_STANDARDS.email.validate} autoComplete="email" />
-            <FInput label="Senha" value={form.password} onChange={value => onChange('password', value)} type="password" placeholder="8+ caracteres, com maiúscula, minúscula, número e especial" required />
+              }} placeholder="Digite o código recebido" inputMode="numeric" autoComplete="one-time-code" maxLength={8} />
+              {error && note('error', error, 'alert')}
+              {message && note('ok', message, 'status')}
+              <button type="submit" className="login-submit" disabled={busy || !emailVerification.token}>{busy ? 'Validando...' : 'Confirmar código'}</button>
+              <button type="button" className="login-link" onClick={resendEmailVerification} disabled={busy}>Reenviar código</button>
+              <button type="button" className="login-link is-quiet" onClick={() => { setEmailVerification(null); setMessage(''); setError('') }} disabled={busy}>Voltar para o login</button>
+            </form>
+          ) : (
+            <form className="login-form" noValidate onSubmit={event => { event.preventDefault(); if (!busy) submit() }}>
+              {isRegister && <LoginField label="Nome" value={form.name} onChange={value => onChange('name', value)} placeholder="Seu nome" autoComplete="name" />}
+              <LoginField label="E-mail" type="email" value={form.email} onChange={value => onChange('email', FIELD_STANDARDS.email.format ? FIELD_STANDARDS.email.format(value) : value)} placeholder="voce@clinica.com.br" maxLength={FIELD_STANDARDS.email.maxLength} inputMode={FIELD_STANDARDS.email.inputMode} autoComplete="email" />
+              <LoginField label="Senha" type="password" value={form.password} onChange={value => onChange('password', value)} autoComplete={isRegister ? 'new-password' : 'current-password'}
+                help={isRegister ? '' : 'Mínimo de 8 caracteres, com maiúscula, número e símbolo.'} />
 
-            {isRegister && (
-              <div style={{ padding:'12px 14px', borderRadius:12, border:`1px solid ${C.border}`, background:C.surface, display:'grid', gap:6 }}>
-                <PasswordRule ok={passwordChecks.length}>Pelo menos 8 caracteres</PasswordRule>
-                <PasswordRule ok={passwordChecks.upper}>1 letra maiúscula</PasswordRule>
-                <PasswordRule ok={passwordChecks.lower}>1 letra minúscula</PasswordRule>
-                <PasswordRule ok={passwordChecks.number}>1 número</PasswordRule>
-                <PasswordRule ok={passwordChecks.special}>1 caractere especial</PasswordRule>
-                <div style={{ color:C.textDim, fontSize:12, lineHeight:1.5, marginTop:2 }}>
-                  O primeiro acesso só é liberado após confirmação do e-mail.
+              {isRegister && (
+                <div className="login-rules">
+                  <PasswordRule ok={passwordChecks.length}>Pelo menos 8 caracteres</PasswordRule>
+                  <PasswordRule ok={passwordChecks.upper}>1 letra maiúscula</PasswordRule>
+                  <PasswordRule ok={passwordChecks.lower}>1 letra minúscula</PasswordRule>
+                  <PasswordRule ok={passwordChecks.number}>1 número</PasswordRule>
+                  <PasswordRule ok={passwordChecks.special}>1 caractere especial</PasswordRule>
+                  <p>O primeiro acesso só é liberado após confirmação do e-mail.</p>
                 </div>
-              </div>
-            )}
+              )}
 
-            {!emailVerification && error && (
-              <div style={{ background:C.red+'14', border:`1px solid ${C.red}33`, borderRadius:12, padding:'12px 14px', color:C.red, fontSize:13 }}>
-                {error}
-              </div>
-            )}
+              {error && note('error', error, 'alert')}
+              {message && note('ok', message, 'status')}
+              {!user && session?.user && !session.user.email_confirmed_at && note('warn', 'Cadastro criado, mas o acesso só é liberado após confirmar o e-mail. Abra sua caixa de entrada e clique no link de verificação.')}
 
-            {!emailVerification && message && (
-              <div style={{ background:C.green+'14', border:`1px solid ${C.green}33`, borderRadius:12, padding:'12px 14px', color:C.green, fontSize:13 }}>
-                {message}
-              </div>
-            )}
+              <button type="submit" className="login-submit" disabled={busy}>{busy ? 'Processando...' : isRegister ? 'Criar conta' : 'Entrar'}</button>
+              {!isRegister && <button type="button" className="login-link" onClick={forgotPassword} disabled={busy}>Esqueci minha senha</button>}
+            </form>
+          )}
 
-            {!user && session?.user && !session.user.email_confirmed_at && (
-              <div style={{ background:C.yellow+'14', border:`1px solid ${C.yellow}33`, borderRadius:12, padding:'12px 14px', color:C.yellow, fontSize:13 }}>
-                Cadastro criado, mas o acesso só é liberado após confirmar o e-mail. Abra sua caixa de entrada e clique no link de verificação.
-              </div>
-            )}
+          <p className="login-card__footer">
+            {isRegister
+              ? <>Já tem acesso? <Link to="/login">Fazer login</Link></>
+              : <>Ainda não usa o SurgiMetrics? <a href={CONTACT_LINK} target="_blank" rel="noreferrer">Fale com a gente</a></>}
+          </p>
+        </main>
 
-            <Btn className="login-submit" onClick={submit} disabled={busy || !form.email || !form.password || (isRegister && (!form.name || !passwordValid))} style={{ justifyContent:'center', display:'inline-flex' }}>
-              {busy ? 'Processando...' : isRegister ? 'Criar conta' : 'Entrar'}
-            </Btn>
+        <p className="login-version">Zentri Tech · versão 2.0</p>
+      </div>
+    </div>
+  )
+}
 
-            {!isRegister && (
-              <button
-                onClick={forgotPassword}
-                disabled={busy}
-                style={{ background:'transparent', border:'none', color:C.textSub, cursor:'pointer', fontFamily:'inherit', fontSize:13 }}
-              >
-                Esqueci minha senha
-              </button>
-            )}
-          </div>}
-
-          <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginTop:20, paddingTop:20, borderTop:`1px solid ${C.border}` }}>
-            <span style={{ fontSize:13, color:C.textDim }}>
-              {isRegister ? 'Ja tem acesso?' : 'Ainda não usa o SurgiMetrics?'}
-            </span>
-            <Link
-              to={isRegister ? '/login' : '/checkout'}
-              style={{ color:C.accentLight, textDecoration:'none', fontSize:13, fontWeight:700 }}
-            >
-              {isRegister ? 'Fazer login' : 'Fale com a gente'}
-            </Link>
-          </div>
-        </Card>
-      </section>
-
+function LoginField({ label, type = 'text', value, onChange, help, ...inputProps }) {
+  const id = useId()
+  const [visible, setVisible] = useState(false)
+  const isPassword = type === 'password'
+  return (
+    <div className="login-field">
+      <label htmlFor={id}>{label}</label>
+      <div>
+        <input id={id} type={isPassword && visible ? 'text' : type} value={value} onChange={event => onChange(event.target.value)} aria-describedby={help ? `${id}-help` : undefined} {...inputProps} />
+        {isPassword && (
+          <button type="button" onClick={() => setVisible(current => !current)} aria-label={visible ? 'Ocultar senha' : 'Mostrar senha'} aria-pressed={visible}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z" /><circle cx="12" cy="12" r="2.8" />{visible && <path d="M4 20 20 4" />}
+            </svg>
+          </button>
+        )}
+      </div>
+      {help && <small id={`${id}-help`}>{help}</small>}
     </div>
   )
 }
@@ -312,10 +287,5 @@ VITE_APP_URL=https://sua-url-publica`}</pre>
 }
 
 function PasswordRule({ ok, children }) {
-  return (
-    <div style={{ display:'flex', alignItems:'center', gap:8, fontSize:12, color:ok ? C.green : C.textDim }}>
-      <span style={{ width:16, textAlign:'center', fontWeight:700 }}>{ok ? '✓' : '•'}</span>
-      <span>{children}</span>
-    </div>
-  )
+  return <div className={ok ? 'is-ok' : ''}><span aria-hidden="true">{ok ? '✓' : '•'}</span>{children}</div>
 }
