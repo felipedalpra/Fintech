@@ -80,7 +80,7 @@ export function Plans({ data, setData }) {
         count={filtered.length}
         countLabel="procedimento"
         onClear={() => { setSearch(''); setSortBy('nome'); setTypeFilter('all') }}
-        right={<><ListExportButton onExport={exportExcel} disabled={filtered.length === 0} /><Btn onClick={openAdd}>+ Novo Procedimento</Btn></>}
+        right={<><ListExportButton onExport={exportExcel} disabled={filtered.length === 0} /><span data-tour="procedimentos"><Btn onClick={openAdd}>+ Novo Procedimento</Btn></span></>}
       />
 
       <div style={{ display:'flex', gap:8, flexWrap:'wrap', borderBottom:`1px solid ${C.border}`, paddingBottom:10 }}>

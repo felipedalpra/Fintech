@@ -10,7 +10,6 @@ import { OPEN_TASK_STATUSES } from '../lib/taskQueue.js'
 import { dayKey } from '../lib/taskViews.js'
 import { initials, avatarColor } from '../lib/avatar.js'
 import { isCrmContactSchemaMissing, opportunityPerson } from '../lib/crmContact.js'
-import { OperationalOnboarding } from './OperationalOnboarding.jsx'
 import { loadConversationStates, operationalConversationKey, unreadCountForConversation } from '../lib/operationalWorkspace.js'
 
 // "Meu dia": a home do operador. Junta o que a pessoa logada precisa resolver hoje —
@@ -128,7 +127,6 @@ export function MeuDia({ data = {} }) {
 
   return (
     <div style={grid}>
-      <OperationalOnboarding data={data} />
       <div style={{ gridColumn:'1 / -1', display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(170px,1fr))', gap:10 }}>
         <QuickCard label="Conversas não lidas" value={unreadChats} color={C.green || '#3FB585'} onClick={() => go('inbox')} />
         <QuickCard label="Agenda de hoje" value={todayEvents.length} color={C.accent} onClick={() => go('calendar')} />

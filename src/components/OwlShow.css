@@ -1,0 +1,96 @@
+/* O palco é sempre noturno, nos dois temas: só o que a Coruja mostra fica aceso. */
+.owl-stage { position:fixed; inset:0; z-index:4000; overflow:hidden; color:#EEF3EC; font-family:'Inter', sans-serif; }
+.owl-dark { position:absolute; inset:0; background:rgba(2,20,15,.8); }
+.owl-spot { position:absolute; border-radius:14px; box-shadow:0 0 0 200vmax rgba(2,20,15,.8), 0 0 0 2px #D4F572, 0 0 34px 4px rgba(212,245,114,.4); transition:top .45s ease, left .45s ease, width .45s ease, height .45s ease; }
+
+.owl-curtain { position:absolute; top:0; bottom:0; width:51%; background:
+  linear-gradient(180deg, rgba(2,20,15,.1), rgba(2,20,15,.62)),
+  repeating-linear-gradient(90deg, #0B4A39 0, #0F5A45 22px, #146B53 34px, #0F5A45 46px, #073B2C 70px, #0B4A39 78px);
+  transform:translateX(0); transition:transform 1.15s cubic-bezier(.7,0,.25,1), visibility 0s 1.15s; visibility:hidden; }
+.owl-curtain--left { left:0; box-shadow:16px 0 44px rgba(0,0,0,.45); transform:translateX(-106%); }
+.owl-curtain--right { right:0; box-shadow:-16px 0 44px rgba(0,0,0,.45); transform:translateX(106%); }
+.owl-valance { position:absolute; top:0; left:0; right:0; height:74px; transform:translateY(-120%); transition:transform .9s cubic-bezier(.7,0,.25,1);
+  background:radial-gradient(ellipse 62px 66px at 60px 0, #146B53 0, #0B4A39 88%, transparent 90%) 0 0 / 120px 74px repeat-x; filter:drop-shadow(0 8px 12px rgba(0,0,0,.4)); }
+.is-opening .owl-curtain, .is-closing .owl-curtain { visibility:visible; transition:transform 1.15s cubic-bezier(.7,0,.25,1); }
+.is-opening .owl-curtain { transform:translateX(0); }
+.is-closing .owl-curtain--left { transform:translateX(-74%); }
+.is-closing .owl-curtain--right { transform:translateX(74%); }
+.is-opening .owl-valance, .is-closing .owl-valance { transform:none; }
+
+/* Púlpito: a Coruja fica em pé atrás do cartão. */
+.owl-speech { position:absolute; left:50%; bottom:26px; width:min(660px, calc(100vw - 32px)); transform:translateX(-50%); }
+.owl-speech.is-top { bottom:auto; top:16px; }
+.owl-host { display:block; width:216px; margin:0 0 0 22px; user-select:none; pointer-events:none; }
+.owl-lectern { position:relative; padding:20px 24px 14px; border-radius:6px 6px 18px 18px; border-top:3px solid #D4F572; background:#073B2C; box-shadow:0 24px 70px rgba(0,0,0,.5); }
+.owl-lectern h2 { margin:0; font-size:22px; line-height:1.2; color:#F3F5EE; text-wrap:balance; }
+.owl-lectern p { margin:8px 0 0; font-size:15px; line-height:1.55; color:#C6D6CC; }
+.owl-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px 10px; margin-top:16px; }
+.owl-stage button, .owl-helper button { min-height:40px; font:600 14px 'Inter', sans-serif; cursor:pointer; border-radius:10px; }
+.owl-primary { padding:0 18px; border:0; background:#D4F572; color:#073B2C; }
+.owl-primary:hover { background:#E0FA8E; }
+.owl-secondary { padding:0 16px; border:1px solid #3E8A6C; background:transparent; color:#EEF3EC; }
+.owl-secondary:hover { background:#0F5A45; }
+.owl-stage .owl-link, .owl-helper .owl-link { padding:0 6px; border:0; background:none; color:#A6CDB6; font-weight:500; }
+.owl-link:hover { color:#EEF3EC; text-decoration:underline; }
+.owl-stage button:focus-visible, .owl-helper button:focus-visible, .owl-return:focus-visible { outline:2px solid #F3F5EE; outline-offset:2px; }
+.owl-foot { display:flex; align-items:center; flex-wrap:wrap; gap:4px 10px; margin-top:12px; padding-top:6px; border-top:1px solid #134636; }
+.owl-foot__space { flex:1; }
+.owl-progress { display:flex; align-items:center; gap:10px; font-size:13px; color:#9FB3A8; }
+.owl-progress i { position:relative; width:84px; height:4px; border-radius:4px; overflow:hidden; background:#134636; }
+.owl-progress i::after { content:''; position:absolute; inset:0; background:#A6CDB6; transform:scaleX(var(--done)); transform-origin:left; transition:transform .4s ease; }
+
+/* Abertura e encerramento: a Coruja no centro, sob o refletor. */
+.is-opening .owl-speech, .is-closing .owl-speech { bottom:50%; transform:translate(-50%, 54%); width:min(560px, calc(100vw - 32px)); text-align:center; }
+.is-opening .owl-speech::before, .is-closing .owl-speech::before { content:''; position:absolute; left:50%; bottom:20%; width:640px; height:120vh; transform:translateX(-50%); pointer-events:none;
+  background:linear-gradient(180deg, rgba(243,245,238,.3), rgba(243,245,238,.06)); clip-path:polygon(46% 0, 54% 0, 92% 100%, 8% 100%); filter:blur(5px); }
+.is-opening .owl-host, .is-closing .owl-host { position:relative; width:min(360px, 74vw); margin:0 auto; }
+.is-opening .owl-actions, .is-closing .owl-actions, .is-opening .owl-foot, .is-closing .owl-foot { justify-content:center; }
+.is-opening .owl-foot__space, .is-closing .owl-foot__space { display:none; }
+.is-opening .owl-lectern h2, .is-closing .owl-lectern h2 { font-size:28px; }
+.is-opening .owl-host { animation:owl-enter .8s cubic-bezier(.2,.9,.3,1.1) both .15s; }
+@keyframes owl-enter { from { transform:translateY(42%); clip-path:inset(0 0 42% 0); } to { transform:none; clip-path:inset(0 0 0 0); } }
+
+/* Modo de trabalho: abaixo das janelas do sistema (1000) e do chat (60). */
+.owl-ring { position:fixed; z-index:54; pointer-events:none; border-radius:14px; box-shadow:0 0 0 2px #7FB08F, 0 0 0 6px rgba(166,205,182,.28); }
+.owl-helper { position:fixed; z-index:55; left:274px; bottom:20px; width:372px; color:#EEF3EC; font-family:'Inter', sans-serif; }
+.owl-helper .owl-host { width:104px; margin-left:16px; }
+.owl-helper .owl-lectern { padding:14px 18px; }
+.owl-helper h2 { font-size:17px; }
+.owl-helper p { font-size:14px; }
+.owl-helper .owl-actions { margin-top:12px; }
+.owl-helper.is-done .owl-host { animation:owl-bow .9s ease both; transform-origin:bottom; }
+@keyframes owl-bow { 40% { transform:translateY(16%) rotate(4deg); } }
+.owl-return { position:fixed; z-index:61; top:62px; left:50%; transform:translateX(-50%); display:flex; align-items:center; gap:10px; min-height:44px; padding:4px 18px 4px 10px; border:1px solid #3E8A6C; border-radius:12px; background:#073B2C; color:#F3F5EE; font:600 14px 'Inter', sans-serif; cursor:pointer; box-shadow:0 12px 34px rgba(0,0,0,.35); }
+.owl-return img { width:46px; }
+.owl-return.is-corner { z-index:55; top:auto; bottom:20px; left:274px; transform:none; }
+
+.owl-home { display:flex; align-items:center; gap:18px; margin-bottom:20px; padding:0 20px 0 14px; border-radius:16px; overflow:hidden; }
+.owl-home > img { align-self:flex-end; width:128px; flex:0 0 auto; }
+.owl-home__body { flex:1; min-width:0; padding:16px 0; }
+.owl-home__actions { display:flex; align-items:center; gap:4px; }
+.owl-home__steps { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0 0; padding:0; list-style:none; }
+.owl-home__steps button { display:flex; align-items:center; gap:7px; min-height:36px; padding:0 13px; border-radius:10px; font:500 13px 'Inter', sans-serif; cursor:pointer; }
+.owl-replay { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; max-width:920px; margin-top:24px; padding:16px 0 90px; font-size:14px; }
+.owl-replay button { min-height:40px; padding:0 16px; border-radius:10px; font:600 13px 'Inter', sans-serif; cursor:pointer; }
+
+@media (max-width:1023px) {
+  .owl-helper, .owl-return.is-corner { left:16px; bottom:calc(72px + env(safe-area-inset-bottom)); }
+  .owl-helper { right:16px; width:auto; max-width:420px; z-index:62; }
+}
+@media (max-width:640px) {
+  .owl-speech { bottom:calc(78px + env(safe-area-inset-bottom)); }
+  .owl-host { width:142px; margin-left:12px; }
+  .owl-lectern { padding:16px 16px 10px; }
+  .owl-lectern h2 { font-size:19px; }
+  .is-opening .owl-lectern h2, .is-closing .owl-lectern h2 { font-size:23px; }
+  .owl-lectern p { font-size:14px; }
+  .owl-helper .owl-host { width:78px; }
+  .owl-home { flex-wrap:wrap; gap:0 12px; padding:0 14px 12px 8px; }
+  .owl-home > img { width:88px; }
+  .owl-home__body { flex:1 1 180px; }
+  .owl-home__actions { width:100%; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .owl-curtain, .owl-valance, .owl-spot, .owl-progress i::after { transition:none !important; }
+  .owl-stage .owl-host, .owl-helper .owl-host { animation:none !important; }
+}

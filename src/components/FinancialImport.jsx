@@ -642,7 +642,7 @@ export function FinancialImport({ data, saveDataNow, applyServerConfirmedData })
         <div style={{ ...s.row, justifyContent:'space-between' }}>
           <div style={s.row}>
             <Btn variant={view === 'history' ? 'primary' : 'ghost'} onClick={() => { viewTouchedRef.current = true; setView('history') }}>Histórico de importações</Btn>
-            <Btn variant={view === 'new' ? 'primary' : 'ghost'} onClick={() => { viewTouchedRef.current = true; setView('new') }}>+ Nova importação</Btn>
+            <span data-tour="importar"><Btn variant={view === 'new' ? 'primary' : 'ghost'} onClick={() => { viewTouchedRef.current = true; setView('new') }}>+ Nova importação</Btn></span>
             <Btn variant={view === 'patients' ? 'primary' : 'ghost'} onClick={() => { viewTouchedRef.current = true; setView('patients') }}>Entradas sem paciente</Btn>
             <Btn variant={view === 'repeated' ? 'primary' : 'ghost'} onClick={() => { viewTouchedRef.current = true; setView('repeated') }}>Pagamentos repetidos{receiptReview.pending.length > 0 ? ` (${receiptReview.pending.length})` : ''}</Btn>
           </div>

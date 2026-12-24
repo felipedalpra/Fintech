@@ -47,7 +47,7 @@ export function GoogleCalendarBar({ google }) {
   // procurando um botão que a tela decidiu esconder por um erro que ninguém viu.
   if (status.statusError) {
     return (
-      <div className="google-calendar-control" data-testid="google-status-error">
+      <div data-tour="google" className="google-calendar-control" data-testid="google-status-error">
         <button
           type="button"
           className="google-calendar-button needs-reconnect"
@@ -97,7 +97,7 @@ export function GoogleCalendarBar({ google }) {
         : 'A conexão compartilhada deve ser feita por um administrador da clínica'
 
   return (
-    <div className="google-calendar-control">
+    <div data-tour="google" className="google-calendar-control">
       <button
         type="button"
         className={`google-calendar-button${status.connected ? ' is-connected' : ''}${status.needsReconnect ? ' needs-reconnect' : ''}${!status.canManage ? ' is-view-only' : ''}`}

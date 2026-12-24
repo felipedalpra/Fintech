@@ -20,6 +20,8 @@ import { importLegacyDataIfNeeded, saveFinanceData } from '../lib/financeStore.j
 import { mergePendingFinanceSave } from '../lib/pendingFinanceSave.js'
 import { createSerializedTaskQueue } from '../lib/serializedTaskQueue.js'
 import { useGoogleCalendarSync } from '../lib/useGoogleCalendarSync.js'
+import { useOwlShow } from '../lib/useOwlShow.js'
+import { OwlHomeCard, OwlReplay, OwlShow } from '../components/OwlShow.jsx'
 import { CLINICAL_SECTIONS } from '../lib/roleAccess.js'
 
 const lazyNamed = (loader, name) => lazy(() => loader().then(module => ({ default:module[name] })))
@@ -495,159 +497,6 @@ function QuickSearchModal({ open, onClose, navigate, sections }) {
   )
 }
 
-// ---- OnboardingWizard ----
-function OnboardingWizard({ onClose }) {
-  const [step, setStep] = useState(0)
-
-  const steps = [
-    {
-      icon:'👋',
-      title:'Bem-vindo ao SurgiMetrics!',
-      body:'SurgiMetrics é o ERP financeiro completo para clínicas de cirurgia plástica. Aqui você controla cirurgias, consultas, produtos, despesas, metas e muito mais — tudo integrado e automático.',
-      bodyNode:null,
-      action:'Começar',
-    },
-    {
-      icon:'◇',
-      title:'Cadastre seu primeiro procedimento',
-      body:null,
-      bodyNode:(
-        <div style={{ display:'flex', flexDirection:'column', gap:14, alignItems:'center', marginTop:8 }}>
-          <div style={{ fontSize:48, lineHeight:1, filter:'drop-shadow(0 0 12px rgba(59,130,246,0.4))' }}>◇</div>
-          <p style={{ fontSize:14, color:C.textSub, textAlign:'center', margin:0, lineHeight:1.7 }}>
-            Vá em <strong style={{ color:C.text }}>Procedimentos → + Novo Procedimento</strong> para criar seu catálogo cirúrgico.<br />
-            Os procedimentos serão usados ao registrar cirurgias, calcular margens e gerar relatórios automaticamente.
-          </p>
-        </div>
-      ),
-      action:'Entendido',
-    },
-    {
-      icon:'◈',
-      title:'Registre sua primeira cirurgia',
-      body:'No módulo Cirurgias você registra cada operação com o procedimento, paciente, valores, custos (hospital, anestesia, material) e status de pagamento. O sistema atualiza fluxo de caixa, DRE, balanço patrimonial e metas em tempo real.',
-      bodyNode:null,
-      action:'Vamos lá!',
-    },
-  ]
-
-  const current = steps[step]
-  const isLast = step === steps.length - 1
-
-  const handleAction = () => {
-    if (isLast) {
-      localStorage.setItem('surgimetrics_onboarded', 'true')
-      onClose()
-    } else {
-      setStep(s => s + 1)
-    }
-  }
-
-  return (
-    <div style={{
-      position:'fixed',
-      inset:0,
-      background:'rgba(0,0,0,0.82)',
-      display:'flex',
-      alignItems:'center',
-      justifyContent:'center',
-      zIndex:3000,
-      padding:20,
-    }}>
-      <div style={{
-        background:`linear-gradient(160deg, ${C.surface}, ${C.card})`,
-        border:`1px solid ${C.borderBright}`,
-        borderRadius:24,
-        padding:'36px 32px',
-        width:'100%',
-        maxWidth:480,
-        boxShadow:'0 32px 100px rgba(0,0,0,0.8)',
-        display:'flex',
-        flexDirection:'column',
-        alignItems:'center',
-      }}>
-        {/* Step dots */}
-        <div style={{ display:'flex', gap:8, marginBottom:28 }}>
-          {steps.map((_, i) => (
-            <div key={i} style={{
-              width: i === step ? 24 : 8,
-              height:8,
-              borderRadius:99,
-              background: i === step ? C.accent : i < step ? C.green : C.border,
-              transition:'all 0.3s ease',
-            }} />
-          ))}
-        </div>
-
-        {/* Icon */}
-        <div style={{ fontSize:52, marginBottom:16, lineHeight:1, textAlign:'center' }}>{current.icon}</div>
-
-        {/* Title */}
-        <h2 style={{
-          margin:'0 0 14px',
-          fontSize:22,
-          fontWeight:800,
-          color:C.text,
-          textAlign:'center',
-          letterSpacing:'-0.02em',
-        }}>{current.title}</h2>
-
-        {/* Body */}
-        <div style={{ width:'100%', marginBottom:28, minHeight:80, display:'flex', alignItems:'center', justifyContent:'center' }}>
-          {current.bodyNode
-            ? current.bodyNode
-            : <p style={{ fontSize:14, color:C.textSub, textAlign:'center', margin:0, lineHeight:1.75 }}>{current.body}</p>
-          }
-        </div>
-
-        {/* Action button */}
-        <button
-          onClick={handleAction}
-          style={{
-            background:`linear-gradient(135deg, ${C.accent}, ${C.purple})`,
-            color:'#fff',
-            border:'none',
-            borderRadius:12,
-            padding:'13px 32px',
-            fontSize:15,
-            fontWeight:700,
-            cursor:'pointer',
-            fontFamily:'inherit',
-            width:'100%',
-            transition:'opacity 0.15s',
-            boxShadow:`0 4px 20px ${C.accent}44`,
-          }}
-          onMouseEnter={e => { e.currentTarget.style.opacity = '0.88' }}
-          onMouseLeave={e => { e.currentTarget.style.opacity = '1' }}
-        >
-          {current.action}
-        </button>
-
-        {/* Skip */}
-        {!isLast && (
-          <button
-            onClick={() => {
-              localStorage.setItem('surgimetrics_onboarded', 'true')
-              onClose()
-            }}
-            style={{
-              background:'transparent',
-              border:'none',
-              color:C.textDim,
-              fontSize:12,
-              cursor:'pointer',
-              marginTop:14,
-              fontFamily:'inherit',
-            }}
-          >
-            Pular introdução
-          </button>
-        )}
-      </div>
-    </div>
-  )
-}
-
 // ---- SyncStatus ----
 // status: 'ok' | 'saving' | 'error'. Dá feedback real de salvamento ao usuário.
 function SyncStatus({ status = 'ok', saveError, onRetry, lastSavedAt }) {
@@ -720,7 +569,7 @@ export function FinanceWorkspace() {
   const { user, signOut } = useAuth()
   const { mode, toggleTheme } = useTheme()
   const { presentationMode, togglePresentationMode } = useFinancialPrivacy()
-  const { canAccess, clinicName, ownerId, role, isOwner, loading: roleLoading, scopeError } = useUserRole()
+  const { canAccess, clinicName, clinicId, ownerId, role, isOwner, loading: roleLoading, scopeError } = useUserRole()
   const canSeeFinancialIndicators = role === 'admin' || role === 'gestao'
   const isLightMode = mode === 'light'
   const [data, setRaw] = useState(createEmptyData)
@@ -1079,6 +928,11 @@ export function FinanceWorkspace() {
   }
   const accessibleAreas = AREAS.filter(canAccessArea)
   const accessibleItems = accessibleAreas.flatMap(a => a.sections).flatMap(s => s.items).filter(item => canAccess(item.id))
+  // Apresentação guiada pela Coruja: usa só o que este perfil abre.
+  const owlShow = useOwlShow({
+    ready:!loading && !roleLoading && !scopeError, user, ownerId, clinicId, role, isOwner, page,
+    pages:accessibleItems.map(item => item.id), canUseAi:canAccess('ai'), data:safeData, google,
+  })
   const comingSoonArea = COMING_SOON.find(a => a.id === page)
   const activeAreaId = comingSoonArea ? comingSoonArea.id : (areaIdForPage(page) || accessibleAreas[0]?.id)
   const activeArea = AREAS.find(a => a.id === activeAreaId)
@@ -1252,6 +1106,7 @@ export function FinanceWorkspace() {
             return (
               <button
                 key={area.id}
+                data-tour={`area-${area.id}`}
                 className={`surgi-area-tab${active ? ' is-active' : ''}`}
                 onClick={() => {
                   if (area.comingSoon) { navigate(`/app/${area.id}`); return }
@@ -1296,6 +1151,7 @@ export function FinanceWorkspace() {
             return (
               <button
                 key={area.id}
+                data-tour={`area-${area.id}`}
                 onClick={() => {
                   if (area.comingSoon) { navigate(`/app/${area.id}`); setMobileNavOpen(false); return }
                   const first = area.sections.flatMap(s => s.items).find(i => canAccess(i.id))
@@ -1374,6 +1230,7 @@ export function FinanceWorkspace() {
                   return (
                     <button
                       key={item.id}
+                      data-tour={`nav-${item.id}`}
                       className={`surgi-subnav-item${active ? ' is-active' : ''}`}
                       onClick={() => navigate(`/app/${item.id}`)}
                       style={{
@@ -1416,6 +1273,7 @@ export function FinanceWorkspace() {
                     <button
                       key={item.id}
                       type="button"
+                      data-tour={`settings-${item.id}`}
                       className={`surgi-subnav-item${active ? ' is-active' : ''}`}
                       onClick={() => { navigate(`/app/settings?tab=${item.id}`); if (isMobile) setMobileNavOpen(false) }}
                       style={{
@@ -1512,10 +1370,12 @@ export function FinanceWorkspace() {
         )}
 
         {loadError && <Card style={{ marginBottom:16, border:`1px solid ${C.red}33` }}><div style={{ color:C.red, fontSize:13 }}>{loadError}</div></Card>}
+        <OwlHomeCard show={owlShow} />
         {!hasData && !isInboxPage && !isClinicalPage && <Card style={{ marginBottom:20, border:`1px solid ${C.accent}33`, background:`linear-gradient(135deg, ${C.surface}, ${C.card})` }}><div style={{ display:'flex', justifyContent:'space-between', gap:16, flexWrap:'wrap', alignItems:'center' }}><div><div style={{ fontSize:12, color:C.accentLight, fontWeight:700, textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:6 }}>Operação vazia</div><div style={{ fontSize:18, fontWeight:700, color:C.text }}>Comece a operação sem digitação duplicada.</div><div style={{ fontSize:13, color:C.textSub, marginTop:6, lineHeight:1.55 }}>{canAccess('finance') ? 'Cadastre procedimentos, cirurgias, consultas, produtos e despesas. O restante alimenta os indicadores automaticamente.' : 'Cadastre pacientes e registre os atendimentos disponíveis para o seu perfil.'}</div></div><div style={{ fontSize:12, color:C.textDim, lineHeight:1.7, width:isMobile ? '100%' : 'auto' }}>Primeiro passo recomendado:{canAccess('plans') && <div>1. Procedimentos</div>}{canAccess('sales') && <div>2. Cirurgias</div>}<div>{canAccess('sales') ? '3' : '1'}. Consultas e produtos</div>{canAccess('finance') && <div>4. Despesas e metas</div>}</div></div></Card>}
         <Suspense fallback={<div style={{ display:'grid', gap:12 }}><SkeletonBlock w="36%" h={26} /><SkeletonBlock w="100%" h={180} /><SkeletonBlock w="100%" h={220} /></div>}>
           <Page data={safeData} setData={setData} saveDataNow={saveDataNow} applyServerConfirmedData={applyServerConfirmedData} saveError={saveError} google={google} />
         </Suspense>
+        {page === 'settings' && <OwlReplay show={owlShow} />}
         {page !== 'inbox' && !isClinicalPage && canAccess('ai') && (
           <Suspense fallback={null}>
             <CopilotWidget data={safeData} onAgendaChanged={refreshRemoteData} />
@@ -1532,6 +1392,7 @@ export function FinanceWorkspace() {
         navigate={navigate}
         sections={searchSections}
       />
+      <OwlShow show={owlShow} canAsk={page !== 'inbox' && !isClinicalPage && canAccess('ai')} />
 
     </div>
   )

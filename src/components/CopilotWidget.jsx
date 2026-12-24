@@ -53,6 +53,13 @@ export function CopilotWidget({ data, onAgendaChanged }) {
     finally { setLoaded(true); setLoadingConversations(false) }
   }
 
+  // Pedido de fora do chat (apresentação guiada): sempre abre, nunca fecha.
+  useEffect(() => {
+    const openFromShow = () => { setOpen(true); loadConversations() }
+    window.addEventListener('surgimetrics:open-copilot', openFromShow)
+    return () => window.removeEventListener('surgimetrics:open-copilot', openFromShow)
+  })
+
   const openCopilot = () => { setOpen(current => !current); if (!open) loadConversations() }
 
   const selectConversation = async conversation => {
@@ -200,7 +207,7 @@ export function CopilotWidget({ data, onAgendaChanged }) {
   const recent = conversations.filter(item => !item.is_pinned)
 
   return <>
-    <button type="button" onClick={openCopilot} style={{ position:'fixed', right:24, bottom:isMobile ? 'calc(74px + env(safe-area-inset-bottom))' : 24, width:62, height:62, borderRadius:20, border:`1px solid ${C.borderBright}`, background:C.surface, display:'grid', placeItems:'center', padding:6, cursor:'pointer', boxShadow:'0 18px 45px rgba(15, 23, 42, 0.35)', zIndex:60 }} title={open ? 'Fechar copiloto' : 'Abrir copiloto'}><img src="/assets/coruja-analitica.png" alt="Coruja analítica SurgiMetrics" style={{ width:'100%', height:'100%', objectFit:'cover', borderRadius:14 }} /></button>
+    <button type="button" data-tour="coruja" onClick={openCopilot} style={{ position:'fixed', right:24, bottom:isMobile ? 'calc(74px + env(safe-area-inset-bottom))' : 24, width:62, height:62, borderRadius:20, border:`1px solid ${C.borderBright}`, background:C.surface, display:'grid', placeItems:'center', padding:6, cursor:'pointer', boxShadow:'0 18px 45px rgba(15, 23, 42, 0.35)', zIndex:60 }} title={open ? 'Fechar copiloto' : 'Abrir copiloto'}><img src="/assets/coruja-analitica.png" alt="Coruja analítica SurgiMetrics" style={{ width:'100%', height:'100%', objectFit:'cover', borderRadius:14 }} /></button>
     {open && <div style={{ position:'fixed', right:24, bottom:isMobile ? 'calc(148px + env(safe-area-inset-bottom))' : 98, width:'min(820px, calc(100vw - 32px))', height:isMobile ? 'min(700px, calc(100vh - 220px))' : 'min(700px, calc(100vh - 140px))', borderRadius:24, border:`1px solid ${C.borderBright}`, background:C.card, boxShadow:'0 26px 80px rgba(15, 23, 42, 0.45)', zIndex:60, display:'flex', flexDirection:'column', overflow:'hidden' }}>
       <header style={{ padding:'16px 18px', borderBottom:`1px solid ${C.border}`, background:`radial-gradient(circle at top right, ${C.cyan}22, transparent 40%), linear-gradient(180deg, ${C.surface}, ${C.card})` }}><div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:12 }}><div style={{ display:'flex', alignItems:'center', gap:10 }}><AssistantPortrait /><div><div style={{ fontSize:11, color:C.textSub, fontWeight:700, textTransform:'uppercase', letterSpacing:'0.08em' }}>Copiloto financeiro</div><div style={{ color:C.text, fontWeight:800, marginTop:3 }}>Coruja analítica do SurgiMetrics</div></div></div><button type="button" onClick={() => setOpen(false)} style={iconButtonStyle}>×</button></div></header>
       <div style={{ display:'grid', gridTemplateColumns:isMobile ? '1fr' : '250px 1fr', minHeight:0, flex:1 }}>
