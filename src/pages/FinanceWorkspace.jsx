@@ -47,6 +47,7 @@ const Patients = lazyNamed(() => import('../components/Patients.jsx'), 'Patients
 const ClinicalRecords = lazyNamed(() => import('../components/ClinicalRecords.jsx'), 'ClinicalRecords')
 const CrmWorkspace = lazyNamed(() => import('../components/CrmWorkspace.jsx'), 'CrmWorkspace')
 const CrmDashboard = lazyNamed(() => import('../components/CrmDashboard.jsx'), 'CrmDashboard')
+const PatientOriginPage = lazyNamed(() => import('../components/PatientOriginInsights.jsx'), 'PatientOriginPage')
 const MeuDia = lazyNamed(() => import('../components/MeuDia.jsx'), 'MeuDia')
 const WhatsAppInbox = lazyNamed(() => import('../components/WhatsAppInbox.jsx'), 'WhatsAppInbox')
 const MetaAdsDashboard = lazyNamed(() => import('../components/MetaAdsDashboard.jsx'), 'MetaAdsDashboard')
@@ -76,6 +77,7 @@ const AREAS = [
       { title:'Relacionamento', items:[
         { id:'funnel',   label:'CRM',       icon:'funnel',   hint:'Gestão de oportunidades: tabela, kanban e agenda' },
         { id:'crm-painel', label:'Painel', icon:'reports', hint:'Conversão, origem e desempenho do funil' },
+        { id:'patient-origins', label:'Origem', icon:'reports', hint:'De onde vêm os pacientes e quem indica' },
         { id:'patients', label:'Pacientes', icon:'patients', hint:'Cadastro clínico e prontuários' },
         { id:'inbox',    label:'WhatsApp',  icon:'chat',     hint:'Caixa de entrada de todas as conversas' },
         { id:'ads',      label:'Anúncios',  icon:'reports',  hint:'Desempenho dos anúncios do Meta' },
@@ -187,6 +189,7 @@ const TITLES = {
   patients:'Pacientes',
   funnel:'CRM — Gestão de Oportunidades',
   'crm-painel':'Painel de CRM',
+  'patient-origins':'Origem dos pacientes',
   inbox:'WhatsApp',
   ads:'Anúncios — Meta Ads',
   tarefas:'Tarefas',
@@ -226,7 +229,8 @@ const SUBTITLES = {
   settings:'Ajuste perfil e preferências da plataforma.',
   patients:'Cadastro clínico CFM, prontuário eletrônico e histórico financeiro.',
   funnel:'Oportunidades comerciais em tabela, kanban e agenda — a mesma base, várias visualizações.',
-  'crm-painel':'Conversão por etapa, origem e responsável, pipeline ponderado e motivos de perda — sem cruzar o financeiro.',
+  'crm-painel':'Conversão por etapa, origem e responsável, pipeline ponderado e motivos de perda.',
+  'patient-origins':'De onde vêm os pacientes, quem indica e quantos consultaram ou operaram.',
   inbox:'Todas as conversas de WhatsApp da clínica, inclusive de números ainda não cadastrados como paciente.',
   ads:'Desempenho dos anúncios do Meta (Facebook/Instagram) por campanha, conjunto e anúncio.',
   tarefas:'Tarefas e follow-ups da equipe — de qualquer oportunidade ou avulsas, em Kanban ou tabela, com filtros combinados.',
@@ -267,6 +271,7 @@ const PAGES = {
   patients:Patients,
   funnel:CrmWorkspace,
   'crm-painel':CrmDashboard,
+  'patient-origins':PatientOriginPage,
   inbox:WhatsAppInbox,
   ads:MetaAdsDashboard,
   tarefas:TasksPanel,

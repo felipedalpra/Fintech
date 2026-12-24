@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import {
-  STAGE_PROB, funnelCounts, weightedPipeline, leadsBySource,
+  STAGE_PROB, funnelCounts, weightedPipeline,
   byResponsible, lossReasons, avgDaysPerStage, crmKpis,
 } from '../../src/lib/crmMetrics.js'
 
@@ -38,19 +38,6 @@ test('weightedPipeline soma só abertas (valor × probabilidade)', () => {
   // A: 10000*0.4=4000 ; B: 20000*0.6=12000 ; E: 0 → 16000, 3 abertas
   expect(p.total).toBeCloseTo(16000, 2)
   expect(p.count).toBe(3)
-})
-
-test('leadsBySource agrupa com total/ganhos/conversão; null vira "sem origem"', () => {
-  const s = leadsBySource(OPPS)
-  const inst = s.find(x => x.source === 'instagram')
-  expect(inst.total).toBe(3)
-  expect(inst.won).toBe(0)
-  expect(inst.conv).toBeCloseTo(0, 3)
-  const ind = s.find(x => x.source === 'indicacao')
-  expect(ind).toMatchObject({ total: 1, won: 1 })
-  expect(ind.conv).toBeCloseTo(1, 3)
-  expect(s.find(x => x.source === 'sem origem').total).toBe(1)
-  expect(s[0].source).toBe('instagram') // ordenado por total desc
 })
 
 test('byResponsible agrupa por responsável (total/ganhos/conversão)', () => {

@@ -9,6 +9,7 @@ import { decodePaymentMethod } from '../lib/paymentMethodCodec.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useUserRole } from '../context/UserRoleContext.jsx'
 import { PatientSelector } from './PatientSelector.jsx'
+import { PatientOriginCard } from './PatientOrigin.jsx'
 import { SurgeonField } from './SurgeonField.jsx'
 import { CITY_OPTIONS } from '../lib/clinicalCalendar.js'
 import { LOCATION_DETAIL_MAX_LENGTH } from '../lib/customProcedure.js'
@@ -377,6 +378,7 @@ export function Consultations({ data, setData, saveDataNow }) {
               value={form.patientId}
               onChange={(id, name) => setForm(current => ({ ...current, patientId: id, patient: name || current.patient }))}
             />
+            {form.patientId && <div style={{ marginTop:12 }}><PatientOriginCard patientId={form.patientId} onlyWhenMissing /></div>}
           </div>
           <FInput label="Identificador interno (opcional)" value={form.patient} onChange={value => setForm(current => ({ ...current, patient:value }))} placeholder="Apelido, código ou observação" />
           <SurgeonField value={form.surgeon} onChange={surgeon => setForm(current => ({ ...current, surgeon }))} />

@@ -68,14 +68,6 @@ function groupConv(rows) {
   return map
 }
 
-// Leads por origem (null → "sem origem"), com total/ganhos/conversão. Ordenado por total desc.
-export function leadsBySource(opps) {
-  const map = groupConv((opps || []).map(o => ({ key: (o.source || '').trim() || 'sem origem', won: o.status === 'ganho' })))
-  return [...map.entries()]
-    .map(([source, g]) => ({ source, total: g.total, won: g.won, conv: g.total ? g.won / g.total : 0 }))
-    .sort((a, b) => b.total - a.total || a.source.localeCompare(b.source))
-}
-
 // Desempenho por responsável (null → "sem responsável").
 export function byResponsible(opps) {
   const map = groupConv((opps || []).map(o => ({ key: o.responsible_user_id || 'none', won: o.status === 'ganho' })))

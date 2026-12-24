@@ -8,6 +8,9 @@ import { WhatsAppChat } from './WhatsAppChat.jsx'
 import { BudgetDocuments } from './BudgetDocuments.jsx'
 import { FilterBar } from './FilterBar.jsx'
 import { ListExportButton } from './ListExportButton.jsx'
+import { PatientOriginCard, PatientOriginFields } from './PatientOrigin.jsx'
+import { savePersonOrigin } from '../lib/patientOriginStore.js'
+import { EMPTY_ORIGIN, hasOriginAnswer } from '../lib/patientOrigin.js'
 import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useUserRole } from '../context/UserRoleContext.jsx'
@@ -105,6 +108,7 @@ export function Patients({ data, setData, saveDataNow }) {
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [form, setForm] = useState(emptyForm)
+  const [newOrigin, setNewOrigin] = useState(EMPTY_ORIGIN)
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [confirmArchiveId, setConfirmArchiveId] = useState(null)
@@ -157,6 +161,7 @@ export function Patients({ data, setData, saveDataNow }) {
 
   function openAdd() {
     setForm(emptyForm)
+    setNewOrigin(EMPTY_ORIGIN)
     setSaveError('')
     setEditingId(null)
     setShowForm(true)
@@ -225,6 +230,11 @@ export function Patients({ data, setData, saveDataNow }) {
       ? current.map(patient => patient.id === savedPatient.id ? savedPatient : patient)
       : [...current, savedPatient].sort((a, b) => a.full_name.localeCompare(b.full_name)))
     if (selected?.id === savedPatient.id) setSelected(savedPatient)
+    // O cadastro já está confirmado: se só a origem falhar, avisa e não pede para salvar de novo.
+    if (!editingId && hasOriginAnswer(newOrigin)) {
+      const { error } = await savePersonOrigin({ patientId:savedPatient.id }, newOrigin)
+      if (error) setSaveError('O paciente foi salvo, mas a origem não foi gravada. Abra a ficha do paciente, aba Dados, para registrar.')
+    }
     setSaving(false)
     setShowForm(false)
   }
@@ -484,6 +494,9 @@ export function Patients({ data, setData, saveDataNow }) {
           saving={saving}
           clinicalAccess={clinicalAccess}
           error={saveError}
+          editingId={editingId}
+          newOrigin={newOrigin}
+          setNewOrigin={setNewOrigin}
         />
       </Modal>
 
@@ -836,6 +849,7 @@ function PessoalTab({ patient }) {
 
   return (
     <div>
+      <div style={{ marginBottom:20 }}><PatientOriginCard patientId={patient.id} /></div>
       <TabSection title="Identificação">
         <Field label="Nome completo" value={patient.full_name} />
         <Field label="CPF" value={patient.cpf} />
@@ -1103,7 +1117,7 @@ const FORM_STEPS = [
   { id: 'revisao',       label: 'Revisão' },
 ]
 
-function PatientForm({ form, setForm, onSave, onCancel, saving, clinicalAccess, error }) {
+function PatientForm({ form, setForm, onSave, onCancel, saving, clinicalAccess, error, editingId, newOrigin, setNewOrigin }) {
   const [step, setStep] = useState(0)
   const [cepStatus, setCepStatus] = useState('')
   const cepRequestRef = useRef(0)
@@ -1181,11 +1195,19 @@ function PatientForm({ form, setForm, onSave, onCancel, saving, clinicalAccess, 
       </div>
     ),
     contato: (
+      <div style={{ display:'flex', flexDirection:'column', gap:18 }}>
       <div style={grid}>
         {fi('phone', 'Telefone', { placeholder: '(11) 99999-9999', standard:FIELD_STANDARDS.phone, autoComplete:'tel' })}
         {fi('email', 'E-mail', { type: 'email', placeholder: 'email@exemplo.com', standard:FIELD_STANDARDS.email, autoComplete:'email' })}
         {fi('emergency_contact_name', 'Contato de emergência', { placeholder: 'Nome' })}
         {fi('emergency_contact_phone', 'Telefone de emergência', { placeholder: '(11) 99999-9999', standard:FIELD_STANDARDS.phone, autoComplete:'tel' })}
+      </div>
+      {editingId
+        ? <PatientOriginCard patientId={editingId} />
+        : <section aria-label="Como chegou até a clínica" style={{ borderTop:`1px solid ${C.border}`, paddingTop:16 }}>
+            <strong style={{ display:'block', fontSize:13, color:C.text, marginBottom:12 }}>Como chegou até a clínica</strong>
+            <PatientOriginFields value={newOrigin} onChange={setNewOrigin} />
+          </section>}
       </div>
     ),
     endereco: (

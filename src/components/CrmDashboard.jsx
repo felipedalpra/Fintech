@@ -4,13 +4,15 @@ import './CrmDashboard.css'
 import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useUserRole } from '../context/UserRoleContext.jsx'
+import { fetchAllRows } from '../lib/fetchAllRows.js'
+import { OriginPeriodPicker, PatientOriginInsights } from './PatientOriginInsights.jsx'
 import { initials, avatarColor } from '../lib/avatar.js'
-import { funnelCounts, weightedPipeline, leadsBySource, byResponsible, lossReasons, avgDaysPerStage, crmKpis } from '../lib/crmMetrics.js'
+import { funnelCounts, weightedPipeline, byResponsible, lossReasons, avgDaysPerStage, crmKpis } from '../lib/crmMetrics.js'
 import { slaForLead, SLA_CONFIG } from '../lib/slaBusinessTime.js'
 import { resolveStages, stageProbFractions } from '../lib/crmStages.js'
 
 // Painel de CRM: lê oportunidades + histórico de estágios e calcula tudo no cliente
-// (módulo puro crmMetrics.js). Não cruza com o financeiro — conversão ≠ faturamento.
+// (módulo puro crmMetrics.js). Só a origem dos pacientes cruza com o financeiro (receita por origem).
 
 // Ordem e cor das etapas do funil de conversão (follow_up é pós-venda, fica fora).
 const STAGE_META = [
@@ -27,7 +29,6 @@ const STAGE_META = [
 const STAGE_ORDER = STAGE_META.map(s => s.key)
 const STAGE_LABEL = Object.fromEntries(STAGE_META.map(s => [s.key, s.label]))
 const DAY = 86400000
-const PERIODS = [{ v: 30, l: '30 dias' }, { v: 90, l: '90 dias' }, { v: 365, l: '12 meses' }, { v: 0, l: 'Tudo' }]
 
 function fmtBRL(v) {
   const n = Number(v) || 0
@@ -35,28 +36,12 @@ function fmtBRL(v) {
 }
 function pct(x) { return x == null ? '—' : `${Math.round(x * 100)}%` }
 
-// Busca TODAS as linhas paginando (PostgREST corta em 1000 por padrão — sem isso, KPIs/funil
-// ficariam errados silenciosamente em bases maiores, principalmente o histórico de estágios).
-async function fetchAll(makeQuery) {
-  const PAGE = 1000
-  let from = 0
-  let all = []
-  for (;;) {
-    const { data, error } = await makeQuery().range(from, from + PAGE - 1)
-    if (error) return { error }
-    all = all.concat(data || [])
-    if (!data || data.length < PAGE) break
-    from += PAGE
-  }
-  return { data: all }
-}
-
 // Oportunidades do período. Tenta incluir a probabilidade própria (crm_workspace_phase1.sql);
 // sem a coluna, segue com o conjunto antigo — o ponderado usa então só a probabilidade da etapa.
 async function fetchOpps(ownerId, cutoff) {
   const base = 'id, stage, status, value, source, responsible_user_id, stage_entered_at, created_at, first_response_at, lost_reason'
   // Arquivadas (crm_workspace_phase2.sql) saem de todo indicador, como saem da Tabela e do Kanban.
-  const run = fields => fetchAll(() => supabase.from('opportunities').select(fields)
+  const run = fields => fetchAllRows(() => supabase.from('opportunities').select(fields)
     .eq('user_id', ownerId).gte('created_at', cutoff).neq('status', 'arquivado')
     .order('created_at', { ascending: true }).order('id', { ascending: true }))
   const withProb = await run(`${base}, probability`)
@@ -64,7 +49,7 @@ async function fetchOpps(ownerId, cutoff) {
   return run(base)
 }
 
-export function CrmDashboard() {
+export function CrmDashboard({ data }) {
   const { user } = useAuth()
   const { ownerId } = useUserRole()
   const effectiveUserId = ownerId || user?.id
@@ -85,7 +70,7 @@ export function CrmDashboard() {
       const cutoff = period ? new Date(Date.now() - period * DAY).toISOString() : '1970-01-01'
       const [oppRes, histRes, memRes, stageRes] = await Promise.all([
         fetchOpps(effectiveUserId, cutoff),
-        fetchAll(() => supabase.from('opportunity_stage_history')
+        fetchAllRows(() => supabase.from('opportunity_stage_history')
           .select('opportunity_id, from_stage, to_stage, created_at')
           .eq('user_id', effectiveUserId).gte('created_at', cutoff)
           .order('created_at', { ascending: true }).order('opportunity_id', { ascending: true })),
@@ -124,7 +109,6 @@ export function CrmDashboard() {
   }, [opps])
   const pipeline = useMemo(() => weightedPipeline(opps, stageProb), [opps, stageProb])
   const funnel = useMemo(() => funnelCounts(opps, STAGE_ORDER), [opps])
-  const sources = useMemo(() => leadsBySource(opps), [opps])
   const responsibles = useMemo(() => byResponsible(opps), [opps])
   const times = useMemo(() => avgDaysPerStage(history), [history])
   const losses = useMemo(() => lossReasons(opps), [opps])
@@ -132,13 +116,11 @@ export function CrmDashboard() {
   if (loading) return <div style={{ color: C.textSub, fontSize: 14, padding: '40px 0', textAlign: 'center' }}>Carregando painel…</div>
   if (error) return <div style={{ color: C.red || '#D0683A', fontSize: 14, padding: 24 }}>Erro: {error}</div>
 
-  const seg = active => ({ padding: '7px 13px', borderRadius: 8, border: 'none', background: active ? C.card : 'transparent', color: active ? C.accent : C.textSub, fontSize: 12.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit' })
   const panel = { background: C.card, border: `1px solid ${C.border}`, borderRadius: 16, padding: 18 }
   const h3 = { margin: '0 0 3px', fontSize: 14, fontWeight: 800, color: C.text }
   const sub = { fontSize: 11.5, color: C.textSub, marginBottom: 16 }
 
   const maxFunnel = funnel[0]?.reached || 1
-  const maxSource = Math.max(1, ...sources.map(s => s.total))
   const maxResp = Math.max(1, ...responsibles.map(r => r.total))
   const maxTime = Math.max(1, ...Object.values(times))
   const empty = opps.length === 0
@@ -146,10 +128,10 @@ export function CrmDashboard() {
   return (
     <div>
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 18, flexWrap: 'wrap' }}>
-        <div style={{ display: 'inline-flex', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 11, padding: 4 }}>
-          {PERIODS.map(p => <button key={p.v} type="button" className="crm-period-btn" style={seg(period === p.v)} onClick={() => setPeriod(p.v)}>{p.l}</button>)}
-        </div>
+        <OriginPeriodPicker period={period} onChange={setPeriod} />
       </div>
+
+      <PatientOriginInsights data={data} period={period} />
 
       {empty && <div style={{ color: C.textSub, fontSize: 14, padding: '40px 0', textAlign: 'center' }}>Nenhuma oportunidade no período. Crie leads no <strong>Funil</strong>.</div>}
 
@@ -166,32 +148,20 @@ export function CrmDashboard() {
           <Kpi label="Aguardando 1ª resposta" value={<span>{sla.waiting}{sla.late > 0 && <span style={{ color: C.red || '#D0683A' }}> · {sla.late} atrasado{sla.late > 1 ? 's' : ''}</span>}</span>} color={sla.late > 0 ? (C.yellow || '#B08A14') : undefined} />
         </div>
 
-        {/* Funil + Origem */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.3fr) minmax(0, 1fr)', gap: 14, marginBottom: 14 }} className="crm-two">
-          <div className="crm-panel" style={panel}>
-            <h3 style={h3}>Funil de conversão</h3><div style={sub}>Quantos leads alcançam cada etapa e a taxa de passagem.</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
-              {funnel.map((f, i) => (
-                <div key={f.stage} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                  <span className="crm-funnel-label" style={{ width: 132, flexShrink: 0, fontSize: 12, fontWeight: 600, color: C.textSub, display: 'flex', alignItems: 'center', gap: 7, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                    <span style={{ width: 8, height: 8, borderRadius: '50%', background: STAGE_META[i].color, flexShrink: 0 }} />{STAGE_META[i].label}
-                  </span>
-                  <div style={{ flex: 1, background: C.surface, borderRadius: 8, height: 28, overflow: 'hidden', minWidth: 0 }}>
-                    <div style={{ height: '100%', width: `${Math.max(6, (f.reached / maxFunnel) * 100)}%`, background: STAGE_META[i].color, borderRadius: 8, display: 'flex', alignItems: 'center', padding: '0 10px', color: '#fff', fontSize: 12, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{f.reached}</div>
-                  </div>
-                  <span className="crm-funnel-value" style={{ width: 48, flexShrink: 0, textAlign: 'right', fontSize: 12, fontWeight: 700, color: C.textSub, fontVariantNumeric: 'tabular-nums' }}>{f.conv == null ? '—' : pct(f.conv)}</span>
+        <div className="crm-panel" style={{ ...panel, marginBottom: 14 }}>
+          <h3 style={h3}>Funil de conversão</h3><div style={sub}>Quantos leads alcançam cada etapa e a taxa de passagem.</div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+            {funnel.map((f, i) => (
+              <div key={f.stage} style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <span className="crm-funnel-label" style={{ width: 132, flexShrink: 0, fontSize: 12, fontWeight: 600, color: C.textSub, display: 'flex', alignItems: 'center', gap: 7, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: STAGE_META[i].color, flexShrink: 0 }} />{STAGE_META[i].label}
+                </span>
+                <div style={{ flex: 1, background: C.surface, borderRadius: 8, height: 28, overflow: 'hidden', minWidth: 0 }}>
+                  <div style={{ height: '100%', width: `${Math.max(6, (f.reached / maxFunnel) * 100)}%`, background: STAGE_META[i].color, borderRadius: 8, display: 'flex', alignItems: 'center', padding: '0 10px', color: '#fff', fontSize: 12, fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>{f.reached}</div>
                 </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="crm-panel" style={panel}>
-            <h3 style={h3}>Leads por origem</h3><div style={sub}>De onde vêm e quanto cada origem converte.</div>
-            {sources.length === 0 ? <Dim>Sem origens registradas.</Dim> : sources.map(s => (
-              <BarRow key={s.source} label={s.source} frac={s.total / maxSource} color={C.purple || '#A97BD0'}
-                value={`${s.total} · ${pct(s.conv)}`} />
+                <span className="crm-funnel-value" style={{ width: 48, flexShrink: 0, textAlign: 'right', fontSize: 12, fontWeight: 700, color: C.textSub, fontVariantNumeric: 'tabular-nums' }}>{f.conv == null ? '—' : pct(f.conv)}</span>
+              </div>
             ))}
-            <div style={{ fontSize: 11, color: C.textDim, marginTop: 4 }}>o 2º número = conversão daquela origem</div>
           </div>
         </div>
 

@@ -10,6 +10,8 @@ import { opportunityPerson } from '../lib/crmContact.js'
 import { Person360Drawer } from './Person360Drawer.jsx'
 import { BudgetDocuments } from './BudgetDocuments.jsx'
 import { useMask } from '../lib/useMask.js'
+import { PatientOriginCard } from './PatientOrigin.jsx'
+import { ORIGIN_SOURCES, originLabel } from '../lib/patientOrigin.js'
 
 // Modal de criar/editar oportunidade (+ fechar como ganho/perdido).
 // Ao editar, ganha abas: Dados / Atualizações / Tarefas / Timeline.
@@ -45,6 +47,18 @@ export function OpportunityEditor({ open, onClose, opp, stages, members, ownerId
   }, [open, opp, stages, initialTab])
 
   const set = (k, v) => setForm(f => ({ ...f, [k]: v }))
+
+  // A coluna "Origem do lead" acompanha a origem da pessoa (o banco faz a mesma cópia). O formulário
+  // muda junto para "Salvar" não devolver a origem antiga. Texto próprio da clínica e lead da Meta
+  // não mudam.
+  function sourceFollowsOrigin() {
+    const known = ['', 'auto', 'whatsapp', ...ORIGIN_SOURCES.map(o => o.l.toLowerCase())]
+    return !opp?.meta_lead_id && known.includes(String(form.source || '').trim().toLowerCase())
+  }
+  function originAnswered(origin) {
+    const label = originLabel(ORIGIN_SOURCES, origin.source)
+    if (sourceFollowsOrigin() && (label || !['auto', 'whatsapp'].includes(String(form.source).toLowerCase()))) set('source', label)
+  }
 
   function addTag() {
     const t = tagDraft.trim()
@@ -138,10 +152,10 @@ export function OpportunityEditor({ open, onClose, opp, stages, members, ownerId
                 <div style={{ fontSize: 10, color: C.textDim, marginTop: 2 }}>Arraste o card para mover</div></div>
             : <FInput label="Estágio" value={form.stage} onChange={v => set('stage', v)} options={(stages || []).map(s => ({ v: s.key, l: s.label }))} />}
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
-          <FInput label="Origem" value={form.source} onChange={v => set('source', v)} options={sourceOpts} creatable placeholder="Instagram, indicação…" />
-          <FInput label="Responsável" value={form.responsible_user_id} onChange={v => set('responsible_user_id', v)} options={memberOpts} />
-        </div>
+        <FInput label="Responsável" value={form.responsible_user_id} onChange={v => set('responsible_user_id', v)} options={memberOpts} />
+        <PatientOriginCard patientId={form.patient_id} contactId={form.contact_id} onlyWhenMissing={!isEdit} onAnswer={originAnswered}
+          onSaved={() => { if (isEdit && sourceFollowsOrigin()) onSaved({ updated: { id: opp.id, source: form.source || null } }) }}
+          fallback={<FInput label="Origem" value={form.source} onChange={v => set('source', v)} options={sourceOpts} creatable placeholder="Instagram, indicação…" />} />
 
         <div>
           <label style={base.label}>Tags</label>
