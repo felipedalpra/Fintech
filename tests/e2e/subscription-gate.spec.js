@@ -16,8 +16,15 @@ test('conta nova cadastra o cartão antes de entrar', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('inválido')
   await page.getByLabel('CPF ou CNPJ').fill('529.982.247-25')
   await page.getByRole('button', { name:'Continuar para o cartão' }).click()
+  await expect(page.getByRole('alert')).toHaveText('Informe o CEP com 8 números.')
+  await page.route('https://viacep.com.br/**', route => route.fulfill({ json:{ logradouro:'Rua das Flores', bairro:'Centro', localidade:'Goiânia', uf:'GO' } }))
+  await page.getByLabel('CEP').fill('74000-000')
+  await expect(page.getByLabel('Rua')).toHaveValue('Rua das Flores')
+  await expect(page.getByLabel('Bairro')).toHaveValue('Centro')
+  await page.getByLabel('Número').fill('10')
+  await page.getByRole('button', { name:'Continuar para o cartão' }).click()
   await page.waitForURL('**/termos?checkout=asaas')
-  expect(sent).toMatchObject({ name:'Pessoa Teste', email:'pessoa@clinica.com.br' })
+  expect(sent).toMatchObject({ name:'Pessoa Teste', email:'pessoa@clinica.com.br', zip:'74000-000', street:'Rua das Flores', number:'10', district:'Centro' })
 })
 
 test('volta do Asaas confere o cartão e libera', async ({ page }) => {

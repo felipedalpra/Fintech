@@ -116,6 +116,25 @@ export async function findAsaasPayment(config, externalReference) {
   return Array.isArray(data?.data) ? (data.data[0] || null) : null
 }
 
+// O Checkout do Asaas só abre para cliente com endereço. A cidade o próprio Asaas define pelo CEP.
+export async function updateAsaasBillingCustomer(config, customerId, { contact, address }) {
+  return asaasRequest({
+    ...config,
+    path:`/customers/${encodeURIComponent(customerId)}`,
+    method:'PUT',
+    body:{
+      name:contact.name,
+      cpfCnpj:contact.document,
+      email:contact.email,
+      ...(contact.phone ? { mobilePhone:contact.phone } : {}),
+      postalCode:address.zip,
+      address:address.street,
+      addressNumber:address.number,
+      province:address.district,
+    },
+  })
+}
+
 export function buildAsaasPaymentPayload({ customerId, billingType, amount, dueDate, description, externalReference }) {
   if (!['BOLETO', 'PIX'].includes(billingType)) throw new Error('Escolha boleto ou Pix.')
   const normalizedAmount = Math.round(Number(amount || 0) * 100) / 100

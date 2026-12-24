@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { buildAsaasCardCheckoutPayload } from '../../api/_lib/billingProvider.js'
-import { continuationDate, endSubscription, firstChargeDate, publicSubscription, statusFromPayments, syncCardAccount } from '../../api/_lib/saasBilling.js'
+import { buildAsaasCardCheckoutPayload, updateAsaasBillingCustomer } from '../../api/_lib/billingProvider.js'
+import { continuationDate, endSubscription, firstChargeDate, parseBillingAddress, publicSubscription, statusFromPayments, syncCardAccount } from '../../api/_lib/saasBilling.js'
 
 const NOW = new Date('2026-12-24T15:00:00Z')
 
@@ -28,6 +28,17 @@ test('checkout pede só cartão, é recorrente e leva a data da primeira cobran�
   expect(payload.items[0]).toMatchObject({ quantity:1, value:500 })
   expect(payload.callback.successUrl).toBe('https://x.test/app/dashboard?cartao=ok')
   expect(() => buildAsaasCardCheckoutPayload({ customerId:'cus_1', amount:0, firstDueDate:'2027-01-23' })).toThrow('Valor')
+})
+
+test('endereço é obrigatório e segue para o cadastro do Asaas', async () => {
+  const body = { zip:'74000-000', street:' Rua das Flores ', number:'10', district:'Centro' }
+  const address = parseBillingAddress(body)
+  expect(address).toEqual({ zip:'74000000', street:'Rua das Flores', number:'10', district:'Centro' })
+  for (const [key, message] of [['zip', 'CEP'], ['street', 'rua'], ['number', 'número'], ['district', 'bairro']]) expect(() => parseBillingAddress({ ...body, [key]:'' })).toThrow(message)
+  let sent
+  await updateAsaasBillingCustomer({ apiKey:'k', environment:'sandbox', fetchImpl:async (url, options) => { sent = { url, method:options.method, body:JSON.parse(options.body) }; return { ok:true, status:200, text:async () => '{}' } } }, 'cus_1', { contact:{ name:'Pessoa', document:'52998224725', email:'a@b.co', phone:'' }, address })
+  expect(sent).toMatchObject({ method:'PUT', body:{ postalCode:'74000000', address:'Rua das Flores', addressNumber:'10', province:'Centro' } })
+  expect(sent.url).toContain('/customers/cus_1')
 })
 
 test('situação vem das cobranças reais e ignora a cobrança futura', () => {
