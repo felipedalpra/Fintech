@@ -75,13 +75,13 @@ export function ConsultationConversion({ data, period }) {
             <div style={sub}>Consultas que viraram cirurgia</div>
             <div style={figure} data-testid="conversion-rate">{summary.rate == null ? '—' : `${summary.toReview ? 'Pelo menos ' : ''}${Math.round(summary.rate * 100)}%`}</div>
             <div style={sub}>{summary.consulted
-              ? `${summary.converted} de ${plural(summary.consulted, 'pessoa', 'pessoas')}: ${plural(summary.operated, 'operou', 'operaram')} e ${summary.scheduled} com cirurgia marcada.${summary.toReview ? ` Outras ${summary.toReview} estão a conferir.` : ''}`
+              ? `${summary.converted} de ${plural(summary.consulted, 'pessoa', 'pessoas')}: ${plural(summary.operated, 'operou', 'operaram')} e ${summary.scheduled} com cirurgia marcada.${summary.toReview ? ` Mais ${plural(summary.toReview, 'pessoa', 'pessoas')} a conferir.` : ''}`
               : 'Ninguém fez a primeira consulta neste período.'}</div>
           </div>
           <div>
             <div style={sub}>Tempo até a cirurgia</div>
             <div style={figure} data-testid="conversion-days">{summary.medianDays == null ? '—' : plural(Math.round(summary.medianDays), 'dia', 'dias')}</div>
-            <div style={sub}>{summary.converted ? `Metade operou em até esse prazo depois da primeira consulta (${plural(summary.converted, 'pessoa', 'pessoas')}).` : 'Aparece com a primeira cirurgia do período.'}</div>
+            <div style={sub}>{summary.converted ? `Mediana entre a primeira consulta e a cirurgia feita ou marcada (${plural(summary.converted, 'pessoa', 'pessoas')}).` : 'Aparece com a primeira cirurgia do período.'}</div>
           </div>
         </div>
       </div>
