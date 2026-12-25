@@ -14,7 +14,8 @@ export function photoExpiresAt(url) {
 export function profileIsStale(profile, now = Date.now()) {
   if (!profile) return true
   const age = now - Date.parse(profile.checked_at)
-  if (!profile.photo_url) return age > 24 * HOUR
+  // Sem foto pode ser privacidade ou uma consulta que falhou: tenta de novo no mesmo dia.
+  if (!profile.photo_url) return age > 3 * HOUR
   const expires = photoExpiresAt(profile.photo_url)
   return age > 7 * 24 * HOUR || (expires != null && now > expires - HOUR)
 }

@@ -492,3 +492,30 @@ test('mostra o nome verdadeiro e a foto do grupo, buscados no WhatsApp', async (
   await expect(page.locator('.wa-participant-avatar img')).toHaveCount(2)
   expect(new Set(asked).size).toBe(asked.length)
 })
+
+test('fotos aparecem mesmo enquanto um histórico longo ainda está carregando', async ({ page }) => {
+  const row = (index, extra = {}) => ({ ...MESSAGES[5], id:`h${index}`, provider_message_id:`P${index}`, phone:`55619${String(index % 60).padStart(7, '0')}`, contact_phone:`55619${String(index % 60).padStart(7, '0')}`, body:`Mensagem ${index}`, patient_id:null, patients:null, created_at:new Date(Date.UTC(2026, 9, 10, 18) - index * 60_000).toISOString(), ...extra })
+  const newest = Date.UTC(2026, 9, 10, 18)
+  let pages = 0
+  await page.unroute('**/rest/v1/whatsapp_messages*')
+  // Histórico que nunca acaba durante o teste: uma página nova a cada 120 ms.
+  await page.route('**/rest/v1/whatsapp_messages*', async route => {
+    const query = new URL(route.request().url()).searchParams
+    if (query.get('whatsapp_number_id') !== 'eq.n1') return route.fulfill({ json:[] })
+    const limit = Number(query.get('limit')) || 50, before = query.get('created_at')?.replace('lt.', '')
+    const start = before ? Math.round((newest - Date.parse(before)) / 60_000) + 1 : 0
+    if (before) { pages += 1; await new Promise(resolve => setTimeout(resolve, 120)) }
+    return route.fulfill({ json:Array.from({ length:limit }, (_, offset) => row(start + offset)) }).catch(() => {})
+  })
+  await page.route('**/rest/v1/whatsapp_chat_profiles*', route => route.fulfill({ json:[] }))
+  await page.route('**/api/whatsapp?action=chat-profiles', route => {
+    const body = route.request().postDataJSON()
+    return route.fulfill({ json:{ profiles:body.addresses.map(address => ({ whatsapp_number_id:body.whatsappNumberId, address, name:null, photo_url:PROFILE_PHOTO, checked_at:new Date().toISOString() })) } })
+  })
+  await page.goto('/app/inbox')
+  await expect(page.locator('.wa-conversation').first().locator('.wa-avatar img')).toBeVisible()
+  await page.locator('.wa-conversation-list').evaluate(element => { element.scrollTop = element.scrollHeight })
+  const before = pages
+  await expect(page.locator('.wa-conversation').last().locator('.wa-avatar img')).toBeVisible()
+  await expect.poll(() => pages).toBeGreaterThan(before)
+})

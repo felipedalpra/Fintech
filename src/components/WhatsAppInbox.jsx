@@ -133,7 +133,7 @@ export function WhatsAppInbox() {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const navigate = useNavigate()
   const { profiles, request:requestProfiles, renew:renewProfiles } = useWhatsAppChatProfiles(ownerId)
-  const [listReach, setListReach] = useState(14)
+  const [listReach, setListReach] = useState(30)
   const [replyText, setReplyText] = useState(''), [showEmoji, setShowEmoji] = useState(false), [emojiGroup, setEmojiGroup] = useState('recent')
   const [replyNumberId, setReplyNumberId] = useState(''), [sending, setSending] = useState(false), [uploading, setUploading] = useState(false), [recording, setRecording] = useState(false)
   const [pendingSend, setPendingSend] = useState(null)
@@ -605,17 +605,24 @@ export function WhatsAppInbox() {
     return list
   }, [allConversations, filterMode, filterNumber, filterResponsible, numberOwner, search])
   const current = allConversations.find(conversation => conversation.key === selectedPhone) || null
-  // Pede nome e foto do que está à vista, com uma pausa para não disparar a cada rolagem.
+  // Pede nome e foto do que está à vista. A espera junta os pedidos, mas não
+  // recomeça a cada mudança: o histórico pode levar minutos carregando sem pausa.
+  const wantedProfilesRef = useRef([]), profileTimerRef = useRef(null)
   useEffect(() => {
     const online = new Set(selectableNumbers.map(number => number.id))
     const seen = current?.isGroup ? current.items.filter(message => message.direction === 'inbound').slice(0, 80) : []
-    const targets = [...(current ? [current] : []), ...conversations.slice(0, listReach)]
+    wantedProfilesRef.current = [...(current ? [current] : []), ...conversations.slice(0, listReach)]
       .map(conversation => ({ numberId:conversation.numberId, address:conversationAddress(conversation) }))
       .concat(seen.map(message => ({ numberId:message.whatsapp_number_id, address:participantAddress(message) })))
       .filter(target => online.has(target.numberId))
-    const timer = setTimeout(() => requestProfiles(targets), 500)
-    return () => clearTimeout(timer)
+  }, [conversations, current, listReach, selectableNumbers])
+  const requestProfilesRef = useRef(requestProfiles)
+  requestProfilesRef.current = requestProfiles
+  useEffect(() => {
+    if (profileTimerRef.current) return
+    profileTimerRef.current = setTimeout(() => { profileTimerRef.current = null; requestProfilesRef.current(wantedProfilesRef.current) }, 400)
   }, [conversations, current, listReach, selectableNumbers, requestProfiles])
+  useEffect(() => () => { clearTimeout(profileTimerRef.current); profileTimerRef.current = null }, [])
   const participantPhoto = message => profiles.get(profileKey(message.whatsapp_number_id, participantAddress(message)))?.photo_url
   // No celular a lista cobre a conversa: ela só conta como vista depois de aberta.
   const chatVisible = !narrow || !mobileListOpen

@@ -35,8 +35,8 @@ test('foto é renovada antes de o endereço expirar', () => {
   expect(profileIsStale(null, NOW)).toBe(true)
   expect(profileIsStale(row(url(NOW + 48 * HOUR), 5), NOW)).toBe(false)
   expect(profileIsStale(row(url(NOW + 0.5 * HOUR), 5), NOW)).toBe(true)
-  expect(profileIsStale(row(null, 5), NOW)).toBe(false)
-  expect(profileIsStale(row(null, 25), NOW)).toBe(true)
+  expect(profileIsStale(row(null, 2), NOW)).toBe(false)
+  expect(profileIsStale(row(null, 4), NOW)).toBe(true)
 })
 
 test('pede em lotes por número, sem repetir', () => {
