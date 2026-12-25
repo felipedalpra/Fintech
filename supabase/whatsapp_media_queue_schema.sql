@@ -14,4 +14,9 @@ create index if not exists idx_whatsapp_webhook_media_queue
   on public.whatsapp_webhook_events(received_at)
   where processing_status = 'media_pending';
 
+-- Sem este índice, cada busca da fila lê a tabela inteira e passa do limite de
+-- 8 s do banco: a fila para e mensagens recebidas deixam de aparecer.
+create index if not exists idx_whatsapp_webhook_event_status
+  on public.whatsapp_webhook_events(processing_status, received_at);
+
 commit;
