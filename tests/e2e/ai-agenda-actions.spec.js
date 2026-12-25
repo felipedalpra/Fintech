@@ -100,8 +100,8 @@ async function mockCopilotAgenda(page, options = {}) {
 test('não executa ação da agenda sem confirmação explícita', async ({ page }) => {
   const store = await mockCopilotAgenda(page)
   await page.goto('/app/calendar')
-  await page.getByTitle('Abrir copiloto').click()
-  await page.getByPlaceholder('Pergunte ao copiloto').fill('Cria uma consulta para Bruno Souza hoje às 15h')
+  await page.getByTitle('Falar com a Íris').click()
+  await page.getByPlaceholder('Pergunte ou peça algo à Íris').fill('Cria uma consulta para Bruno Souza hoje às 15h')
   await page.getByRole('button', { name:'Enviar', exact:true }).click()
 
   await expect(page.getByRole('button', { name:'Confirmar ação' })).toBeVisible()
@@ -112,8 +112,8 @@ test('não executa ação da agenda sem confirmação explícita', async ({ page
 test('confirma ação, executa uma vez e atualiza a Agenda sem recarregar a página', async ({ page }) => {
   const store = await mockCopilotAgenda(page)
   await page.goto('/app/calendar')
-  await page.getByTitle('Abrir copiloto').click()
-  await page.getByPlaceholder('Pergunte ao copiloto').fill('Cria uma consulta para Bruno Souza hoje às 15h')
+  await page.getByTitle('Falar com a Íris').click()
+  await page.getByPlaceholder('Pergunte ou peça algo à Íris').fill('Cria uma consulta para Bruno Souza hoje às 15h')
   await page.getByRole('button', { name:'Enviar', exact:true }).click()
   await page.getByRole('button', { name:'Confirmar ação' }).click()
 
@@ -127,8 +127,8 @@ test('registra recebimento somente após confirmação e atualiza a conta', asyn
   const store = await mockCopilotAgenda(page, { scenario:'receipt' })
   const date = todayIso()
   await page.goto('/app/calendar')
-  await page.getByTitle('Abrir copiloto').click()
-  await page.getByPlaceholder('Pergunte ao copiloto').fill('Registra R$ 1.000 da consulta da Ana Costa hoje via Pix')
+  await page.getByTitle('Falar com a Íris').click()
+  await page.getByPlaceholder('Pergunte ou peça algo à Íris').fill('Registra R$ 1.000 da consulta da Ana Costa hoje via Pix')
   await page.getByRole('button', { name:'Enviar', exact:true }).click()
 
   await expect(page.getByRole('button', { name:'Confirmar ação' })).toBeVisible()
@@ -146,8 +146,8 @@ test('registra recebimento somente após confirmação e atualiza a conta', asyn
 test('estorna recebimento somente após confirmação e reabre a parcela', async ({ page }) => {
   const store = await mockCopilotAgenda(page, { scenario:'receipt-reversal' })
   await page.goto('/app/calendar')
-  await page.getByTitle('Abrir copiloto').click()
-  await page.getByPlaceholder('Pergunte ao copiloto').fill('Estorna o recebimento da parcela da Ana Costa lançado em duplicidade')
+  await page.getByTitle('Falar com a Íris').click()
+  await page.getByPlaceholder('Pergunte ou peça algo à Íris').fill('Estorna o recebimento da parcela da Ana Costa lançado em duplicidade')
   await page.getByRole('button', { name:'Enviar', exact:true }).click()
 
   await expect(page.getByRole('button', { name:'Confirmar ação' })).toBeVisible()
@@ -164,8 +164,8 @@ test('estorna recebimento somente após confirmação e reabre a parcela', async
 test('cria despesa somente após confirmação explícita', async ({ page }) => {
   const store = await mockCopilotAgenda(page, { scenario:'expense' })
   await page.goto('/app/calendar')
-  await page.getByTitle('Abrir copiloto').click()
-  await page.getByPlaceholder('Pergunte ao copiloto').fill('Lança uma despesa de R$ 1.200 de material cirúrgico para hoje')
+  await page.getByTitle('Falar com a Íris').click()
+  await page.getByPlaceholder('Pergunte ou peça algo à Íris').fill('Lança uma despesa de R$ 1.200 de material cirúrgico para hoje')
   await page.getByRole('button', { name:'Enviar', exact:true }).click()
 
   await expect(page.getByRole('button', { name:'Confirmar ação' })).toBeVisible()
@@ -182,8 +182,8 @@ test('cria despesa somente após confirmação explícita', async ({ page }) => 
 test('corrige uma despesa somente após confirmação explícita', async ({ page }) => {
   const store = await mockCopilotAgenda(page, { scenario:'expense-update' })
   await page.goto('/app/calendar')
-  await page.getByTitle('Abrir copiloto').click()
-  await page.getByPlaceholder('Pergunte ao copiloto').fill('Corrige a despesa de material cirúrgico para R$ 1.350')
+  await page.getByTitle('Falar com a Íris').click()
+  await page.getByPlaceholder('Pergunte ou peça algo à Íris').fill('Corrige a despesa de material cirúrgico para R$ 1.350')
   await page.getByRole('button', { name:'Enviar', exact:true }).click()
   await expect(page.getByRole('button', { name:'Confirmar ação' })).toBeVisible()
   expect(store.getExecuteCalls()).toBe(0)
@@ -196,8 +196,8 @@ test('corrige uma despesa somente após confirmação explícita', async ({ page
 test('cancela uma despesa somente após confirmação explícita', async ({ page }) => {
   const store = await mockCopilotAgenda(page, { scenario:'expense-cancel' })
   await page.goto('/app/calendar')
-  await page.getByTitle('Abrir copiloto').click()
-  await page.getByPlaceholder('Pergunte ao copiloto').fill('Cancela a despesa duplicada de material cirúrgico')
+  await page.getByTitle('Falar com a Íris').click()
+  await page.getByPlaceholder('Pergunte ou peça algo à Íris').fill('Cancela a despesa duplicada de material cirúrgico')
   await page.getByRole('button', { name:'Enviar', exact:true }).click()
   await expect(page.getByRole('button', { name:'Confirmar ação' })).toBeVisible()
   expect(store.getExecuteCalls()).toBe(0)
