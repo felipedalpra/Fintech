@@ -84,8 +84,8 @@ async function mockCopilotVisualizations(page, { withVisualizations = true } = {
 
 async function askCopilot(page, question) {
   await page.goto('/app/calendar')
-  await page.getByTitle('Abrir copiloto').click()
-  await page.getByPlaceholder('Pergunte ao copiloto').fill(question)
+  await page.getByTitle('Falar com a Íris').click()
+  await page.getByPlaceholder('Pergunte ou peça algo à Íris').fill(question)
   await page.getByRole('button', { name: 'Enviar', exact: true }).click()
 }
 
@@ -96,27 +96,28 @@ test('renderiza KPIs, gráfico de barras, progresso e tabela na resposta do Copi
   await expect(page.getByRole('region', { name: 'Resumo financeiro' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Resumo financeiro' })).toContainText('Receita')
   await expect(page.getByRole('region', { name: 'Resumo financeiro' })).toContainText('R$ 12.000')
-  await expect(page.getByRole('region', { name: 'Resumo financeiro' })).toContainText('62.5%')
+  await expect(page.getByRole('region', { name: 'Resumo financeiro' })).toContainText('62,5%')
 
   await expect(page.getByRole('region', { name: 'Desempenho por procedimento' })).toBeVisible()
   await expect(page.getByRole('region', { name: 'Desempenho por procedimento' })).toContainText('Mastopexia')
-  await expect(page.getByRole('region', { name: 'Progresso das metas' })).toContainText('75.0%')
+  await expect(page.getByRole('region', { name: 'Progresso das metas' })).toContainText('75,0%')
   await expect(page.getByRole('region', { name: 'Contas a receber em aberto' })).toContainText('Ana Costa')
   await expect(page.getByRole('region', { name: 'Contas a receber em aberto' })).toContainText('R$ 3.500')
-  await expect(page.getByRole('region', { name: 'Contas a receber em aberto' }).getByRole('button', { name:'↓ Exportar Excel' })).toBeVisible()
-  await expect(page.getByRole('region', { name: 'Contas a receber em aberto' }).getByRole('button', { name:'⎙ Imprimir / PDF' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Contas a receber em aberto' }).getByRole('button', { name:'Baixar em Excel' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Contas a receber em aberto' }).getByRole('button', { name:'Imprimir ou salvar em PDF' })).toBeVisible()
 })
 
 test('mostra a central de auditoria do agente', async ({ page }) => {
   await mockCopilotVisualizations(page)
   await page.route('**/api/financial-assistant?action=audit', route => route.fulfill({ json:{ events:[{ id:'a1', entity_type:'action_confirmed', action:'ai_assistant_event', details:{ action:'confirm_appointment' }, created_at:'2026-12-20T12:00:00.000Z' }] } }))
   await page.goto('/app/calendar')
-  await page.getByTitle('Abrir copiloto').click()
+  await page.getByTitle('Falar com a Íris').click()
   const auditResponse = page.waitForResponse(response => response.url().includes('/api/financial-assistant?action=audit'))
-  await page.getByRole('button', { name:'Auditoria do agente' }).click()
+  await page.getByRole('button', { name:'Conversas', exact:true }).click()
   await auditResponse
+  await page.getByRole('button', { name:'O que a Íris fez' }).click()
   await expect(page.getByText('Ação confirmada', { exact:true })).toBeVisible()
-  await expect(page.getByText(/confirm_appointment/)).toBeVisible()
+  await expect(page.getByText('Confirmar compromisso', { exact:true })).toBeVisible()
 })
 
 test('permite alternar a métrica de um gráfico sem perder os dados da conversa', async ({ page }) => {
@@ -138,4 +139,50 @@ test('mantém resposta textual normal quando não há visualizações', async ({
 
   await expect(page.getByText('Sua consulta foi encontrada e está confirmada.', { exact: true })).toBeVisible()
   await expect(page.getByRole('region')).toHaveCount(0)
+})
+
+test('pedido pronto só preenche a caixa; Esc fecha e devolve o foco', async ({ page }) => {
+  await mockCopilotVisualizations(page)
+  await page.goto('/app/calendar')
+  await page.getByTitle('Falar com a Íris').click()
+  await page.getByRole('button', { name:'Registrar um recebimento' }).click()
+  await expect(page.getByPlaceholder('Pergunte ou peça algo à Íris')).toHaveValue('Registre o recebimento de ')
+  await expect(page.locator('[data-role="user"]')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog', { name:'Conversa com a Íris' })).toHaveCount(0)
+  await expect(page.getByTitle('Falar com a Íris')).toBeFocused()
+})
+
+test('no celular o chat cobre a tela e nada da plataforma fica por cima', async ({ page }) => {
+  await page.setViewportSize({ width:390, height:844 })
+  await mockCopilotVisualizations(page)
+  await page.goto('/app/dashboard')
+  await page.getByTitle('Falar com a Íris').click()
+  const covered = () => page.evaluate(() => {
+    const spots = []
+    for (let x = 10; x < 390; x += 20) for (let y = 10; y < 844; y += 20) spots.push(document.elementFromPoint(x, y)?.closest('.iris-chat') ? 0 : 1)
+    return spots.reduce((sum, item) => sum + item, 0)
+  })
+  await expect.poll(covered).toBe(0)
+})
+
+test('excluir conversa pede confirmação e falha não some com ela', async ({ page }) => {
+  await mockCopilotVisualizations(page)
+  let deletes = 0
+  await page.route('**/api/financial-assistant**', route => {
+    const request = route.request()
+    if (request.method() === 'GET') return route.fulfill({ json:{ conversations:[{ id:'c1', title:'Conversa de teste', updated_at:'2026-12-20T12:00:00Z' }], events:[] } })
+    deletes += 1
+    return route.fulfill({ status:500, json:{} })
+  })
+  await page.goto('/app/calendar')
+  await page.getByTitle('Falar com a Íris').click()
+  await page.getByRole('button', { name:'Conversas', exact:true }).click()
+  await page.getByRole('button', { name:'Opções da conversa Conversa de teste' }).click()
+  await page.getByRole('button', { name:'Excluir', exact:true }).click()
+  expect(deletes).toBe(0)
+  await page.getByRole('button', { name:'Excluir conversa' }).click()
+  await expect(page.getByRole('alert')).toContainText('Ela continua na lista')
+  await expect(page.getByText('Conversa de teste')).toBeVisible()
+  expect(deletes).toBe(1)
 })

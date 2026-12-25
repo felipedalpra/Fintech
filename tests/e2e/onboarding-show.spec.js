@@ -140,9 +140,10 @@ test('perguntar à Íris abre o chat e guarda o lugar', async ({ page }) => {
   await scene(page, 'iris')
   await click(page, 'Perguntar à Íris')
   await expect(stage(page)).toHaveCount(0)
-  await expect(page.getByRole('button', { name:/Nova conversa/ })).toBeVisible()
+  await expect(page.getByPlaceholder('Pergunte ou peça algo à Íris')).toBeVisible()
   await click(page, 'Voltar para a apresentação')
   await scene(page, 'iris')
+  await expect(page.getByPlaceholder('Pergunte ou peça algo à Íris')).toHaveCount(0)
 })
 
 test('no celular o destaque cai na barra de baixo e nada sai da tela', async ({ page }) => {

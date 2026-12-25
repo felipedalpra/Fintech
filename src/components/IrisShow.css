@@ -103,3 +103,5 @@
   .iris-flight, .iris-flight img { transition:none; }
   .iris-hover, .iris-stage .iris-host, .iris-helper .iris-host { animation:none !important; }
 }
+/* No celular o chat ocupa a tela toda; a volta fica por cima dele. */
+@media (max-width:640px) { .iris-return:not(.is-corner) { z-index:951; top:auto; bottom:calc(112px + env(safe-area-inset-bottom)); } }

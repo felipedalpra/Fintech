@@ -94,6 +94,7 @@ export function useIrisShow({ ready, user, ownerId, clinicId, role, isOwner, pag
     openStep:step => show(step, { mode:'work', solo:true }),
     returnToStep:() => navigate(scene.path),
     resume:() => {
+      window.dispatchEvent(new CustomEvent('surgimetrics:close-copilot'))
       const target = scene || scenes[0]
       show(target, { mode:state.mode, solo:state.solo })
     },

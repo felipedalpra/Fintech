@@ -14,7 +14,7 @@ test('equipe não recebe dados ou ações financeiras na interface', async ({ pa
   await expect(page.getByRole('button', { name:'Configurações', exact:true })).toHaveCount(0)
   await expect(page.getByText('Qualidade financeira', { exact:true })).toHaveCount(0)
   await expect(page.getByRole('button', { name:'Alertas', exact:true })).toHaveCount(0)
-  await expect(page.getByTitle('Abrir copiloto')).toHaveCount(0)
+  await expect(page.getByTitle('Falar com a Íris')).toHaveCount(0)
 
   // Espera o perfil resolver de verdade. Antes, as asserções negativas passavam durante o
   // loading e a tela mudava para admin logo depois, produzindo falso positivo de permissão.
@@ -104,7 +104,7 @@ test('financeiro operacional vê apenas as rotinas financeiras', async ({ page }
   await expect(page.getByRole('button', { name:'Fluxo de caixa', exact:true })).toHaveCount(0)
   await expect(page.getByRole('button', { name:'Indicadores', exact:true })).toHaveCount(0)
   await expect(page.getByText('Caixa atual', { exact:true })).toHaveCount(0)
-  await expect(page.getByTitle('Abrir copiloto')).toHaveCount(0)
+  await expect(page.getByTitle('Falar com a Íris')).toHaveCount(0)
 
   await page.goto('/app/meu-dia')
   await expect(page.getByRole('button', { name:'Atendimentos', exact:true })).toBeVisible()
