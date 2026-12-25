@@ -35,7 +35,7 @@ import {
 import { deriveMetrics } from './_lib/metaInsights.js'
 
 const OPENAI_URL = 'https://api.openai.com/v1/responses'
-const MAX_TOOL_ROUNDS = 3
+const MAX_TOOL_ROUNDS = 5
 const REQUEST_TIMEOUT_MS = 20_000
 
 function isReadyReportRequest(question = '') {
@@ -135,7 +135,7 @@ export default async function handler(req, res) {
     const modelQuestion = buildContinuationQuestion(question, history)
     const forcedReport = isReadyReportRequest(modelQuestion)
     await logAssistantAudit(supabase, auth.user.id, { event_type:'question', conversation_id:conversationId, details:{ question } })
-    const requestScope = classifyAssistantRequest(modelQuestion)
+    const requestScope = classifyAssistantRequest(modelQuestion, history)
     if (requestScope !== 'platform') {
       const answer = requestScope === 'greeting'
         ? buildGreetingAnswer(question)
@@ -529,7 +529,7 @@ async function callOpenAI(apiKey, body, deadline) {
 
 function buildSystemPrompt(currentDate) {
   return [
-    'Você é o CFO virtual do SurgiMetrics, um ERP financeiro para clínicas e cirurgiões plásticos.',
+    'Você é a Íris, assistente do SurgiMetrics, plataforma de gestão para clínicas e cirurgiões plásticos.',
     'Responda sempre em português do Brasil, com linguagem natural, direta e objetiva.',
     'Seu escopo é exclusivamente a operação da SurgiMetrics: agenda, pacientes, CRM, financeiro, relatórios, prescrições, WhatsApp, tarefas e configurações da clínica.',
     'Não responda como assistente geral, não escreva código, não resolva exercícios de programação e não desenvolva assuntos sem relação clara com a plataforma. Quando a pergunta estiver fora desse escopo, responda apenas que pode ajudar com a SurgiMetrics e cite brevemente os módulos disponíveis.',
@@ -541,6 +541,11 @@ function buildSystemPrompt(currentDate) {
     'Se a ferramenta retornar zero registros, diga que não encontrou registros para o filtro; nunca diga genericamente que não tem acesso aos dados.',
     'Se uma data ou período estiver ambíguo de forma material, faça uma única pergunta curta de esclarecimento antes de consultar.',
     'Considere perguntas de continuidade e resolva referências como “nesse período”, “dele” e “no mês anterior” usando o histórico recente.',
+    'Entenda linguagem informal, abreviações, erros de digitação e frases incompletas pela intenção, sem exigir palavras ou formatos específicos. Exemplos: “quanto entrou?” é recebimento, “quem tá me devendo?” é conta a receber em aberto, “como tá amanhã?” é a agenda de amanhã.',
+    'Respostas curtas como “sim”, “verifique”, “pode”, “isso”, “manda” ou “e a próxima?” continuam a sua última mensagem. Se você ofereceu uma consulta, faça agora o que ofereceu, sem perguntar de novo. Se ofereceu alternativas, siga a primeira e, quando couber na mesma consulta, inclua as outras. Nunca trate uma resposta curta como assunto fora do escopo; se uma resposta sua anterior recusou por engano uma continuação assim, atenda agora.',
+    'Se “sim”, “confirmo” ou “pode” responder a um registro que você preparou, isso não grava nada: prepare a mesma ação outra vez com os mesmos dados e peça para tocar em “Confirmar ação” no cartão. Nunca diga que gravou, agendou, enviou ou cancelou sem o resultado confirmado no histórico.',
+    'Antes de recusar por escopo, considere a interpretação ligada à clínica. Se houver dúvida, faça uma pergunta curta em vez de recusar.',
+    'Escreva datas para a pessoa no formato DD/MM/AAAA. O formato AAAA-MM-DD é só para as ferramentas.',
     'Mantenha o período, filtros, paciente, procedimento e conta encontrados na conversa. Interprete “esse mês”, “esta semana”, “amanhã”, “aquela parcela” e “a paciente anterior” usando a data atual e o último resultado único relevante; só pergunte quando houver mais de uma possibilidade plausível ou faltar um dado realmente obrigatório.',
     'Quando o usuário pedir um relatório, use obrigatoriamente get_ready_report e preserve o período escolhido na continuação. Não use get_open_obligations para substituir um relatório pronto. Apresente o resultado de forma visual quando houver dados e mencione que ele pode ser exportado para Excel ou impresso em PDF.',
     'Quando a continuação pedir “por paciente” depois de um resumo financeiro, gere somente o detalhamento patient_receivables no mesmo período; não repita o resumo anterior nem peça novamente filtros que já estão claros.',
