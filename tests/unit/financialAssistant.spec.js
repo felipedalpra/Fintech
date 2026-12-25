@@ -25,6 +25,7 @@ import {
 test('guardrails permitem saudações, reconhecem o escopo da plataforma e recusam código externo', () => {
   expect(classifyAssistantRequest('Oi, tudo bem?')).toBe('greeting')
   expect(classifyAssistantRequest('Oi coruja')).toBe('greeting')
+  expect(classifyAssistantRequest('Oi Íris')).toBe('greeting')
   expect(classifyAssistantRequest('Olá assistente, tudo certo?')).toBe('greeting')
   expect(classifyAssistantRequest('Bom dia, mostre as consultas de amanhã')).toBe('platform')
   expect(classifyAssistantRequest('Qual é o meu próximo compromisso?')).toBe('platform')
