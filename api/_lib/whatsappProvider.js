@@ -21,6 +21,7 @@ import {
   logoutEvolutionInstance,
   resolveEvolutionPhoneLids,
   sendEvolutionMedia,
+  sendEvolutionReaction,
   sendEvolutionText,
 } from './evolutionClient.js'
 
@@ -71,9 +72,14 @@ export async function configureProviderWebhook(number, webhookUrl) {
   return configureZApiReceiveWebhook(connection.instanceUrl, number.api_token, webhookUrl)
 }
 
-export async function sendProviderText(number, to, text) {
+export async function sendProviderReaction(number, args) {
+  if (whatsappProvider(number) !== 'evolution') throw Object.assign(new Error('Reações não estão disponíveis neste número.'), { statusCode:400 })
+  return sendEvolutionReaction(number.provider_instance_name, args)
+}
+
+export async function sendProviderText(number, to, text, options) {
   return whatsappProvider(number) === 'evolution'
-    ? sendEvolutionText(number.provider_instance_name, to, text)
+    ? sendEvolutionText(number.provider_instance_name, to, text, options)
     : sendWhatsAppText(number.instance_url, number.api_token, to, text)
 }
 

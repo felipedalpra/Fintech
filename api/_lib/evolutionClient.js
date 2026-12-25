@@ -175,11 +175,25 @@ function confirmedMessageId(data) {
   return String(id)
 }
 
-export async function sendEvolutionText(instanceName, to, text) {
+// A citação leva só o código da mensagem: o provider busca o original no histórico dele.
+const quotedBody = quotedId => quotedId ? { quoted:{ key:{ id:String(quotedId) } } } : {}
+
+export async function sendEvolutionReaction(instanceName, { to, providerMessageId, fromMe, participant, emoji }) {
+  const name = safeInstanceName(instanceName)
+  const recipient = evolutionRecipient(to)
+  const jid = value => value.includes('@') ? value : `${value}@s.whatsapp.net`
+  const data = await evolutionRequest(`/message/sendReaction/${encodeURIComponent(name)}`, {
+    method:'POST',
+    body:{ key:{ remoteJid:jid(recipient), fromMe:fromMe === true, id:String(providerMessageId), ...(participant ? { participant:jid(evolutionRecipient(participant)) } : {}) }, reaction:String(emoji || '') },
+  })
+  return confirmedMessageId(data)
+}
+
+export async function sendEvolutionText(instanceName, to, text, { quotedId } = {}) {
   const name = safeInstanceName(instanceName)
   const data = await evolutionRequest(`/message/sendText/${encodeURIComponent(name)}`, {
     method: 'POST',
-    body: { number: evolutionRecipient(to), text: String(text || '') },
+    body: { number: evolutionRecipient(to), text: String(text || ''), ...quotedBody(quotedId) },
   })
   return confirmedMessageId(data)
 }
@@ -206,7 +220,7 @@ export function buildEvolutionMediaRequest(type, { to, mediaUrl, caption = '', f
 export async function sendEvolutionMedia(instanceName, type, args) {
   const name = safeInstanceName(instanceName)
   const { path, body } = buildEvolutionMediaRequest(type, args)
-  const data = await evolutionRequest(`/message/${path}/${encodeURIComponent(name)}`, { method: 'POST', body, timeoutMs: 30_000 })
+  const data = await evolutionRequest(`/message/${path}/${encodeURIComponent(name)}`, { method: 'POST', body: { ...body, ...quotedBody(args?.quotedId) }, timeoutMs: 30_000 })
   return confirmedMessageId(data)
 }
 

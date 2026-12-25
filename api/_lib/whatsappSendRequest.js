@@ -23,6 +23,7 @@ export function whatsappSendRequestFingerprint(payload) {
     payload.mediaUrl || null,
     payload.mediaMime || null,
     payload.fileName || null,
+    ...(payload.quotedProviderMessageId ? [payload.quotedProviderMessageId] : []),
   ]
   return createHash('sha256').update(JSON.stringify(canonical)).digest('hex')
 }

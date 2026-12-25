@@ -73,9 +73,10 @@ test('converte destinatários canônicos para o formato da Evolution', () => {
 test('preserva eventos de grupo que antes eram descartados pelo parser', () => {
   const base = { event:'messages.upsert', data:{ key:{ id:'GROUP-1', remoteJid:'120363001234@g.us', participant:'5511999999999@s.whatsapp.net' }, pushName:'Ana', messageTimestamp: 1730000000 } }
   expect(parseEvolutionIncomingMessage({ ...base, data:{ ...base.data, message:{ reactionMessage:{ text:'👍' } } } })).toMatchObject({ isGroup:true, msgType:'text', text:'Reação: 👍', senderPhone:'5511999999999' })
-  expect(parseEvolutionIncomingMessage({ ...base, data:{ ...base.data, message:{ stickerMessage:{} } } })).toMatchObject({ isGroup:true, text:'[Figurinha recebida]' })
+  expect(parseEvolutionIncomingMessage({ ...base, data:{ ...base.data, message:{ stickerMessage:{} } } })).toMatchObject({ isGroup:true, msgType:'image', text:'[Figurinha]' })
   expect(parseEvolutionIncomingMessage({ ...base, data:{ ...base.data, message:{ contactMessage:{ displayName:'Dra. Ana' } } } })).toMatchObject({ isGroup:true, text:'Contato compartilhado: Dra. Ana' })
-  expect(parseEvolutionIncomingMessage({ ...base, data:{ ...base.data, message:{ albumMessage:{} } } })).toMatchObject({ isGroup:true, text:'[Álbum recebido]' })
+  // O álbum é só o envelope: cada foto chega como mensagem própria.
+  expect(parseEvolutionIncomingMessage({ ...base, data:{ ...base.data, message:{ albumMessage:{} } } })).toBeNull()
 })
 
 test('preserva a reação ligada à mensagem original', () => {

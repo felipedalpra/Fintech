@@ -10,7 +10,9 @@ import { OPEN_TASK_STATUSES } from '../lib/taskQueue.js'
 import { dayKey } from '../lib/taskViews.js'
 import { initials, avatarColor } from '../lib/avatar.js'
 import { isCrmContactSchemaMissing, opportunityPerson } from '../lib/crmContact.js'
-import { loadConversationStates, operationalConversationKey, unreadCountForConversation } from '../lib/operationalWorkspace.js'
+import { loadConversationStates } from '../lib/operationalWorkspace.js'
+import { buildConversations, readInboxPage } from '../lib/whatsappInboxData.js'
+import { loadInboxPage } from '../lib/whatsappInboxApi.js'
 
 // "Meu dia": a home do operador. Junta o que a pessoa logada precisa resolver hoje —
 // tarefas de hoje/atrasadas atribuídas a mim, leads (oportunidades) novos do dia atribuídos a mim,
@@ -72,12 +74,12 @@ export function MeuDia({ data = {} }) {
         }
         return result
       }
-      const [taskRes, oppRes, messageRes, stateRes] = await Promise.all([
+      const [taskRes, oppRes, inboxRes, stateRes] = await Promise.all([
         supabase.from('tasks')
           .select('id, title, due_date, status, assigned_user_id, patient_id, opportunity_id, patients(full_name), opportunities(title)')
           .eq('assigned_user_id', uid).in('status', OPEN_TASK_STATUSES),
         fetchOpportunities(),
-        supabase.from('whatsapp_messages').select('phone, direction, created_at, whatsapp_number_id, is_group, chat_lid, contact_phone').eq('user_id', effectiveUserId).eq('direction', 'inbound').order('created_at', { ascending:false }).limit(500),
+        loadInboxPage(500, 0),
         loadConversationStates(effectiveUserId),
       ])
       if (!mounted) return
@@ -85,14 +87,8 @@ export function MeuDia({ data = {} }) {
       if (oppRes.error) { setError(oppRes.error.message); setLoading(false); return }
       setTasks(taskRes.data ?? [])
       setOpps(oppRes.data ?? [])
-      const stateMap = new Map((stateRes.data || []).map(state => [state.conversation_key, state]))
-      const grouped = new Map()
-      ;(messageRes.data || []).forEach(message => {
-        const key = operationalConversationKey(message)
-        if (!grouped.has(key)) grouped.set(key, [])
-        grouped.get(key).push(message)
-      })
-      setUnreadChats(Array.from(grouped.entries()).filter(([key, rows]) => unreadCountForConversation(rows, stateMap.get(key)) > 0).length)
+      const { summaries, rows } = readInboxPage(inboxRes.data)
+      setUnreadChats(buildConversations({ messages:rows, summaries, states:new Map((stateRes.data || []).map(state => [state.conversation_key, state])) }).filter(item => item.unreadCount > 0 && !item.archived).length)
       setLoading(false)
     }
     load()

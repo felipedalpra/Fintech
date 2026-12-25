@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
-import { C } from '../theme.js'
 import { supabase } from '../lib/supabase.js'
 import { useUserRole } from '../context/UserRoleContext.jsx'
 import { Btn, ConfirmModal, FInput } from './UI.jsx'
 import { FIELD_STANDARDS } from '../lib/formFieldStandards.js'
+import { formatPhone } from '../lib/whatsappInboxFormat.js'
+import './WhatsAppSettings.css'
 
 // Gerência dos números de WhatsApp Business da clínica (admin). Evolution usa
 // chave global somente no backend; Z-API permanece disponível para rollback.
@@ -32,10 +33,8 @@ export function WhatsAppNumbers({ canManageAll = true }) {
   const [replayBusy, setReplayBusy] = useState(null)
   const [archiveBusy, setArchiveBusy] = useState(null)
   const [confirmArchive, setConfirmArchive] = useState(null)
-  const [showArchived, setShowArchived] = useState(false)
 
   async function load() {
-    setLoading(true)
     const [numResult, memRes] = await Promise.allSettled([
       whatsappApi('list-numbers', {}),
       canManageAll ? supabase.rpc('clinic_team') : Promise.resolve({ data:[], error:null }), // somente gestores precisam do roster para atribuir números
@@ -146,7 +145,7 @@ export function WhatsAppNumbers({ canManageAll = true }) {
     setMsg(null)
     try {
       await testConnection({ whatsappNumberId: n.id })
-      setConnectionStatus(prev => ({ ...prev, [n.id]: { ok: true, text: 'Conectado · celular sincronizado' } }))
+      setConnectionStatus(prev => ({ ...prev, [n.id]: { ok: true, text: 'Conectado, celular sincronizado' } }))
     } catch (error) {
       setConnectionStatus(prev => ({ ...prev, [n.id]: { ok: false, text: error.message } }))
       setMsg({ type: 'error', text: error.message })
@@ -191,7 +190,7 @@ export function WhatsAppNumbers({ canManageAll = true }) {
         if (updated?.active && updated.connection_state === 'open') {
           cancelled = true
           clearInterval(interval)
-          setConnectionStatus(prev => ({ ...prev, [numberId]: { ok:true, text:'Conectado · celular sincronizado' } }))
+          setConnectionStatus(prev => ({ ...prev, [numberId]: { ok:true, text:'Conectado, celular sincronizado' } }))
           setMsg({ type:'success', text:`"${updated.label}" conectado com sucesso.` })
           setQrCode(null)
           return
@@ -200,7 +199,7 @@ export function WhatsAppNumbers({ canManageAll = true }) {
       if (attempts >= MAX_ATTEMPTS && !cancelled) {
         cancelled = true
         clearInterval(interval)
-        setConnectionStatus(prev => ({ ...prev, [numberId]: { ok:false, text:'QR Code expirado. Clique em "Conectar / novo QR" para gerar outro.' } }))
+        setConnectionStatus(prev => ({ ...prev, [numberId]: { ok:false, text:'QR Code expirado. Gere outro para conectar.' } }))
       }
     }, POLL_MS)
 
@@ -223,7 +222,7 @@ export function WhatsAppNumbers({ canManageAll = true }) {
       setEditingId(null)
       setEditInstanceUrl('')
       setEditApiToken('')
-      setConnectionStatus(prev => ({ ...prev, [n.id]: { ok: true, text: 'Conectado · celular sincronizado' } }))
+      setConnectionStatus(prev => ({ ...prev, [n.id]: { ok: true, text: 'Conectado, celular sincronizado' } }))
       setMsg({ type: 'success', text: `Conexão de "${n.label}" testada e salva. Mensagens enviadas pelo WhatsApp também serão sincronizadas.` })
     } catch (error) {
       setConnectionStatus(prev => ({ ...prev, [n.id]: { ok: false, text: error.message } }))
@@ -268,7 +267,7 @@ export function WhatsAppNumbers({ canManageAll = true }) {
     setMsg(null)
     try {
       await whatsappApi('set-number-archived', { whatsappNumberId:n.id, archived:false })
-      setMsg({ type:'success', text:`"${n.label}" voltou pra lista. Use "Conectar / novo QR" pra reconectar.` })
+      setMsg({ type:'success', text:`"${n.label}" voltou para a lista. Leia o QR Code para reconectar.` })
       await load()
     } catch (error) {
       setMsg({ type:'error', text:error.message })
@@ -285,10 +284,10 @@ export function WhatsAppNumbers({ canManageAll = true }) {
     setMsg(null)
     try {
       for (const event of events) await whatsappApi('replay-webhook', { eventId:event.id })
-      setMsg({ type:'success', text:`${events.length} evento(s) reprocessado(s) com sucesso.` })
+      setMsg({ type:'success', text:`${events.length === 1 ? '1 mensagem recuperada' : `${events.length} mensagens recuperadas`}.` })
       await load()
     } catch (error) {
-      setMsg({ type:'error', text:`Reprocessamento interrompido: ${error.message}` })
+      setMsg({ type:'error', text:`A recuperação parou: ${error.message}` })
       await load()
     } finally {
       setReplayBusy(null)
@@ -301,30 +300,7 @@ export function WhatsAppNumbers({ canManageAll = true }) {
       : `${WEBHOOK_BASE}&number=${n.id}&token=${n.webhook_secret || ''}`
   }
   function copy(text) {
-    try { navigator.clipboard?.writeText(text); setMsg({ type: 'success', text: 'URL copiada.' }) } catch { /* ignore */ }
-  }
-
-  const s = {
-    item: { display: 'flex', flexDirection: 'column', gap: 14, padding: '18px 20px', borderRadius: 14, border: `1px solid ${C.border}`, background: C.bg, marginBottom: 14 },
-    row: { display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' },
-    identityRow: { display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' },
-    actionsRow: { display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', paddingTop: 2 },
-    dangerRow: { display: 'flex', justifyContent: 'flex-end', paddingTop: 12, marginTop: 2, borderTop: `1px solid ${C.border}` },
-    label: { fontSize: 14, fontWeight: 700, color: C.text },
-    phone: { fontSize: 12, color: C.textSub },
-    hook: { fontSize: 11, color: C.textDim, wordBreak: 'break-all', background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, padding: '6px 8px', flex: 1, minWidth: 220 },
-    tagOn: { fontSize: 10, fontWeight: 700, color: '#3FB585', border: '1px solid #3FB58555', borderRadius: 6, padding: '2px 7px' },
-    tagOff: { fontSize: 10, fontWeight: 700, color: C.textDim, border: `1px solid ${C.border}`, borderRadius: 6, padding: '2px 7px' },
-    linkBtn: { background: 'none', border: 'none', color: C.accent, fontSize: 12, cursor: 'pointer', fontFamily: 'inherit', padding: 0 },
-    assign: { fontSize: 12, padding: '5px 8px', borderRadius: 8, border: `1px solid ${C.border}`, background: C.surface, color: C.text, fontFamily: 'inherit' },
-    unassignedTag: { fontSize: 10, fontWeight: 700, color: C.yellow || '#B08A14', border: `1px solid ${(C.yellow || '#B08A14')}55`, borderRadius: 6, padding: '2px 7px' },
-    connectionOk: { fontSize: 10, fontWeight: 700, color: '#3FB585', border: '1px solid #3FB58555', borderRadius: 6, padding: '2px 7px' },
-    connectionError: { fontSize: 10, fontWeight: 700, color: C.red || '#D0683A', border: `1px solid ${(C.red || '#D0683A')}55`, borderRadius: 6, padding: '2px 7px' },
-    editor: { padding: 12, borderRadius: 10, border: `1px solid ${C.border}`, background: C.surface, display: 'flex', flexDirection: 'column', gap: 10 },
-    providerTag: { fontSize: 10, fontWeight: 700, color: C.accent, border: `1px solid ${C.accent}55`, borderRadius: 6, padding: '2px 7px' },
-    qrBox: { margin: '14px 0', padding: 16, borderRadius: 12, border: `1px solid ${C.border}`, background: C.surface, display: 'flex', alignItems: 'center', gap: 16, flexWrap: 'wrap' },
-    sectionLabel: { fontSize: 12, fontWeight: 700, color: C.textSub, marginTop: 24, marginBottom: 10, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 6 },
-    archivedItem: { display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', padding: '12px 16px', borderRadius: 12, border: `1px dashed ${C.border}`, background: 'transparent', marginBottom: 8 },
+    try { navigator.clipboard?.writeText(text); setMsg({ type: 'success', text: 'Endereço copiado.' }) } catch { /* ignore */ }
   }
 
   const qrImage = qrCode?.base64
@@ -333,124 +309,84 @@ export function WhatsAppNumbers({ canManageAll = true }) {
   const visibleNumbers = numbers.filter(n => !n.archived_at)
   const archivedNumbers = numbers.filter(n => n.archived_at)
 
+  // Uma frase por número: a situação real, sem jargão.
+  function situation(n) {
+    const checked = connectionStatus[n.id]
+    if (checked) return checked
+    if (n.provider === 'evolution' && n.connection_state === 'connecting') return { ok:false, text:'Aguardando a leitura do QR Code' }
+    if (n.provider === 'evolution' && n.connection_state !== 'open') return { ok:false, text:'Desconectado' }
+    return n.active ? { ok:true, text:'Conectado' } : { off:true, text:'Desativado' }
+  }
+  const lastEvent = n => n.last_webhook_at ? new Date(n.last_webhook_at).toLocaleString('pt-BR', { dateStyle:'short', timeStyle:'short' }) : null
+
   return (
-    <div>
-      <div style={{ fontSize: 11, color: C.textSub, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 8 }}>Integração</div>
-      <h3 style={{ margin: '0 0 6px', fontSize: 22, color: C.text, letterSpacing: '-0.03em' }}>Números de WhatsApp</h3>
-      <p style={{ fontSize: 13, color: C.textSub, marginTop: 0, marginBottom: 18, lineHeight: 1.5 }}>
-        {canManageAll
-          ? 'Conecte e gerencie os números do WhatsApp Business da clínica. Na Evolution, a clínica apenas escaneia o QR Code em Dispositivos conectados; a chave da infraestrutura nunca aparece no navegador.'
-          : 'Gerencie somente o número de WhatsApp atribuído à sua conta. Para conectar, reconectar ou remover este número, use os controles abaixo.'}
-      </p>
+    <div className="wa-set">
+      <h3>Números de WhatsApp</h3>
+      <p className="wa-set-intro">{canManageAll
+        ? 'Conecte os números de WhatsApp Business da clínica e escolha quem atende cada um.'
+        : 'Aqui você conecta, reconecta ou remove o número de WhatsApp atribuído à sua conta.'}</p>
 
-      {msg && <p style={{ fontSize: 12, color: msg.type === 'error' ? (C.red || '#D0683A') : '#3FB585', margin: '0 0 12px' }}>{msg.text}</p>}
+      {msg && <p className={`wa-set-message ${msg.type === 'error' ? 'is-error' : ''}`} role={msg.type === 'error' ? 'alert' : 'status'}>{msg.text}</p>}
 
-      {qrCode && (
-        <div style={s.qrBox} data-testid="evolution-qrcode">
-          {qrImage && <img src={qrImage} alt={`QR Code de ${qrCode.label}`} style={{ width: 190, height: 190, borderRadius: 8, background: '#fff', padding: 6 }} />}
-          <div style={{ minWidth: 220, flex: 1 }}>
-            <div style={{ fontWeight: 700, color: C.text, marginBottom: 6 }}>Conectar {qrCode.label}</div>
-            <div style={{ fontSize: 12, color: C.textSub, lineHeight: 1.5 }}>
-              No celular da clínica, abra WhatsApp Business → Dispositivos conectados → Conectar dispositivo e leia o QR Code.
-            </div>
-            {qrCode.pairingCode && <code style={{ ...s.hook, display: 'block', marginTop: 10 }}>Código: {qrCode.pairingCode}</code>}
-            {!qrImage && !qrCode.pairingCode && <div style={{ fontSize: 12, color: C.textSub, marginTop: 8 }}>QR Code ainda não disponível. Tente gerar novamente.</div>}
-            <button type="button" style={{ ...s.linkBtn, marginTop: 10 }} onClick={() => setQrCode(null)}>Fechar</button>
-          </div>
+      {qrCode && <div className="wa-set-qr" data-testid="evolution-qrcode">
+        {qrImage && <img src={qrImage} alt={`QR Code de ${qrCode.label}`} />}
+        <div>
+          <h4>Conectar {qrCode.label}</h4>
+          {qrImage || qrCode.pairingCode ? <ol><li>No celular, abra o WhatsApp Business.</li><li>Toque em Dispositivos conectados e em Conectar dispositivo.</li><li>Aponte a câmera para este código.</li></ol> : <p className="wa-set-soft">O QR Code ainda não ficou pronto. Gere outro em alguns segundos.</p>}
+          {qrCode.pairingCode && <p>Ou digite o código <strong>{qrCode.pairingCode}</strong></p>}
+          <button type="button" className="wa-set-link" onClick={() => setQrCode(null)}>Fechar</button>
         </div>
-      )}
+      </div>}
 
-      {loading ? <div style={{ color: C.textSub, fontSize: 14 }}>Carregando...</div>
-        : visibleNumbers.length === 0 ? <div style={{ color: C.textDim, fontSize: 14, marginBottom: 18 }}>Nenhum número cadastrado ainda.</div>
+      {loading ? <p className="wa-set-soft">Carregando números…</p>
+        : visibleNumbers.length === 0 ? <p className="wa-set-soft">Nenhum número conectado ainda.</p>
         : visibleNumbers.map(n => {
-          const numberPending = pendingEvents.filter(event => event.whatsapp_number_id === n.id)
-          return (
-            <div key={n.id} style={s.item}>
-              <div style={s.identityRow}>
-                <span style={s.label}>{n.label}</span>
-                {n.phone && <span style={s.phone}>{n.phone}</span>}
-                <span style={s.providerTag}>{n.provider === 'evolution' ? 'Evolution' : 'Z-API'}</span>
-                <span style={n.active ? s.tagOn : s.tagOff}>{n.active ? 'ativo' : 'inativo'}</span>
-                {connectionStatus[n.id] && <span style={connectionStatus[n.id].ok ? s.connectionOk : s.connectionError}>{connectionStatus[n.id].text}</span>}
-                {!connectionStatus[n.id] && n.provider === 'evolution' && <span style={n.connection_state === 'open' ? s.connectionOk : s.connectionError}>{n.connection_state === 'open' ? 'conectado' : n.connection_state === 'connecting' ? 'aguardando QR' : 'conferir conexão'}</span>}
-              </div>
-
-              <div style={s.actionsRow}>
-                <Btn variant="ghost" disabled={connectionBusy === n.id} onClick={() => checkConnection(n)}>{connectionBusy === n.id ? 'Testando...' : 'Testar conexão'}</Btn>
+          const pending = pendingEvents.filter(event => event.whatsapp_number_id === n.id), state = situation(n), busy = connectionBusy === n.id, connected = state.ok
+          return <section key={n.id} className="wa-set-item">
+            <div className="wa-set-head">
+              <div><h4>{n.label}</h4>{n.phone && <p className="wa-set-soft">{formatPhone(n.phone)}</p>}<p className={`wa-set-state ${state.ok ? 'is-ok' : state.off ? 'is-off' : ''}`}>{state.text}</p>{lastEvent(n) && <p className="wa-set-soft">Último sinal do WhatsApp em {lastEvent(n)}</p>}</div>
+              <div className="wa-set-row">
                 {n.provider === 'evolution'
-                  ? <Btn variant="primary" disabled={connectionBusy === n.id} onClick={() => connectEvolution(n)}>{connectionBusy === n.id ? 'Gerando...' : 'Conectar / novo QR'}</Btn>
+                  ? <Btn variant={connected ? 'ghost' : 'primary'} disabled={busy} onClick={() => connectEvolution(n)}>{busy ? 'Aguarde…' : connected ? 'Gerar novo QR Code' : 'Conectar com QR Code'}</Btn>
                   : <Btn variant="ghost" onClick={() => editingId === n.id ? setEditingId(null) : beginEdit(n)}>{editingId === n.id ? 'Cancelar edição' : 'Editar conexão'}</Btn>}
-                <Btn variant="ghost" onClick={() => toggleActive(n)}>{n.active ? 'Desativar' : 'Ativar'}</Btn>
-              </div>
-
-              {editingId === n.id && n.provider !== 'evolution' && (
-                <div style={s.editor}>
-                  <div style={{ fontSize: 12, color: C.textSub, lineHeight: 1.45 }}>
-                    Por segurança, as credenciais atuais não são exibidas. Informe as duas novamente; a conexão será testada antes de salvar. A URL pode terminar no token ou em <code>/send-text</code> — o sistema normaliza automaticamente.
-                  </div>
-                  <FInput label="URL da instância Z-API" value={editInstanceUrl} onChange={setEditInstanceUrl} placeholder="https://api.z-api.io/instances/ID/token/TOKEN" />
-                  <FInput label="Client-Token Z-API" value={editApiToken} onChange={setEditApiToken} type="password" placeholder="token de segurança da conta" />
-                  <div style={s.row}>
-                    <Btn onClick={() => saveConnection(n)} disabled={connectionBusy === n.id}>{connectionBusy === n.id ? 'Testando...' : 'Testar e salvar'}</Btn>
-                    <button style={s.linkBtn} onClick={() => setEditingId(null)}>Cancelar</button>
-                  </div>
-                </div>
-              )}
-
-              {canManageAll && <div style={s.row}>
-                <code style={s.hook}>{webhookUrl(n)}</code>
-                <button style={s.linkBtn} onClick={() => copy(webhookUrl(n))}>Copiar URL de webhook</button>
-              </div>}
-
-              {canManageAll && <div style={s.row}>
-                <span style={{ fontSize: 12, color: C.textSub }}>Responsável:</span>
-                <select style={s.assign} value={n.assigned_user_id || ''} onChange={e => assign(n.id, e.target.value)}>
-                  <option value="">— sem responsável (só admin vê)</option>
-                  {members.map(m => <option key={m.user_id} value={m.user_id}>{m.member_email} · {m.role}</option>)}
-                </select>
-                {!n.assigned_user_id && <span style={s.unassignedTag}>só admin</span>}
-              </div>}
-
-              {n.provider === 'evolution' && (n.last_health_at || n.last_webhook_at) && (
-                <div style={{ fontSize: 11, color: C.textDim, lineHeight: 1.5 }}>
-                  {n.last_health_at && <>Conexão conferida em {new Date(n.last_health_at).toLocaleString('pt-BR')}.</>}
-                  {n.last_health_at && n.last_webhook_at && ' '}
-                  {n.last_webhook_at && <>Último evento recebido em {new Date(n.last_webhook_at).toLocaleString('pt-BR')}{n.last_webhook_event ? ` (${n.last_webhook_event})` : ''}.</>}
-                </div>
-              )}
-
-              {numberPending.length > 0 && (
-                <div style={{ ...s.row, color:C.textSub, fontSize:12 }}>
-                  <span>{numberPending.length === 1 ? '1 falha recente pode ser reprocessada.' : `${numberPending.length} falhas recentes podem ser reprocessadas.`}</span>
-                  <button style={s.linkBtn} disabled={replayBusy === n.id} onClick={() => replayPending(n)}>
-                    {replayBusy === n.id ? 'Reprocessando...' : 'Reprocessar agora'}
-                  </button>
-                </div>
-              )}
-
-              <div style={s.dangerRow}>
-                <Btn variant="danger" disabled={archiveBusy === n.id} onClick={() => setConfirmArchive(n)}>Remover conexão</Btn>
+                <Btn variant="ghost" disabled={busy} onClick={() => checkConnection(n)}>Testar conexão</Btn>
               </div>
             </div>
-          )
+
+            {editingId === n.id && n.provider !== 'evolution' && <div className="wa-set-fields">
+              <p className="wa-set-soft">Por segurança, os dados atuais não aparecem. Informe os dois de novo; a conexão é testada antes de salvar.</p>
+              <FInput label="URL da instância Z-API" value={editInstanceUrl} onChange={setEditInstanceUrl} placeholder="https://api.z-api.io/instances/ID/token/TOKEN" />
+              <FInput label="Client-Token Z-API" value={editApiToken} onChange={setEditApiToken} type="password" placeholder="token de segurança da conta" />
+              <div className="wa-set-row"><Btn onClick={() => saveConnection(n)} disabled={busy}>{busy ? 'Testando…' : 'Testar e salvar'}</Btn></div>
+            </div>}
+
+            {canManageAll && <label className="wa-set-field">Quem atende
+              <select value={n.assigned_user_id || ''} onChange={event => assign(n.id, event.target.value)}>
+                <option value="">Só administradores</option>
+                {members.map(m => <option key={m.user_id} value={m.user_id}>{m.member_email}</option>)}
+              </select>
+            </label>}
+
+            {pending.length > 0 && <div className="wa-set-row wa-set-soft"><span>{pending.length === 1 ? '1 mensagem recebida não foi gravada.' : `${pending.length} mensagens recebidas não foram gravadas.`}</span>
+              <button type="button" className="wa-set-link" disabled={replayBusy === n.id} onClick={() => replayPending(n)}>{replayBusy === n.id ? 'Recuperando…' : 'Recuperar agora'}</button></div>}
+
+            <div className="wa-set-row" style={{ gap:22 }}>
+              <button type="button" className="wa-set-link" disabled={busy} onClick={() => toggleActive(n)}>{n.active ? 'Desativar' : 'Ativar'}</button>
+              <button type="button" className="wa-set-link is-danger" disabled={archiveBusy === n.id} onClick={() => setConfirmArchive(n)}>Remover conexão</button>
+            </div>
+            {canManageAll && <details className="wa-set-technical"><summary>Dados técnicos</summary>
+              <p className="wa-set-soft">Serviço: {n.provider === 'evolution' ? 'Evolution' : 'Z-API'}. Endereço que recebe as mensagens:</p>
+              <code>{webhookUrl(n)}</code><button type="button" className="wa-set-link" onClick={() => copy(webhookUrl(n))}>Copiar endereço</button></details>}
+          </section>
         })}
 
-      {archivedNumbers.length > 0 && (
-        <div>
-          <div style={s.sectionLabel} onClick={() => setShowArchived(v => !v)}>
-            {showArchived ? '▾' : '▸'} Números removidos ({archivedNumbers.length})
-          </div>
-          {showArchived && archivedNumbers.map(n => (
-            <div key={n.id} style={s.archivedItem}>
-              <span style={{ ...s.label, color: C.textSub }}>{n.label}</span>
-              {n.phone && <span style={s.phone}>{n.phone}</span>}
-              <span style={s.providerTag}>{n.provider === 'evolution' ? 'Evolution' : 'Z-API'}</span>
-              <span style={{ flex: 1 }} />
-              <Btn variant="ghost" disabled={archiveBusy === n.id} onClick={() => restoreNumber(n)}>{archiveBusy === n.id ? 'Restaurando...' : 'Reconectar'}</Btn>
-            </div>
-          ))}
-        </div>
-      )}
+      {archivedNumbers.length > 0 && <details className="wa-set-technical" style={{ marginTop:20 }}>
+        <summary>Números removidos ({archivedNumbers.length})</summary>
+        {archivedNumbers.map(n => <div key={n.id} className="wa-set-row" style={{ padding:'10px 0' }}>
+          <span style={{ flex:'1 1 200px' }}><strong>{n.label}</strong>{n.phone && <span className="wa-set-soft"> {formatPhone(n.phone)}</span>}</span>
+          <Btn variant="ghost" disabled={archiveBusy === n.id} onClick={() => restoreNumber(n)}>{archiveBusy === n.id ? 'Restaurando…' : 'Reconectar'}</Btn>
+        </div>)}
+      </details>}
 
       <ConfirmModal
         open={Boolean(confirmArchive)}
@@ -462,24 +398,19 @@ export function WhatsAppNumbers({ canManageAll = true }) {
         busy={archiveBusy === confirmArchive?.id}
       />
 
-      {canManageAll && <form onSubmit={add} style={{ marginTop: 20, display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 520 }}>
-        <div style={{ fontSize: 13, fontWeight: 700, color: C.text }}>Adicionar número</div>
-        <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, color: C.textSub }}>
-          Provedor
-          <select value={provider} onChange={event => setProvider(event.target.value)} style={s.assign}>
-            <option value="evolution">Evolution API — recomendado</option>
-            <option value="zapi">Z-API — legado/rollback</option>
-          </select>
-        </label>
+      {canManageAll && <form onSubmit={add} className="wa-set-add">
+        <h4>Adicionar número</h4>
         <FInput label="Nome/função" value={label} onChange={setLabel} placeholder="Ex: Concierge" />
-        <FInput label="Telefone (opcional)" value={phone} onChange={setPhone} placeholder="(11) 99999-0000"
-          help="Informe com DDD; o sistema normaliza o número para a integração."
+        <FInput label="Telefone (opcional)" value={phone} onChange={setPhone} placeholder="(11) 99999-0000" help="Com DDD."
           format={FIELD_STANDARDS.phone.format} maxLength={FIELD_STANDARDS.phone.maxLength} inputMode={FIELD_STANDARDS.phone.inputMode} validator={FIELD_STANDARDS.phone.validate} />
+        <label className="wa-set-field">Serviço de conexão
+          <select value={provider} onChange={event => setProvider(event.target.value)}><option value="evolution">QR Code (recomendado)</option><option value="zapi">Z-API (antigo)</option></select>
+        </label>
         {provider === 'zapi' && <>
           <FInput label="URL da instância Z-API" value={instanceUrl} onChange={setInstanceUrl} placeholder="https://api.z-api.io/instances/ID/token/TOKEN" />
           <FInput label="Client-Token Z-API" value={apiToken} onChange={setApiToken} type="password" placeholder="token de segurança da conta" />
         </>}
-        <Btn disabled={saving}>{saving ? (provider === 'evolution' ? 'Criando instância...' : 'Testando e salvando...') : (provider === 'evolution' ? 'Criar e mostrar QR Code' : 'Adicionar número Z-API')}</Btn>
+        <div><Btn disabled={saving}>{saving ? 'Criando conexão…' : provider === 'evolution' ? 'Criar e mostrar QR Code' : 'Adicionar número Z-API'}</Btn></div>
       </form>}
     </div>
   )

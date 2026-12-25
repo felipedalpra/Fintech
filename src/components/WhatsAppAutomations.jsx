@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react'
-import { C } from '../theme.js'
 import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useUserRole } from '../context/UserRoleContext.jsx'
-import { Btn, FInput } from './UI.jsx'
+import { Btn } from './UI.jsx'
 import { resolveWhatsAppNumberSelection } from '../lib/whatsappNumberAvailability.js'
+import './WhatsAppSettings.css'
+
+const Field = ({ label, value, onChange, options, placeholder }) => <label className="wa-set-field">{label}{options
+  ? <select value={value} onChange={event => onChange(event.target.value)}>{options.map(option => <option key={option.v} value={option.v}>{option.l}</option>)}</select>
+  : <input value={value} onChange={event => onChange(event.target.value)} placeholder={placeholder}/>}</label>
 
 // Config (admin) das automações de saída de WhatsApp: lembrete e follow-up.
 // O disparo roda no servidor (cron horário); aqui só administramos toggles, templates e timing.
@@ -105,7 +109,7 @@ export function WhatsAppAutomations() {
     } finally { setRunningNow(false) }
   }
 
-  if (loading) return <div style={{ color: C.textSub, fontSize: 13, padding: 20 }}>Carregando automações…</div>
+  if (loading) return <div className="wa-set wa-set-soft">Carregando automações…</div>
 
   const numberOptions = [
     { v: '', l: numbers.length ? 'Escolha um número…' : unavailableNumber ? 'Remover número configurado' : 'Nenhum número conectado' },
@@ -114,161 +118,45 @@ export function WhatsAppAutomations() {
   ]
   const hasNumber = !!cfg.whatsapp_number_id
 
-  const s = {
-    intro: { fontSize: 13, color: C.textSub, marginBottom: 16, lineHeight: 1.45 },
-    warn: { fontSize: 12, color: C.text, background: C.surface, border: `1px solid ${C.border}`, borderRadius: 10, padding: '10px 12px', marginBottom: 16 },
-    card: { background: C.surface, border: `1px solid ${C.border}`, borderRadius: 12, padding: 16, marginBottom: 14 },
-    head: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
-    name: { fontSize: 14, fontWeight: 700, color: C.text },
-    desc: { fontSize: 11.5, color: C.textSub, marginTop: 2, lineHeight: 1.4 },
-    body: { marginTop: 14, display: 'flex', flexDirection: 'column', gap: 12 },
-    label: { fontSize: 11, fontWeight: 600, color: C.textSub, marginBottom: 4, display: 'block' },
-    textarea: { width: '100%', boxSizing: 'border-box', background: C.bg, border: `1px solid ${C.border}`, borderRadius: 8, color: C.text, padding: '9px 11px', fontSize: 12.5, fontFamily: 'inherit', resize: 'vertical', lineHeight: 1.4 },
-    vars: { fontSize: 10.5, color: C.textDim, marginTop: 4 },
-    foot: { display: 'flex', alignItems: 'center', gap: 12, marginTop: 4 },
-    saved: { fontSize: 12, color: C.green || '#3FB585' },
-  }
-
-  const Toggle = ({ checked, onChange }) => (
-    <label style={{ display: 'inline-flex', alignItems: 'center', cursor: 'pointer' }}>
-      <input type="checkbox" checked={checked} onChange={e => onChange(e.target.checked)}
-        style={{ width: 18, height: 18, accentColor: C.accent, cursor: 'pointer' }} />
-    </label>
-  )
+  const days = (first, last, one, many) => Array.from({ length:last - first + 1 }, (_, index) => ({ v:String(first + index), l:first + index === 0 ? 'No mesmo dia' : first + index === 1 ? one : many.replace('#', first + index) }))
+  // Mantém na lista um valor já salvo que esteja fora das opções comuns.
+  const withCurrent = (options, value, text) => options.some(option => option.v === String(value)) ? options : [...options, { v:String(value), l:text.replace('#', value) }]
+  const card = ({ name, description, enabled, template, variables, note, children }) => <section className="wa-set-item">
+    <div className="wa-set-head"><div><h4>{name}</h4><p className="wa-set-soft">{description}</p></div>
+      <label className="wa-set-switch">{cfg[enabled] ? 'Ligada' : 'Desligada'}<input type="checkbox" checked={cfg[enabled]} onChange={event => set(enabled, event.target.checked)} aria-label={name}/><span/></label></div>
+    {cfg[enabled] && <div className="wa-set-fields">{children}
+      <label className="wa-set-field">Mensagem<textarea rows={3} value={cfg[template]} onChange={event => set(template, event.target.value)}/></label>
+      <p className="wa-set-soft">Trocados no envio: {variables.join(', ')}.{note && ` ${note}`}</p></div>}
+  </section>
 
   return (
-    <div>
-      <div style={s.intro}>
-        Mensagens automáticas enviadas pelo WhatsApp da clínica. Escolha por qual número enviar,
-        ligue cada automação e ajuste o texto. Variáveis disponíveis são substituídas no envio.
+    <div className="wa-set">
+      <h3>Mensagens automáticas</h3>
+      <p className="wa-set-intro">Escolha o número que envia, ligue o que quiser usar e ajuste o texto.</p>
+      {error && <p className="wa-set-message is-error" role="alert">{error}</p>}
+
+      <div className="wa-set-fields" style={{ marginBottom:22 }}>
+        <Field label="Número de envio" value={cfg.whatsapp_number_id} onChange={v => set('whatsapp_number_id', v)} options={numberOptions} />
+        {unavailableNumber && <p className="wa-set-message is-error">“{unavailableNumber.label || unavailableNumber.phone}” está desconectado. As mensagens automáticas estão pausadas e voltam quando ele reconectar.</p>}
+        {!hasNumber && <p className="wa-set-soft">Sem um número escolhido, nada é enviado. Conecte números em Configurações, na aba WhatsApp.</p>}
       </div>
 
-      <div style={s.card}>
-        <FInput label="Número de envio" value={cfg.whatsapp_number_id}
-          onChange={v => set('whatsapp_number_id', v)} options={numberOptions} />
-        {unavailableNumber && <div style={{ ...s.vars, marginTop:8, color:C.yellow || '#B08A14' }}>“{unavailableNumber.label || unavailableNumber.phone}” está indisponível, mas continua configurado. As automações ficam pausadas e retomam quando a conexão voltar; escolha outro número apenas se quiser substituir o remetente.</div>}
-        {!hasNumber && (
-          <div style={{ ...s.vars, marginTop: 8 }}>
-            Sem um número selecionado, nada é enviado — as configurações ficam salvas e prontas.
-            Cadastre números em <strong>Configurações → WhatsApp</strong>.
-          </div>
-        )}
-      </div>
+      {card({ name:'Lembrete de consulta/cirurgia', description:'Enviado antes de consultas e cirurgias.', enabled:'reminder_enabled', template:'reminder_template', variables:['{patient_name}', '{date}', '{time}'],
+        children:<Field label="Quando enviar" value={String(cfg.reminder_offset_minutes)} onChange={v => set('reminder_offset_minutes', Number(v))}
+          options={withCurrent([{ v:'60', l:'1 hora antes' }, { v:'120', l:'2 horas antes' }, { v:'180', l:'3 horas antes' }, { v:'360', l:'6 horas antes' }, { v:'720', l:'12 horas antes' }, { v:'1440', l:'1 dia antes' }, { v:'2880', l:'2 dias antes' }, { v:'10080', l:'1 semana antes' }], cfg.reminder_offset_minutes, '# minutos antes')} /> })}
+      {card({ name:'Follow-up pós-consulta', description:'Para saber como a pessoa está depois da consulta.', enabled:'followup_enabled', template:'followup_template', variables:['{patient_name}', '{date}'],
+        children:<Field label="Quando enviar" value={String(cfg.followup_days_after)} onChange={v => set('followup_days_after', Number(v))} options={withCurrent(days(0, 30, '1 dia depois', '# dias depois'), cfg.followup_days_after, '# dias depois')} /> })}
+      {card({ name:'Cobrança de pagamento', description:'Segue o vencimento da conta a receber. Quem já pagou não recebe.', enabled:'payment_enabled', template:'payment_template', variables:['{patient_name}', '{value}', '{date}', '{payment_link}', '{pix_code}', '{payment_type}'], note:'A data é a do vencimento.',
+        children:<Field label="Quando enviar" value={String(cfg.payment_offset_days)} onChange={v => set('payment_offset_days', Number(v))} options={withCurrent(days(0, 30, '1 dia após o vencimento', '# dias após o vencimento').map(option => option.v === '0' ? { ...option, l:'No dia do vencimento' } : option), cfg.payment_offset_days, '# dias após o vencimento')} /> })}
+      {card({ name:'Link de anamnese', description:'Convida a preencher a ficha antes da consulta.', enabled:'anamnese_enabled', template:'anamnese_template', variables:['{patient_name}', '{date}', '{link}'],
+        children:<><Field label="Quando enviar" value={String(cfg.anamnese_days_before)} onChange={v => set('anamnese_days_before', Number(v))} options={withCurrent(days(0, 30, '1 dia antes', '# dias antes'), cfg.anamnese_days_before, '# dias antes')} />
+          <Field label="Link do formulário de anamnese" value={cfg.anamnese_link} onChange={v => set('anamnese_link', v)} placeholder="https://…" />
+          {!cfg.anamnese_link?.trim() && <p className="wa-set-soft">Sem o link, esta mensagem não é enviada.</p>}</> })}
 
-      {error && <div style={{ color: C.red || '#D0683A', fontSize: 12, marginBottom: 10 }}>{error}</div>}
-
-      {/* Lembrete */}
-      <div style={s.card}>
-        <div style={s.head}>
-          <div>
-            <div style={s.name}>Lembrete de consulta/cirurgia</div>
-            <div style={s.desc}>Enviado automaticamente antes do atendimento (consultas e cirurgias).</div>
-          </div>
-          <Toggle checked={cfg.reminder_enabled} onChange={v => set('reminder_enabled', v)} />
-        </div>
-        {cfg.reminder_enabled && (
-          <div style={s.body}>
-            <div style={{ maxWidth: 220 }}>
-              <FInput label="Quando enviar" value={String(cfg.reminder_offset_minutes)} onChange={v => set('reminder_offset_minutes', Number(v))}
-                options={[{ v:'60', l:'1 hora antes' }, { v:'120', l:'2 horas antes' }, { v:'180', l:'3 horas antes' }, { v:'360', l:'6 horas antes' }, { v:'720', l:'12 horas antes' }, { v:'1440', l:'1 dia antes' }, { v:'2880', l:'2 dias antes' }, { v:'10080', l:'1 semana antes' }]} />
-            </div>
-            <div>
-              <label style={s.label}>Mensagem</label>
-              <textarea rows={3} style={s.textarea} value={cfg.reminder_template}
-                onChange={e => set('reminder_template', e.target.value)} />
-              <div style={s.vars}>Variáveis: {'{patient_name}'}, {'{date}'}, {'{time}'}</div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Follow-up */}
-      <div style={s.card}>
-        <div style={s.head}>
-          <div>
-            <div style={s.name}>Follow-up pós-consulta</div>
-            <div style={s.desc}>Enviado alguns dias depois da consulta, para acompanhar o paciente.</div>
-          </div>
-          <Toggle checked={cfg.followup_enabled} onChange={v => set('followup_enabled', v)} />
-        </div>
-        {cfg.followup_enabled && (
-          <div style={s.body}>
-            <div style={{ maxWidth: 220 }}>
-              <FInput label="Enviar quantos dias depois" type="number"
-                value={cfg.followup_days_after} onChange={v => set('followup_days_after', v)} />
-            </div>
-            <div>
-              <label style={s.label}>Mensagem</label>
-              <textarea rows={3} style={s.textarea} value={cfg.followup_template}
-                onChange={e => set('followup_template', e.target.value)} />
-              <div style={s.vars}>Variáveis: {'{patient_name}'}, {'{date}'}</div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Cobrança no vencimento */}
-      <div style={s.card}>
-        <div style={s.head}>
-          <div>
-            <div style={s.name}>Cobrança de pagamento</div>
-            <div style={s.desc}>Enviada conforme o <strong>vencimento</strong> da conta a receber, só para quem ainda não pagou.</div>
-          </div>
-          <Toggle checked={cfg.payment_enabled} onChange={v => set('payment_enabled', v)} />
-        </div>
-        {cfg.payment_enabled && (
-          <div style={s.body}>
-            <div style={{ maxWidth: 260 }}>
-              <FInput label="Dias após o vencimento (0 = no dia)" type="number"
-                value={cfg.payment_offset_days} onChange={v => set('payment_offset_days', v)} />
-            </div>
-            <div>
-              <label style={s.label}>Mensagem</label>
-              <textarea rows={3} style={s.textarea} value={cfg.payment_template}
-                onChange={e => set('payment_template', e.target.value)} />
-              <div style={{ color:C.textDim, fontSize:11, lineHeight:1.5 }}>Variáveis: {'{patient_name}'}, {'{value}'}, {'{date}'}, {'{payment_link}'}, {'{pix_code}'}, {'{payment_type}'}. Só cobranças do provedor ativo pendentes ou vencidas são enviadas; a régua para após a confirmação do pagamento.</div>
-              <div style={s.vars}>Variáveis: {'{patient_name}'}, {'{value}'}, {'{date}'} (vencimento)</div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Link de anamnese */}
-      <div style={s.card}>
-        <div style={s.head}>
-          <div>
-            <div style={s.name}>Link de anamnese</div>
-            <div style={s.desc}>Enviado antes da consulta com o link para o paciente preencher a ficha de anamnese.</div>
-          </div>
-          <Toggle checked={cfg.anamnese_enabled} onChange={v => set('anamnese_enabled', v)} />
-        </div>
-        {cfg.anamnese_enabled && (
-          <div style={s.body}>
-            <div style={{ maxWidth: 220 }}>
-              <FInput label="Enviar quantos dias antes" type="number"
-                value={cfg.anamnese_days_before} onChange={v => set('anamnese_days_before', v)} />
-            </div>
-            <FInput label="Link do formulário de anamnese"
-              value={cfg.anamnese_link} onChange={v => set('anamnese_link', v)}
-              placeholder="https://…" />
-            {!cfg.anamnese_link?.trim() && (
-              <div style={s.vars}>Sem um link preenchido, esta automação não envia (fica salva e pronta).</div>
-            )}
-            <div>
-              <label style={s.label}>Mensagem</label>
-              <textarea rows={3} style={s.textarea} value={cfg.anamnese_template}
-                onChange={e => set('anamnese_template', e.target.value)} />
-              <div style={s.vars}>Variáveis: {'{patient_name}'}, {'{date}'}, {'{link}'}</div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      <div style={s.foot}>
+      <div className="wa-set-row" style={{ marginTop:22 }}>
         <Btn onClick={save} disabled={saving}>{saving ? 'Salvando…' : 'Salvar automações'}</Btn>
         <Btn variant="ghost" onClick={runNow} disabled={runningNow}>{runningNow ? 'Processando…' : 'Executar automações agora'}</Btn>
-        {savedAt && <span style={s.saved}>Salvo ✓</span>}
-        {runResult && <span style={s.saved}>{runResult.sent || 0} enviado(s), {runResult.failed || 0} falha(s).</span>}
+        <span className="wa-set-soft" role="status">{savedAt ? 'Alterações salvas.' : ''}{runResult ? ` Enviadas: ${runResult.sent || 0}. Falhas: ${runResult.failed || 0}.` : ''}</span>
       </div>
     </div>
   )

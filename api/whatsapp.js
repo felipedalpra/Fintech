@@ -16,6 +16,7 @@ import {
   providerReady,
   resolveProviderPhoneLids,
   sendProviderMedia,
+  sendProviderReaction,
   sendProviderText,
   testProviderConnection,
   whatsappProvider,
@@ -31,6 +32,7 @@ import {
   normalizePhone,
   normalizeWhatsAppAddress,
   normalizeWhatsAppLid,
+  parseEvolutionMessageChange,
   parseProviderIncomingMessage,
   parseProviderMessageStatuses,
   providerWebhookMetadata,
@@ -74,6 +76,10 @@ const OUTBOUND_MEDIA_BUCKET = 'wa-media'
 const MEDIA_PENDING_MARKER = '[whatsapp-media-pending]'
 const MEDIA_PROCESSING_MARKER = '[whatsapp-media-processing]'
 const MEDIA_QUEUE_MAX_ATTEMPTS = 5
+const QUEUE_EVENT_FIELDS = 'id, user_id, whatsapp_number_id, payload, attempts, processing_status, error_message, received_at'
+// Uma função interrompida no meio do download deixa o evento "em andamento". O
+// limite da função é 60 s: depois de 10 min ninguém mais está trabalhando nele.
+const MEDIA_PROCESSING_STALE_MS = 10 * 60 * 1000
 const DEFAULT_WHATSAPP_WEBHOOK_BASE = 'https://www.surgimetrics.com.br/api/whatsapp?action=webhook'
 const NUMBER_PROVIDER_FIELDS = 'id, user_id, label, phone, active, assigned_user_id, instance_url, api_token, webhook_secret, provider, provider_instance_name, connection_state, connected_at, last_health_at, last_webhook_at, last_webhook_event, webhook_verified_at, archived_at'
 const MESSAGE_IDENTITY_FIELDS = ['is_group', 'chat_name', 'chat_photo', 'sender_name', 'sender_phone', 'sender_lid', 'sender_photo', 'chat_lid', 'contact_phone']
@@ -93,6 +99,11 @@ function withoutSenderLid(row) {
 
 function withoutReactionFields(row) {
   return Object.fromEntries(Object.entries(row).filter(([key]) => !['reaction_emoji', 'reaction_target_provider_message_id'].includes(key)))
+}
+
+const QUOTE_FIELDS = ['quoted_provider_message_id', 'quoted_text']
+function withoutQuoteFields(row) {
+  return Object.fromEntries(Object.entries(row).filter(([key]) => !QUOTE_FIELDS.includes(key)))
 }
 
 function withoutProvider(row) {
@@ -252,6 +263,10 @@ async function insertWhatsAppMessage(supabase, row, { selectId = false } = {}) {
     payload = withoutReactionFields(payload)
     result = await run(payload)
   }
+  if (missingMessageFields(result.error, QUOTE_FIELDS)) {
+    payload = withoutQuoteFields(payload)
+    result = await run(payload)
+  }
   return result
 }
 
@@ -384,89 +399,108 @@ async function persistInboundMedia(supabase, number, parsed) {
   return { mediaUrl: `${INBOUND_MEDIA_PREFIX}${path}`, mediaMime: mimetype }
 }
 
+// Continua depois de responder ao provider. Sem isto a foto ou o áudio só era
+// baixado quando um administrador estivesse com a tela aberta.
+function runAfterResponse(work) {
+  const task = Promise.resolve().then(work).catch(error => console.error('whatsapp background task error:', error?.message))
+  const waitUntil = globalThis[Symbol.for('@vercel/request-context')]?.get?.()?.waitUntil
+  if (waitUntil) waitUntil(task)
+  return task
+}
+
+// Reapresenta ao recebimento um evento que chegou, mas cuja gravação foi
+// interrompida. O código da mensagem é único, então repetir não duplica nada.
+async function replayStoredEvent(supabase, number, event) {
+  const claimed = await supabase.from('whatsapp_webhook_events').update({
+    processing_status:'received', attempts:Number(event.attempts || 1) + 1, error_message:null, processed_at:null,
+  }).eq('id', event.id).eq('processing_status', event.processing_status).eq('attempts', event.attempts).select('id').maybeSingle()
+  if (claimed.error || !claimed.data) return 'skipped'
+  const response = replayResponse()
+  await handleWebhook({
+    method:'POST',
+    query:{ action:'webhook', number:number.id },
+    headers:{ 'x-webhook-token':number.webhook_secret },
+    body:event.payload || {},
+    rawBody:Buffer.from(JSON.stringify(event.payload || {})),
+    replayAuditId:event.id,
+    replayAuditReceivedAt:event.received_at,
+  }, response)
+  return response.statusCode < 300 ? 'recovered' : 'failed'
+}
+
 // Processa mídias fora do webhook. O provider recebe o ACK assim que a mensagem
 // textual/metadada estiver persistida; o payload bruto continua disponível para
 // recuperar a mídia sem depender de uma nova entrega da Evolution.
-export async function processWhatsAppMediaQueue({ limit = 20, ownerId = null } = {}) {
+export async function processWhatsAppMediaQueue({ limit = 20, ownerId = null, eventId = null } = {}) {
   const supabase = adminSupabase()
   const safeLimit = Math.min(Math.max(Number(limit) || 20, 1), 50)
   let mediaQuery = supabase.from('whatsapp_webhook_events')
-    .select('id, whatsapp_number_id, payload, attempts, processing_status, error_message, received_at')
+    .select(QUEUE_EVENT_FIELDS)
     .eq('processing_status', 'media_pending')
   if (ownerId) mediaQuery = mediaQuery.eq('user_id', ownerId)
+  if (eventId) mediaQuery = mediaQuery.eq('id', eventId)
   const result = await mediaQuery
     .order('received_at', { ascending: true })
     .limit(safeLimit)
   if (result.error) throw result.error
 
-  // Recupera também eventos criados antes da correção do CHECK. O primeiro
-  // filtro pega a marca explícita; o segundo permite reparar mensagens antigas
-  // que ficaram em `received` sem qualquer marca quando a transição falhou.
-  let fallbackQuery = supabase.from('whatsapp_webhook_events')
-    .select('id, whatsapp_number_id, payload, attempts, processing_status, error_message, received_at')
-    .eq('processing_status', 'received')
-    .eq('error_message', MEDIA_PENDING_MARKER)
-  if (ownerId) fallbackQuery = fallbackQuery.eq('user_id', ownerId)
-  const marked = await fallbackQuery.order('received_at', { ascending: true }).limit(safeLimit)
-  if (marked.error) throw marked.error
-  const recoveryCutoff = new Date(Date.now() - 60_000).toISOString()
-  let recoveryQuery = supabase.from('whatsapp_webhook_events')
-    .select('id, whatsapp_number_id, payload, attempts, processing_status, error_message, received_at')
-    .eq('processing_status', 'received')
-    .is('error_message', null)
-    .lt('received_at', recoveryCutoff)
-  if (ownerId) recoveryQuery = recoveryQuery.eq('user_id', ownerId)
-  const stale = await recoveryQuery.order('received_at', { ascending: true }).limit(safeLimit)
-  if (stale.error) throw stale.error
-  // Falhas de download também precisam voltar para a fila. Antes disso, uma
-  // indisponibilidade temporária da Evolution ou do Storage deixava o áudio
-  // permanentemente sem player até a Evolution reenviar o webhook.
-  let failedQuery = supabase.from('whatsapp_webhook_events')
-    .select('id, whatsapp_number_id, payload, attempts, processing_status, error_message, received_at')
-    .eq('processing_status', 'failed')
-    .lt('attempts', MEDIA_QUEUE_MAX_ATTEMPTS)
-    .gte('received_at', new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString())
-  if (ownerId) failedQuery = failedQuery.eq('user_id', ownerId)
-  const failed = await failedQuery.order('received_at', { ascending: true }).limit(safeLimit)
-  if (failed.error) throw failed.error
-  const events = [...(result.data || []), ...(marked.data || []), ...(stale.data || []), ...(failed.data || [])]
+  // Eventos interrompidos ou com falha voltam para a fila. O limite de
+  // tentativas impede que os mais antigos ocupem a fila para sempre e escondam
+  // os seguintes (foi assim que centenas de mensagens deixaram de aparecer).
+  const lookup = configure => {
+    let query = configure(supabase.from('whatsapp_webhook_events').select(QUEUE_EVENT_FIELDS))
+      .lt('attempts', MEDIA_QUEUE_MAX_ATTEMPTS)
+    if (ownerId) query = query.eq('user_id', ownerId)
+    return query.order('received_at', { ascending:true }).limit(safeLimit)
+  }
+  const ago = ms => new Date(Date.now() - ms).toISOString()
+  const recovery = eventId ? [] : await Promise.all([
+    lookup(query => query.eq('processing_status', 'received').eq('error_message', MEDIA_PENDING_MARKER)),
+    lookup(query => query.eq('processing_status', 'received').is('error_message', null).lt('received_at', ago(MEDIA_PROCESSING_STALE_MS))),
+    lookup(query => query.eq('processing_status', 'received').eq('error_message', MEDIA_PROCESSING_MARKER).lt('received_at', ago(MEDIA_PROCESSING_STALE_MS))),
+    lookup(query => query.eq('processing_status', 'media_processing').lt('received_at', ago(MEDIA_PROCESSING_STALE_MS))),
+    lookup(query => query.eq('processing_status', 'failed').gte('received_at', ago(7 * 24 * 60 * 60 * 1000))),
+  ])
+  const failedLookup = recovery.find(item => item.error)
+  if (failedLookup) throw failedLookup.error
+  const events = [...(result.data || []), ...recovery.flatMap(item => item.data || [])]
     .filter((event, index, rows) => rows.findIndex(candidate => candidate.id === event.id) === index)
 
-  const summary = { claimed:0, processed:0, failed:0, skipped:0 }
+  const summary = { claimed:0, processed:0, recovered:0, failed:0, skipped:0 }
+  const startedAt = Date.now()
   for (const event of events) {
+    // A função tem 60 s. O que sobrar fica para a próxima passada, sem perder nada.
+    if (Date.now() - startedAt > 25_000) break
     try {
       const { data:number } = await getWhatsAppNumber(supabase, event.whatsapp_number_id)
       if (!number) throw new Error('Número do evento de mídia não encontrado.')
       const parsed = parseProviderIncomingMessage(number.provider, event.payload || {})
-      if (!parsed || parsed.msgType === 'text' || !parsed.providerMessageId) {
+      const isMedia = parsed && parsed.msgType !== 'text' && parsed.providerMessageId
+      const stored = isMedia ? await supabase.from('whatsapp_messages').select('id')
+        .eq('whatsapp_number_id', number.id).eq('provider_message_id', parsed.providerMessageId).limit(1).maybeSingle() : null
+      if (stored?.error) throw stored.error
+      if (!isMedia || !stored.data) {
         if (event.processing_status === 'media_pending' || event.error_message === MEDIA_PENDING_MARKER) {
           await finishWebhookEvent(supabase, event.id, 'processed', 'Mídia não encontrada no payload; mensagem preservada.')
+          summary.skipped += 1
+          continue
         }
-        summary.skipped += 1
+        const outcome = await replayStoredEvent(supabase, number, event)
+        summary[outcome] += 1
         continue
       }
 
-      const nextAttempt = Number(event.attempts || 0) + 1
-      const claimed = event.processing_status === 'media_pending'
-        ? await supabase.from('whatsapp_webhook_events').update({
-            processing_status:'media_processing', error_message:null, processed_at:null, attempts:nextAttempt,
-          }).eq('id', event.id).eq('processing_status', 'media_pending').select('id').maybeSingle()
-        : event.error_message === MEDIA_PENDING_MARKER
-          ? await supabase.from('whatsapp_webhook_events').update({
-              error_message:MEDIA_PROCESSING_MARKER, processed_at:null, attempts:nextAttempt,
-            }).eq('id', event.id).eq('processing_status', 'received').eq('error_message', MEDIA_PENDING_MARKER).select('id').maybeSingle()
-          : event.processing_status === 'failed'
-            ? await supabase.from('whatsapp_webhook_events').update({
-                processing_status:'media_processing', error_message:null, processed_at:null, attempts:nextAttempt,
-              }).eq('id', event.id).eq('processing_status', 'failed').lt('attempts', MEDIA_QUEUE_MAX_ATTEMPTS).select('id').maybeSingle()
-            : await supabase.from('whatsapp_webhook_events').update({
-                error_message:MEDIA_PROCESSING_MARKER, processed_at:null, attempts:nextAttempt,
-              }).eq('id', event.id).eq('processing_status', 'received').is('error_message', null).select('id').maybeSingle()
+      // Quem mudar a contagem de tentativas primeiro fica com o evento.
+      const attempts = Number(event.attempts || 0)
+      const claimed = await supabase.from('whatsapp_webhook_events').update({
+        processing_status:'media_processing', error_message:null, processed_at:null, attempts:attempts + 1,
+      }).eq('id', event.id).eq('processing_status', event.processing_status).eq('attempts', attempts).select('id').maybeSingle()
       if (claimed.error || !claimed.data) continue
       summary.claimed += 1
 
       const persistedMedia = await persistInboundMedia(supabase, number, parsed)
       const messageUpdate = await supabase.from('whatsapp_messages').update({
+        msg_type: parsed.msgType,
         media_url: persistedMedia?.mediaUrl || null,
         media_mime: persistedMedia?.mediaMime || parsed.mediaMime || null,
       }).eq('user_id', number.user_id)
@@ -629,6 +663,7 @@ export default async function handler(req, res) {
   }
   if (action === 'webhook') return handleWebhook(req, res)
   if (action === 'message') return handleSend(req, res)
+  if (action === 'react') return handleReact(req, res)
   if (action === 'resolve-send-request') return handleResolveSendRequest(req, res)
   if (action === 'test-connection') return handleTestConnection(req, res)
   if (action === 'provision-number') return handleProvisionNumber(req, res)
@@ -994,36 +1029,44 @@ async function handleMediaUrl(req, res) {
   const auth = await authenticatedUser(req)
   if (auth.error) return res.status(auth.error.status).json({ error: auth.error.message })
   const { supabase, user, ownerId } = auth
-  const messageId = String(req.body?.messageId || '').trim()
-  if (!messageId) return res.status(400).json({ error: 'messageId é obrigatório.' })
+  // Uma conversa com 20 fotos pede tudo de uma vez, em vez de 20 chamadas.
+  const batch = Array.isArray(req.body?.messageIds)
+  const ids = [...new Set((batch ? req.body.messageIds : [req.body?.messageId]).map(id => String(id || '').trim()).filter(Boolean))].slice(0, 60)
+  if (!ids.length) return res.status(400).json({ error: 'messageId é obrigatório.' })
 
-  const { data: message, error } = await supabase.from('whatsapp_messages')
+  const { data: rows, error } = await supabase.from('whatsapp_messages')
     .select('id, user_id, whatsapp_number_id, media_url')
-    .eq('id', messageId)
-    .maybeSingle()
-  if (error || !message || message.user_id !== ownerId) return res.status(404).json({ error: 'Mídia não encontrada.' })
+    .in('id', ids).eq('user_id', ownerId)
+  if (error || (!batch && !rows?.length)) return res.status(404).json({ error: 'Mídia não encontrada.' })
 
-  let allowed = user.id === ownerId
-  if (!allowed) allowed = await resolveClinicAdmin(supabase, user, ownerId)
-  if (!allowed && !message.whatsapp_number_id) allowed = true
-  if (!allowed && message.whatsapp_number_id) {
-    const { data: number } = await getWhatsAppNumber(supabase, message.whatsapp_number_id)
-    allowed = number?.user_id === ownerId && number?.assigned_user_id === user.id
+  let allowed = rows
+  if (user.id !== ownerId && !await resolveClinicAdmin(supabase, user, ownerId)) {
+    const { data: mine } = await supabase.from('whatsapp_numbers').select('id').eq('user_id', ownerId).eq('assigned_user_id', user.id)
+    const own = new Set((mine || []).map(number => number.id))
+    allowed = rows.filter(message => !message.whatsapp_number_id || own.has(message.whatsapp_number_id))
   }
-  if (!allowed) return res.status(403).json({ error: 'Você não tem acesso a esta conversa.' })
+  if (!batch && !allowed.length) return res.status(403).json({ error: 'Você não tem acesso a esta conversa.' })
 
-  const reference = String(message.media_url || '')
-  const inboundPath = clinicWhatsAppMediaPath(reference, ownerId, INBOUND_MEDIA_BUCKET)
-  const outboundPath = clinicWhatsAppMediaPath(reference, ownerId, OUTBOUND_MEDIA_BUCKET)
-  const bucket = inboundPath ? INBOUND_MEDIA_BUCKET : (outboundPath ? OUTBOUND_MEDIA_BUCKET : null)
-  const path = inboundPath || outboundPath
-  if (!bucket || !path || (bucket === INBOUND_MEDIA_BUCKET && !path.startsWith(`${ownerId}/incoming/`))) {
-    return res.status(400).json({ error: 'Referência de mídia inválida.' })
+  const paths = { [INBOUND_MEDIA_BUCKET]:new Map(), [OUTBOUND_MEDIA_BUCKET]:new Map() }
+  for (const message of allowed) {
+    const reference = String(message.media_url || '')
+    const inbound = clinicWhatsAppMediaPath(reference, ownerId, INBOUND_MEDIA_BUCKET)
+    const outbound = clinicWhatsAppMediaPath(reference, ownerId, OUTBOUND_MEDIA_BUCKET)
+    if (inbound?.startsWith(`${ownerId}/incoming/`)) paths[INBOUND_MEDIA_BUCKET].set(message.id, inbound)
+    else if (!inbound && outbound) paths[OUTBOUND_MEDIA_BUCKET].set(message.id, outbound)
   }
-  const signed = await supabase.storage.from(bucket).createSignedUrl(path, 300)
-  if (signed.error || !signed.data?.signedUrl) return res.status(502).json({ error: 'Não foi possível abrir a mídia agora.' })
+  const urls = {}
+  for (const [bucket, byMessage] of Object.entries(paths)) {
+    if (!byMessage.size) continue
+    const signed = await supabase.storage.from(bucket).createSignedUrls([...new Set(byMessage.values())], 300)
+    if (signed.error) return res.status(502).json({ error: 'Não foi possível abrir a mídia agora.' })
+    const byPath = new Map((signed.data || []).filter(item => item.signedUrl).map(item => [item.path, item.signedUrl]))
+    for (const [id, path] of byMessage) if (byPath.has(path)) urls[id] = byPath.get(path)
+  }
   res.setHeader('Cache-Control', 'private, no-store')
-  return res.status(200).json({ url: signed.data.signedUrl, expiresIn: 300 })
+  if (batch) return res.status(200).json({ urls, expiresIn: 300 })
+  if (!urls[ids[0]]) return res.status(400).json({ error: 'Referência de mídia inválida.' })
+  return res.status(200).json({ url: urls[ids[0]], expiresIn: 300 })
 }
 
 // ---- Atualizar nomes/fotos de conversas existentes (sem nova função serverless) ----
@@ -1606,7 +1649,8 @@ async function handleProcessMediaQueue(req, res) {
   let ownerId = null
   const isCron = Boolean(secret && (headerSecret === secret || bearer === secret))
   if (!isCron) {
-    const auth = await authenticatedAdmin(req)
+    // Recuperar mídia não é configuração: qualquer pessoa da equipe pode disparar.
+    const auth = await authenticatedUser(req)
     if (auth.error) return res.status(auth.error.status).json({ error: auth.error.message })
     ownerId = auth.ownerId
   }
@@ -1651,7 +1695,7 @@ async function handleSend(req, res) {
   const { data: { user } = {}, error: authErr } = await supabase.auth.getUser(authHeader.slice(7))
   if (authErr || !user) return res.status(401).json({ error: 'Unauthorized' })
 
-  const { patientId, phone: rawPhone, contactPhone: rawContactPhone, chatLid: rawChatLid, isGroup: groupHint, text, whatsappNumberId, conversationNumberId, conversationMessageId, type, mediaUrl, mediaMime, caption, fileName } = req.body || {}
+  const { patientId, phone: rawPhone, contactPhone: rawContactPhone, chatLid: rawChatLid, isGroup: groupHint, text, whatsappNumberId, conversationNumberId, conversationMessageId, type, mediaUrl, mediaMime, caption, fileName, quotedMessageId } = req.body || {}
   let requestId
   try { requestId = normalizeWhatsAppRequestId(req.body?.requestId) } catch (error) {
     return res.status(400).json({ error:error.message })
@@ -1697,6 +1741,18 @@ async function handleSend(req, res) {
     }
   }
 
+  // A citação precisa ser desta mesma conversa: nunca leva trecho de outra pessoa.
+  let quoted = null
+  if (quotedMessageId) {
+    const { data } = await supabase.from('whatsapp_messages')
+      .select('id, whatsapp_number_id, phone, chat_lid, contact_phone, is_group, provider_message_id, body, deleted_at')
+      .eq('id', quotedMessageId).eq('user_id', ownerId).maybeSingle()
+    if (!data?.provider_message_id || data.deleted_at || !conversationReferenceMatches(data, { whatsappNumberId, phone, chatLid, contactPhone, isGroup })) {
+      return res.status(409).json({ error:'A mensagem citada não está mais disponível nesta conversa.' })
+    }
+    quoted = data
+  }
+
   // Nunca confia no patientId vindo do navegador: o vínculo só é aceito se o
   // paciente pertencer à mesma clínica autenticada.
   let verifiedPatientId = null
@@ -1736,7 +1792,8 @@ async function handleSend(req, res) {
     providerMediaUrl = signed.data.signedUrl
   }
 
-  const bodyText = isMedia ? (caption || '') : text
+  // O nome do arquivo identifica o documento no histórico quando não há legenda.
+  const bodyText = isMedia ? (caption || (type === 'document' ? fileName : '') || '') : text
   const msgType = isMedia ? type : 'text'
   const contactId = isGroup ? null : await ensureWhatsAppContact(supabase, {
     ownerId,
@@ -1752,6 +1809,7 @@ async function handleSend(req, res) {
     chat_lid: chatLid, contact_phone: contactPhone,
     is_group: isGroup,
     whatsapp_number_id: num.id, provider: whatsappProvider(num), msg_type: msgType, media_url: mediaUrl ?? null, media_mime: mediaMime ?? null,
+    ...(quoted ? { quoted_provider_message_id: quoted.provider_message_id, quoted_text: String(quoted.body || '').slice(0, 500) || null } : {}),
   }
 
   const payloadHash = whatsappSendRequestFingerprint({
@@ -1767,6 +1825,7 @@ async function handleSend(req, res) {
     mediaUrl,
     mediaMime,
     fileName,
+    quotedProviderMessageId:quoted?.provider_message_id,
   })
   const requestFields = 'id, whatsapp_number_id, payload_hash, status, provider_message_id, whatsapp_message_id'
   let { data:sendRequest, error:requestError } = await supabase.from('whatsapp_send_requests').insert({
@@ -1845,8 +1904,8 @@ async function handleSend(req, res) {
   if (!providerId) {
     try {
       providerId = isMedia
-        ? await sendProviderMedia(num, type, { to: phone, mediaUrl: providerMediaUrl, caption: caption || '', fileName: fileName || '', mediaMime: mediaMime || '' })
-        : await sendProviderText(num, phone, text)
+        ? await sendProviderMedia(num, type, { to: phone, mediaUrl: providerMediaUrl, caption: caption || '', fileName: fileName || '', mediaMime: mediaMime || '', quotedId:quoted?.provider_message_id })
+        : await sendProviderText(num, phone, text, { quotedId:quoted?.provider_message_id })
     } catch (err) {
       const definitiveFailure = providerFailureIsDefinitive(err?.statusCode)
       await supabase.from('whatsapp_send_requests').update({
@@ -1905,6 +1964,39 @@ async function handleSend(req, res) {
   }).eq('id', sendRequest.id)
 
   return res.status(200).json({ ok: true, messageId: msg?.id })
+}
+
+// ---- Reagir a uma mensagem ----
+async function handleReact(req, res) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
+  const auth = await authenticatedUser(req)
+  if (auth.error) return res.status(auth.error.status).json({ error: auth.error.message })
+  const { supabase, user, ownerId } = auth
+  const emoji = String(req.body?.emoji ?? '')
+  if (emoji.length > 16 || /[\p{L}\p{N}\s<>]/u.test(emoji)) return res.status(400).json({ error: 'Reação inválida.' })
+  const { data: target } = await supabase.from('whatsapp_messages')
+    .select('id, whatsapp_number_id, phone, chat_lid, contact_phone, is_group, patient_id, contact_id, direction, provider_message_id, sender_lid, sender_phone, deleted_at')
+    .eq('id', String(req.body?.messageId || '')).eq('user_id', ownerId).maybeSingle()
+  if (!target?.provider_message_id || target.deleted_at) return res.status(404).json({ error: 'Esta mensagem não pode receber reação.' })
+  const { data: number } = await getWhatsAppNumber(supabase, target.whatsapp_number_id)
+  if (!await canSendFromNumber(supabase, user, ownerId, number)) return res.status(403).json({ error: 'Este número não está atribuído a você.' })
+  if (!providerAvailable(number)) return res.status(409).json({ error: 'Este número está desconectado. Reconecte-o antes de reagir.' })
+  const fromMe = target.direction === 'outbound'
+  let providerId
+  try {
+    providerId = await sendProviderReaction(number, {
+      to:target.phone, providerMessageId:target.provider_message_id, fromMe, emoji,
+      participant:target.is_group && !fromMe ? (target.sender_lid || target.sender_phone) : null,
+    })
+  } catch (error) { return res.status(502).json({ error: error.message }) }
+  const { data, error } = await insertWhatsAppMessage(supabase, {
+    user_id:ownerId, patient_id:target.patient_id, contact_id:target.contact_id, phone:target.phone, chat_lid:target.chat_lid, contact_phone:target.contact_phone,
+    is_group:target.is_group, direction:'outbound', body:emoji ? `Reação: ${emoji}` : '[Reação]', status:'sent', provider_message_id:providerId,
+    whatsapp_number_id:number.id, provider:whatsappProvider(number), msg_type:'text',
+    reaction_emoji:emoji || null, reaction_target_provider_message_id:target.provider_message_id,
+  }, { selectId:true })
+  if (error && error.code !== '23505') return res.status(500).json({ error: 'A reação foi enviada, mas não entrou no histórico.' })
+  return res.status(200).json({ ok: true, messageId:data?.id || null })
 }
 
 // ---- Receber (webhook do provider, por número) ----
@@ -1990,7 +2082,8 @@ async function handleWebhook(req, res) {
     await finishWebhookEvent(supabase, audit.id, 'processed')
     return res.status(200).json({ ok:true, connectionUpdated:Boolean(connectionUpdate.data), stale:!connectionUpdate.data })
   }
-  if (num.active) {
+  // Recuperar uma mensagem antiga não é um sinal novo do WhatsApp.
+  if (num.active && !req.replayAuditId) {
     await supabase.from('whatsapp_numbers').update(healthPatch).eq('id', num.id)
   }
 
@@ -2025,6 +2118,17 @@ async function handleWebhook(req, res) {
     }
     await finishWebhookEvent(supabase, audit.id, 'processed')
     return res.status(200).json({ ok: true })
+  }
+
+  // Apagada para todos ou editada: marca a mensagem original, sem perder o texto.
+  const change = provider === 'evolution' ? parseEvolutionMessageChange(req.body) : null
+  if (change) {
+    const { error } = await supabase.from('whatsapp_messages')
+      .update({ [change.kind === 'deleted' ? 'deleted_at' : 'edited_at']: change.at || receivedAt })
+      .eq('user_id', num.user_id).eq('whatsapp_number_id', num.id).in('provider_message_id', change.providerMessageIds)
+    const failed = error && !missingMessageFields(error, ['deleted_at', 'edited_at'])
+    await finishWebhookEvent(supabase, audit.id, failed ? 'failed' : 'processed', failed ? error.message : null)
+    return failed ? res.status(500).json({ error: 'Message change failed' }) : res.status(200).json({ ok: true })
   }
 
   const parsed = parseProviderIncomingMessage(provider, req.body)
@@ -2122,6 +2226,8 @@ async function handleWebhook(req, res) {
     msg_type: parsed.msgType || 'text', media_url: parsed.mediaUrl || null, media_mime: parsed.mediaMime || null,
     reaction_emoji: parsed.reactionEmoji || null,
     reaction_target_provider_message_id: parsed.reactionTargetProviderMessageId || null,
+    quoted_provider_message_id: parsed.quotedProviderMessageId || null,
+    quoted_text: parsed.quotedText || null,
   }
   if (parsed.createdAt) row.created_at = parsed.createdAt
   const { error } = await insertWhatsAppMessage(supabase, row)
@@ -2139,11 +2245,14 @@ async function handleWebhook(req, res) {
 
   if (mediaPending) {
     await markMediaPending(supabase, audit.id)
+    if (!req.replayAuditId) runAfterResponse(() => processWhatsAppMediaQueue({ eventId:audit.id }))
     return res.status(200).json({ ok:true, mediaQueued:true })
   }
 
   // IA sugere avanço de estágio (sugere e confirma). Nunca derruba o recebimento.
-  if (!parsed.isGroup && (patientId || contactId) && parsed.direction === 'inbound') {
+  // Mensagem recuperada dias depois não descreve o momento atual da pessoa.
+  const recent = !parsed.createdAt || Date.now() - Date.parse(parsed.createdAt) < 24 * 60 * 60 * 1000
+  if (recent && !parsed.isGroup && (patientId || contactId) && parsed.direction === 'inbound') {
     try {
       // A sugestão de estágio é opcional. O recebimento da mensagem não pode
       // ficar aguardando banco/IA por vários segundos, especialmente quando a

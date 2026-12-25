@@ -210,6 +210,9 @@ function evolutionMedia(message) {
     { key: 'videoMessage', type: 'video', placeholder: '[Vídeo]' },
     { key: 'documentMessage', type: 'document', placeholder: '[Documento]' },
     { key: 'documentWithCaptionMessage', type: 'document', placeholder: '[Documento]' },
+    { key: 'ptvMessage', type: 'video', placeholder: '[Vídeo]' },
+    // Figurinha é uma imagem webp: vai para o mesmo lugar das fotos.
+    { key: 'stickerMessage', type: 'image', placeholder: '[Figurinha]' },
   ]
   for (const kind of kinds) {
     let value = message?.[kind.key]
@@ -235,17 +238,75 @@ function evolutionMedia(message) {
     const targetId = reaction.key?.id || reaction.messageKey?.id || reaction.stanzaId || null
     return { msgType:'text', mediaUrl:null, mediaMime:null, caption: emoji ? `Reação: ${emoji}` : '[Reação]', reactionEmoji: emoji || null, reactionTargetProviderMessageId: targetId ? String(targetId) : null }
   }
-  if (message?.stickerMessage && typeof message.stickerMessage === 'object') {
-    return { msgType:'text', mediaUrl:null, mediaMime:null, caption:'[Figurinha recebida]' }
+  const shared = [message?.contactMessage, ...(message?.contactsArrayMessage?.contacts || [])].filter(item => item && typeof item === 'object')
+  if (shared.length) {
+    const names = shared.map(sharedContactLabel).filter(Boolean)
+    return { msgType:'text', mediaUrl:null, mediaMime:null, caption: names.length ? `Contato compartilhado: ${names.join('; ')}` : '[Contato compartilhado]' }
   }
-  if (message?.contactMessage && typeof message.contactMessage === 'object') {
-    const name = String(message.contactMessage.displayName || '').trim()
-    return { msgType:'text', mediaUrl:null, mediaMime:null, caption: name ? `Contato compartilhado: ${name}` : '[Contato compartilhado]' }
+  const structured = evolutionStructuredText(message)
+  return structured ? { msgType:'text', mediaUrl:null, mediaMime:null, caption:structured } : null
+}
+
+function sharedContactLabel(contact) {
+  const name = String(contact.displayName || '').trim()
+  const phone = String(contact.vcard || '').match(/^TEL[^:\n]*:([^\r\n]+)/im)?.[1]?.trim() || ''
+  return [name, phone].filter(Boolean).join(', ')
+}
+
+// Tipos que o WhatsApp mostra como cartão. Guardar o texto e o link evita que a
+// conversa fique com um buraco onde a pessoa mandou, por exemplo, o endereço.
+function evolutionStructuredText(message) {
+  const location = message?.locationMessage || message?.liveLocationMessage
+  if (location && Number.isFinite(Number(location.degreesLatitude)) && Number.isFinite(Number(location.degreesLongitude))) {
+    const place = [location.name, location.address].map(value => String(value || '').trim()).filter(Boolean).join(', ')
+    return `Localização${place ? `: ${place}` : ''}\nhttps://www.google.com/maps?q=${Number(location.degreesLatitude)},${Number(location.degreesLongitude)}`
   }
-  if (message?.albumMessage && typeof message.albumMessage === 'object') {
-    return { msgType:'text', mediaUrl:null, mediaMime:null, caption:'[Álbum recebido]' }
+  const lines = (...values) => values.map(value => String(value || '').trim()).filter(Boolean).join('\n')
+  const template = message?.templateMessage?.hydratedTemplate || message?.templateMessage?.hydratedFourRowTemplate
+  if (template) return lines(template.hydratedTitleText, template.hydratedContentText, template.hydratedFooterText)
+  const interactive = message?.interactiveMessage || message?.templateMessage?.interactiveMessageTemplate
+  if (interactive) return lines(interactive.header?.title, interactive.body?.text, interactive.footer?.text)
+  if (message?.buttonsMessage) return lines(message.buttonsMessage.text, message.buttonsMessage.contentText, message.buttonsMessage.footerText)
+  if (message?.listMessage) return lines(message.listMessage.title, message.listMessage.description, message.listMessage.footerText)
+  if (message?.groupInviteMessage) return lines(`Convite para o grupo ${message.groupInviteMessage.groupName || ''}`.trim(), message.groupInviteMessage.caption)
+  const poll = message?.pollCreationMessage || message?.pollCreationMessageV2 || message?.pollCreationMessageV3
+  if (poll) return lines(`Enquete: ${poll.name || ''}`.trim(), ...(poll.options || []).map(option => `- ${option?.optionName || ''}`))
+  return ''
+}
+
+const QUOTED_LABEL = { imageMessage:'[Imagem]', audioMessage:'[Áudio]', videoMessage:'[Vídeo]', documentMessage:'[Documento]', stickerMessage:'[Figurinha]' }
+
+// Resposta citada: qual mensagem foi respondida e o trecho que o WhatsApp mostra.
+function evolutionQuote(data, message) {
+  const content = Object.values(message || {}).find(value => value && typeof value === 'object' && value.contextInfo?.stanzaId)
+  const context = data?.contextInfo?.stanzaId ? data.contextInfo : content?.contextInfo
+  if (!context?.stanzaId) return { quotedProviderMessageId:null, quotedText:null }
+  const quoted = unwrapEvolutionMessage(context.quotedMessage)
+  const kind = Object.keys(QUOTED_LABEL).find(key => quoted?.[key])
+  const text = quoted?.conversation || quoted?.extendedTextMessage?.text || (kind && (quoted[kind].caption || quoted[kind].fileName || QUOTED_LABEL[kind])) || evolutionStructuredText(quoted)
+  return { quotedProviderMessageId:String(context.stanzaId), quotedText:text ? String(text).slice(0, 500) : null }
+}
+
+// Mensagem apagada (para todos) ou editada depois do envio. O WhatsApp só avisa
+// qual foi: o texto novo de uma edição vem cifrado e o provider não o abre.
+export function parseEvolutionMessageChange(body) {
+  if (!body || typeof body !== 'object') return null
+  const event = evolutionEvent(body)
+  if (event === 'messages.delete') {
+    const rows = Array.isArray(body.data) ? body.data : [body.data]
+    const ids = rows.map(row => row?.key?.id || row?.id).filter(Boolean).map(String)
+    return ids.length ? { kind:'deleted', providerMessageIds:ids, at:evolutionTimestamp(body.date_time) || isoOrNull(body.date_time) } : null
   }
-  return null
+  if (event !== 'messages.upsert') return null
+  const secret = body.data?.message?.secretEncryptedMessage
+  const target = secret?.targetMessageKey?.id
+  if (!target || Number(secret.secretEncType) !== 2) return null
+  return { kind:'edited', providerMessageIds:[String(target)], at:evolutionTimestamp(body.data.messageTimestamp) }
+}
+
+function isoOrNull(value) {
+  const time = Date.parse(value || '')
+  return Number.isFinite(time) ? new Date(time).toISOString() : null
 }
 
 function unwrapEvolutionMessage(message) {
@@ -257,6 +318,8 @@ function unwrapEvolutionMessage(message) {
       || current.viewOnceMessageV2Extension?.message
       || current.documentWithCaptionMessage?.message
       || current.editedMessage?.message
+      || current.associatedChildMessage?.message
+      || current.lottieStickerMessage?.message
     if (!next || typeof next !== 'object' || next === current) break
     current = next
   }
@@ -333,7 +396,9 @@ export function parseEvolutionIncomingMessage(body) {
     providerMessageId: key.id ? String(key.id) : (data.id ? String(data.id) : null),
     reactionEmoji: media?.reactionEmoji || null,
     reactionTargetProviderMessageId: media?.reactionTargetProviderMessageId || null,
-    providerMediaMessage: media ? data : null,
+    // O provider só abre a mídia se ela não estiver dentro do envelope do álbum.
+    providerMediaMessage: media ? (rawMessage.associatedChildMessage || rawMessage.lottieStickerMessage ? { ...data, message } : data) : null,
+    ...evolutionQuote(data, message),
     fromApi: event === 'send.message',
     createdAt: evolutionTimestamp(data.messageTimestamp || data.message?.messageTimestamp || body.date_time),
   }

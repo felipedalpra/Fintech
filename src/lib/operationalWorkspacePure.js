@@ -1,10 +1,13 @@
+// Reação e mensagem apagada não contam como mensagem nova, como no WhatsApp.
+const countsAsUnread = message => message.direction === 'inbound' && message.status !== 'read'
+  && !message.reaction_target_provider_message_id && !message.deleted_at
+
 export function unreadCountForConversation(messages, state) {
   const sorted = [...(messages || [])].sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
   const manualBoundary = state?.marked_unread_at
   if (manualBoundary) {
     return sorted.filter(message => (
-      message.direction === 'inbound'
-      && message.status !== 'read'
+      countsAsUnread(message)
       && new Date(message.created_at) > new Date(manualBoundary)
     )).length
   }
@@ -18,8 +21,7 @@ export function unreadCountForConversation(messages, state) {
     .sort((left, right) => new Date(left) - new Date(right))
     .at(-1)
   return sorted.filter(message => (
-    message.direction === 'inbound'
-    && message.status !== 'read'
+    countsAsUnread(message)
     && (!boundary || new Date(message.created_at) > new Date(boundary))
   )).length
 }
