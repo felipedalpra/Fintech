@@ -14,6 +14,8 @@ import {
   createEvolutionInstance,
   downloadEvolutionMedia,
   getEvolutionConnection,
+  getEvolutionContactPhoto,
+  getEvolutionGroupProfile,
   listEvolutionChats,
   listEvolutionMessages,
   logoutEvolutionInstance,
@@ -85,6 +87,13 @@ export async function listProviderChats(number) {
   return whatsappProvider(number) === 'evolution'
     ? listEvolutionChats(number.provider_instance_name)
     : listZApiChats(number.instance_url, number.api_token)
+}
+
+export async function fetchProviderChatProfile(number, address, isGroup) {
+  if (whatsappProvider(number) !== 'evolution') throw new Error('Este provedor não informa nome e foto sob demanda.')
+  return isGroup
+    ? getEvolutionGroupProfile(number.provider_instance_name, address)
+    : getEvolutionContactPhoto(number.provider_instance_name, address)
 }
 
 export async function listProviderMessages(number, remoteJid, options) {

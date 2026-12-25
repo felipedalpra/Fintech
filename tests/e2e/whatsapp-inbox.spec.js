@@ -464,3 +464,31 @@ test('salva como resposta rápida o texto que está escrito', async ({ page }) =
   await page.getByRole('button', { name:'Respostas rápidas' }).click()
   await expect(page.locator('.wa-replies')).toContainText('Confirmação')
 })
+
+test('mostra o nome verdadeiro e a foto do grupo, buscados no WhatsApp', async ({ page }) => {
+  const polluted = MESSAGES.map(message => message.is_group ? { ...message, chat_name:message.sender_name, chat_photo:null, sender_photo:null } : message)
+  const asked = []
+  await page.unroute('**/rest/v1/whatsapp_messages*')
+  await page.route('**/rest/v1/whatsapp_messages*', route => route.fulfill({ json:polluted }))
+  await page.route('**/rest/v1/whatsapp_chat_profiles*', route => route.fulfill({ json:[] }))
+  let release
+  const gate = new Promise(resolve => { release = resolve })
+  await page.route('**/api/whatsapp?action=chat-profiles', async route => {
+    const body = route.request().postDataJSON()
+    asked.push(...body.addresses)
+    await gate
+    await route.fulfill({ json:{ profiles:body.addresses.map(address => ({ whatsapp_number_id:body.whatsappNumberId, address, name:/-group$/.test(address) ? 'Centro cirúrgico' : null, photo_url:PROFILE_PHOTO, checked_at:new Date().toISOString() })) } })
+  })
+  await page.goto('/app/inbox')
+  await page.getByRole('button', { name:'Grupos', exact:true }).click()
+  const row = page.locator('.wa-conversation').first()
+  await expect(row.locator('strong')).toHaveText('Grupo com João e Maria')
+  await row.click()
+  await expect.poll(() => asked.length).toBeGreaterThan(0)
+  release()
+  await expect(row.locator('strong')).toHaveText('Centro cirúrgico')
+  await expect(row.locator('.wa-avatar img')).toBeVisible()
+  await expect(page.locator('.wa-chat-person strong')).toHaveText('Centro cirúrgico')
+  await expect(page.locator('.wa-participant-avatar img')).toHaveCount(2)
+  expect(new Set(asked).size).toBe(asked.length)
+})

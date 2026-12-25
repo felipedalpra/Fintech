@@ -20,3 +20,11 @@
 
 ## Testes
 `whatsappInboxFormat` (unidade); `whatsapp-inbox`, `whatsapp-media`, `whatsapp-monitoring` (tela).
+
+## Nomes de grupo e fotos (25/12/2026)
+**Causa:** a Evolution manda em `pushName` o nome de quem enviou, e o sistema gravava isso como nome do grupo. Fotos não vêm na mensagem.
+**Agora:** `whatsapp_chat_profiles` guarda nome do grupo e foto por número e endereço. A tela pede só o que está à vista; o servidor consulta só quem já conversou com aquele número.
+**Propagação:** só a caixa de entrada lê esses dados. Mensagens antigas não são alteradas; nome igual ao de um participante é ignorado. Paciente, CRM e nome de contato não mudam.
+**Permissão:** mesma das mensagens (administração ou responsável pelo número); o navegador não grava.
+**Limite:** número desconectado não permite consulta. Quem esconde a foto continua com iniciais.
+**Testes:** `whatsappChatProfiles` (unidade) e `whatsapp-inbox` (tela).

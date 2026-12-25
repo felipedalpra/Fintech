@@ -56,7 +56,7 @@ export function isGroupPhone(phone) {
 export const reactionTargetId = message => message?.reaction_target_provider_message_id || ''
 
 export function conversationTitle(conversation) {
-  return conversation.name || (conversation.isGroup ? 'Grupo do WhatsApp' : (conversation.contactPhone ? formatPhone(conversation.contactPhone) : 'Contato do WhatsApp'))
+  return conversation.name || (conversation.isGroup ? 'Grupo sem nome' : (conversation.contactPhone ? formatPhone(conversation.contactPhone) : 'Contato do WhatsApp'))
 }
 
 // Separa links do texto. Só http(s) vira link; a pontuação final fica de fora.
