@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { mockWhatsApp } from '../helpers/whatsappInbox.js'
 
 // Duas conversas em números diferentes, cada um com um responsável.
 const MESSAGES = [
@@ -19,7 +20,7 @@ const json = body => ({ status: 200, contentType: 'application/json', body: JSON
 
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => { try { window.localStorage.setItem('surgimetrics_onboarded', 'true') } catch { /* ignore */ } })
-  await page.route('**/rest/v1/whatsapp_messages*', r => r.request().method() === 'GET' ? r.fulfill(json(MESSAGES)) : r.continue())
+  await mockWhatsApp(page, MESSAGES)
   await page.route('**/rest/v1/whatsapp_numbers*', r => r.request().method() === 'GET' ? r.fulfill(json(NUMBERS)) : r.continue())
   await page.route('**/rest/v1/rpc/clinic_team*', r => r.fulfill(json(TEAM))) // roster via RPC
   await page.route('**/rest/v1/opportunities*', r => r.request().method() === 'GET' ? r.fulfill(json([])) : r.continue())

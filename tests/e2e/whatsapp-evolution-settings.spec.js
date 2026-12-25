@@ -46,7 +46,7 @@ test('admin cria instância Evolution por QR sem receber credenciais da infraest
   await page.getByRole('button', { name:'WhatsApp', exact:true }).click()
 
   await expect(page.getByRole('heading', { name:'Números de WhatsApp' })).toBeVisible()
-  await expect(page.getByLabel('Provedor')).toHaveValue('evolution')
+  await expect(page.getByLabel('Serviço de conexão')).toHaveValue('evolution')
   await expect(page.getByText('URL da instância Z-API')).toHaveCount(0)
   await expect(page.locator('input[type="password"]')).toHaveCount(0)
 
@@ -56,8 +56,7 @@ test('admin cria instância Evolution por QR sem receber credenciais da infraest
 
   await expect(page.getByTestId('evolution-qrcode')).toBeVisible()
   await expect(page.getByAltText('QR Code de Homologação')).toBeVisible()
-  await expect(page.getByText('Evolution', { exact:true })).toBeVisible()
-  await expect(page.getByText('aguardando QR')).toBeVisible()
+  await expect(page.getByText('Aguardando a leitura do QR Code')).toBeVisible()
   expect(provisionPayload).toEqual({ label:'Homologação', phone:'5511999990000' })
   expect(provisionPayload).not.toHaveProperty('apiKey')
   expect(provisionPayload).not.toHaveProperty('instanceUrl')
@@ -148,7 +147,7 @@ test('acompanha o QR sozinho até "open" e fecha o diálogo automaticamente, mes
   await page.getByRole('button', { name:'WhatsApp', exact:true }).click()
   await expect(page.getByText('Jonas Concierge')).toBeVisible()
 
-  await page.getByRole('button', { name:'Conectar / novo QR' }).click()
+  await page.getByRole('button', { name:'Conectar com QR Code' }).click()
   await expect(page.getByTestId('evolution-qrcode')).toBeVisible()
 
   await page.clock.runFor(3000)
@@ -158,7 +157,7 @@ test('acompanha o QR sozinho até "open" e fecha o diálogo automaticamente, mes
 
   await expect(page.getByTestId('evolution-qrcode')).toHaveCount(0)
   await expect(page.getByText('"Jonas Concierge" conectado com sucesso.')).toBeVisible()
-  await expect(page.getByText('ativo', { exact:true })).toBeVisible()
+  await expect(page.getByText('Conectado, celular sincronizado')).toBeVisible()
 })
 
 test('avisa quando o QR expira sem ninguém escanear, sem travar a tela em "conectando"', async ({ page }) => {
@@ -184,14 +183,14 @@ test('avisa quando o QR expira sem ninguém escanear, sem travar a tela em "cone
 
   await page.goto('/app/settings')
   await page.getByRole('button', { name:'WhatsApp', exact:true }).click()
-  await page.getByRole('button', { name:'Conectar / novo QR' }).click()
+  await page.getByRole('button', { name:'Conectar com QR Code' }).click()
   await expect(page.getByTestId('evolution-qrcode')).toBeVisible()
 
   await page.clock.runFor(40 * 3000)
 
-  await expect(page.getByText('QR Code expirado. Clique em "Conectar / novo QR" para gerar outro.')).toBeVisible()
+  await expect(page.getByText('QR Code expirado. Gere outro para conectar.')).toBeVisible()
   // A tela não força o fechamento do QR; o admin ainda pode gerar outro pelo mesmo botão.
-  await expect(page.getByRole('button', { name:'Conectar / novo QR' })).toBeEnabled()
+  await expect(page.getByRole('button', { name:'Conectar com QR Code' })).toBeEnabled()
 })
 
 test('remove um número da lista sem apagar nada e permite reconectar depois', async ({ page }) => {
@@ -234,6 +233,6 @@ test('remove um número da lista sem apagar nada e permite reconectar depois', a
   await page.getByRole('button', { name:'Reconectar' }).click()
 
   await expect.poll(() => archivePayload).toEqual({ whatsappNumberId:'number-evolution-1', archived:false })
-  await expect(page.getByText('voltou pra lista')).toBeVisible()
-  await expect(page.getByRole('button', { name:'Conectar / novo QR' })).toBeVisible()
+  await expect(page.getByText('voltou para a lista')).toBeVisible()
+  await expect(page.getByRole('button', { name:'Conectar com QR Code' })).toBeVisible()
 })

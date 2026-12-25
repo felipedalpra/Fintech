@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test'
+import { mockWhatsApp } from '../helpers/whatsappInbox.js'
 
 const PATIENT = { id: 'pat-1', full_name: 'Ana Paciente', phone: '(11) 98888-7777', active: true, funnel_stage: 'consulta_agendada' }
 const MESSAGES = [
-  { id: 'm1', direction: 'inbound', body: 'Oi, doutora, tudo bem?', status: 'read', created_at: '2026-10-10T12:00:00Z', whatsapp_number_id:'n1' },
-  { id: 'm2', direction: 'outbound', body: 'Oi! Tudo sim, como posso ajudar?', status: 'sent', created_at: '2026-10-10T12:01:00Z', whatsapp_number_id:'n1' },
+  { id: 'm1', patient_id: 'pat-1', phone: '5511988887777', direction: 'inbound', body: 'Oi, doutora, tudo bem?', status: 'read', created_at: '2026-10-10T12:00:00Z', whatsapp_number_id:'n1' },
+  { id: 'm2', patient_id: 'pat-1', phone: '5511988887777', direction: 'outbound', body: 'Oi! Tudo sim, como posso ajudar?', status: 'sent', created_at: '2026-10-10T12:01:00Z', whatsapp_number_id:'n1' },
 ]
 const NUMBERS = [{ id:'n1', label:'Recepção', phone:'5511999990001', active:true, provider:'evolution', connection_state:'open', archived_at:null }]
 
@@ -27,12 +28,7 @@ test.beforeEach(async ({ page }) => {
     return route.continue()
   })
   // Histórico de WhatsApp do paciente.
-  await page.route('**/rest/v1/whatsapp_messages*', route => {
-    if (route.request().method() === 'GET') {
-      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MESSAGES) })
-    }
-    return route.continue()
-  })
+  await mockWhatsApp(page, MESSAGES)
   await page.route('**/rest/v1/whatsapp_numbers*', route => {
     if (route.request().method() === 'GET') {
       return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(NUMBERS) })
@@ -55,8 +51,9 @@ test('aba WhatsApp mostra o histórico e envia mensagem', async ({ page }) => {
   await expect(page.getByText('Oi! Tudo sim, como posso ajudar?')).toBeVisible()
 
   // Caixa de envio presente (o POST real precisa de sessão Supabase, testado manualmente c/ Z-API).
-  await expect(page.getByPlaceholder('Escreva uma mensagem...')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Enviar' })).toBeVisible()
+  await expect(page.getByPlaceholder('Mensagem...')).toBeVisible()
+  await page.getByPlaceholder('Mensagem...').fill('Olá')
+  await expect(page.getByRole('button', { name: 'Enviar mensagem' })).toBeVisible()
 })
 
 test('aba WhatsApp sem telefone pede cadastro de telefone', async ({ page }) => {
@@ -74,15 +71,10 @@ test('aba WhatsApp sem telefone pede cadastro de telefone', async ({ page }) => 
 })
 
 test('aba WhatsApp usa a linha da conversa mais recente e oculta conexões indisponíveis', async ({ page }) => {
-  await page.unroute('**/rest/v1/whatsapp_messages*')
-  await page.route('**/rest/v1/whatsapp_messages*', route => route.fulfill({
-    status:200,
-    contentType:'application/json',
-    body:JSON.stringify([
+  await mockWhatsApp(page, [
       { ...MESSAGES[0], id:'old', whatsapp_number_id:'n1', created_at:'2026-10-10T12:00:00Z' },
       { ...MESSAGES[1], id:'latest', whatsapp_number_id:'n2', created_at:'2026-10-10T13:00:00Z' },
-    ]),
-  }))
+  ])
   await page.unroute('**/rest/v1/whatsapp_numbers*')
   await page.route('**/rest/v1/whatsapp_numbers*', route => route.fulfill({
     status:200,

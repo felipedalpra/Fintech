@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { mockWhatsApp } from '../helpers/whatsappInbox.js'
 
 const NUMBERS = [{ id: 'n1', label: 'Concierge', phone: '5511999990000', active:true }]
 const PROFILE_PHOTO = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="32" height="32"%3E%3Crect width="32" height="32" fill="%2300a884"/%3E%3C/svg%3E'
@@ -40,10 +41,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     try { window.localStorage.setItem('surgimetrics_onboarded', 'true') } catch { /* ignore */ }
   })
-  await page.route('**/rest/v1/whatsapp_messages*', route => {
-    if (route.request().method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(MESSAGES) })
-    return route.continue()
-  })
+  await mockWhatsApp(page, MESSAGES)
   await page.route('**/rest/v1/whatsapp_numbers*', route => {
     if (route.request().method() === 'GET') return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(NUMBERS) })
     return route.continue()
@@ -55,11 +53,12 @@ test.beforeEach(async ({ page }) => {
 
 test('mantém lista e histórico roláveis com o compositor sempre visível', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 })
-  await page.unroute('**/rest/v1/whatsapp_messages*')
-  await page.route('**/rest/v1/whatsapp_messages*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(LONG_MESSAGES) }))
+  await mockWhatsApp(page, LONG_MESSAGES)
 
   await page.goto('/app/inbox')
+  await page.locator('.wa-conversation').first().click()
   await expect(page.getByPlaceholder('Responder...')).toBeVisible()
+  await expect(page.locator('.wa-message-row').first()).toBeAttached()
   await expect(page.locator('.wa-brand-icon [data-testid="whatsapp-brand-logo"]')).toBeVisible()
 
   const geometry = await page.evaluate(() => {
@@ -103,7 +102,7 @@ test('mantém a inbox legível no modo claro', async ({ page }) => {
     try { window.localStorage.setItem('surgimetrics_theme', 'light') } catch { /* ignore */ }
   })
   await page.goto('/app/inbox')
-  await expect(page.locator('.wa-inbox')).toBeVisible()
+  await page.locator('.wa-conversation').first().click()
   await expect(page.locator('.wa-chat-header')).toBeVisible()
   await expect(page.locator('.wa-chat-person strong')).toBeVisible()
   await expect(page.locator('.wa-queue-tabs button.is-active')).toBeVisible()
@@ -142,8 +141,7 @@ test('mantém a inbox legível no modo claro', async ({ page }) => {
 
 test('mantém o campo de resposta acessível no celular', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 700 })
-  await page.unroute('**/rest/v1/whatsapp_messages*')
-  await page.route('**/rest/v1/whatsapp_messages*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(LONG_MESSAGES) }))
+  await mockWhatsApp(page, LONG_MESSAGES)
 
   await page.goto('/app/inbox')
   await page.locator('.wa-conversation').first().click()
@@ -280,8 +278,7 @@ test('reúne telefone e LID no chat correto sem misturar números da clínica', 
     { id:'phone-in', phone:'555182452361', chat_lid:lid, contact_phone:'555182452361', direction:'inbound', body:'Resposta da Sofia', status:'read', created_at:'2026-10-14T21:43:00Z', patient_id:'p-sofia', whatsapp_number_id:'n1', patients:{ full_name:'Sofia Vieira' } },
     { id:'other-number', phone:lid, chat_lid:lid, contact_phone:'555182452361', direction:'inbound', body:'Conversa da outra instância', status:'read', created_at:'2026-10-14T21:42:00Z', patient_id:'p-sofia', whatsapp_number_id:'n2', patients:{ full_name:'Sofia Vieira' } },
   ]
-  await page.unroute('**/rest/v1/whatsapp_messages*')
-  await page.route('**/rest/v1/whatsapp_messages*', route => route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify(routedMessages) }))
+  await mockWhatsApp(page, routedMessages)
   await page.unroute('**/rest/v1/whatsapp_numbers*')
   await page.route('**/rest/v1/whatsapp_numbers*', route => route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify([
     ...NUMBERS,
@@ -290,6 +287,7 @@ test('reúne telefone e LID no chat correto sem misturar números da clínica', 
 
   await page.goto('/app/inbox')
   await expect(page.locator('.wa-conversation')).toHaveCount(2)
+  await page.locator('.wa-conversation').first().click()
   await expect(page.locator('.wa-messages')).toContainText('Enviada pelo celular')
   await expect(page.locator('.wa-messages')).toContainText('Resposta da Sofia')
   await expect(page.locator('.wa-messages')).not.toContainText('Conversa da outra instância')
@@ -315,12 +313,7 @@ test('responde pela instância da conversa quando a clínica possui três númer
     patients:{ full_name:'Ana Silva' },
   }))
   let sentPayload = null
-  const messageScopes = []
-  await page.unroute('**/rest/v1/whatsapp_messages*')
-  await page.route('**/rest/v1/whatsapp_messages*', route => {
-    messageScopes.push(new URL(route.request().url()).searchParams.get('whatsapp_number_id'))
-    return route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify(routedMessages) })
-  })
+  await mockWhatsApp(page, routedMessages)
   await page.unroute('**/rest/v1/whatsapp_numbers*')
   await page.route('**/rest/v1/whatsapp_numbers*', route => route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify(threeNumbers) }))
   await page.route('**/api/whatsapp?action=message', async route => {
@@ -329,7 +322,6 @@ test('responde pela instância da conversa quando a clínica possui três númer
   })
 
   await page.goto('/app/inbox')
-  await expect.poll(() => new Set(messageScopes.filter(Boolean)).size).toBe(4)
   await page.locator('.wa-conversation').filter({ hasText:'Pós-operatório' }).click()
   await expect(page.locator('.wa-reply-number')).toContainText('Respondendo por')
   await expect(page.locator('.wa-reply-number strong')).toHaveText('Pós-operatório')
@@ -385,12 +377,11 @@ test('grupo mostra identidade coletiva e identifica cada participante', async ({
 })
 
 test('grupo distingue participante por Linked ID quando nome e telefone estão ocultos', async ({ page }) => {
-  await page.unroute('**/rest/v1/whatsapp_messages*')
-  await page.route('**/rest/v1/whatsapp_messages*', route => route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify([{
+  await mockWhatsApp(page, [{
     id:'private-participant', phone:'120363019502650977-group', direction:'inbound', body:'Mensagem identificada', status:'read',
     created_at:'2026-10-14T21:00:00Z', patient_id:null, whatsapp_number_id:'n1', is_group:true,
     chat_name:'Grupo privado', sender_name:null, sender_phone:null, sender_lid:'184305754083376@lid', patients:null,
-  }]) }))
+  }])
 
   await page.goto('/app/inbox')
   await page.getByRole('button', { name:'Grupos', exact:true }).click()
@@ -399,24 +390,24 @@ test('grupo distingue participante por Linked ID quando nome e telefone estão o
   await expect(page.locator('.wa-preview')).toContainText('Participante • ID 083376: Mensagem identificada')
 })
 
-test('carrega páginas anteriores somente da conversa aberta', async ({ page }) => {
-  const older = {
-    id:'m0', phone:'5511988887777', direction:'inbound', body:'Mensagem antiga preservada', status:'read',
-    created_at:'2026-10-09T11:00:00Z', patient_id:'p1', whatsapp_number_id:'n1', patients:{ full_name:'Ana Silva' },
-  }
-  await page.unroute('**/rest/v1/whatsapp_messages*')
-  await page.route('**/rest/v1/whatsapp_messages*', route => {
-    const cursor = new URL(route.request().url()).searchParams.get('created_at') || ''
-    const body = cursor.startsWith('lt.') ? [older] : MESSAGES
-    return route.fulfill({ status:200, contentType:'application/json', body:JSON.stringify(body) })
-  })
-
+test('carrega páginas anteriores somente da conversa aberta e mantém o lugar da leitura', async ({ page }) => {
+  const requests = []
+  const long = Array.from({ length:150 }, (_, index) => ({ ...LONG_MESSAGES[0], id:`h${index}`, direction:'inbound', body:`Linha ${index}`, created_at:new Date(Date.UTC(2026, 9, 10, 18) - index * 60_000).toISOString() }))
+  await mockWhatsApp(page, long, { requests })
   await page.goto('/app/inbox')
   await page.locator('.wa-sidebar').getByText('Ana Silva').click()
-  await expect(page.getByText('Mensagem antiga preservada')).toHaveCount(0)
-  await page.getByRole('button', { name:'Carregar mensagens anteriores' }).click()
-  await expect(page.getByText('Mensagem antiga preservada')).toBeVisible()
+  await expect(page.getByText('Linha 0', { exact:true }).last()).toBeInViewport()
+  await expect(page.getByText('Linha 140', { exact:true })).toHaveCount(0)
+  // Rolar para cima já traz o que é mais antigo, sem a tela pular.
+  const box = page.locator('.wa-messages')
+  const seen = await box.evaluate(element => { element.scrollTop = 300; const top = element.getBoundingClientRect().top; const row = [...element.querySelectorAll('[data-message]')].find(item => item.getBoundingClientRect().top > top + 20); return { id:row.dataset.message, top:row.getBoundingClientRect().top } })
+  await expect(page.locator('[data-message="h100"]')).toBeAttached()
+  const after = await page.locator(`[data-message="${seen.id}"]`).evaluate(element => element.getBoundingClientRect().top)
+  expect(Math.abs(after - seen.top)).toBeLessThan(30)
+  await box.evaluate(element => { element.scrollTop = 0 })
   await expect(page.getByText('Início do histórico salvo')).toBeVisible()
+  await expect(page.locator('.wa-message-row')).toHaveCount(150)
+  expect(requests.filter(request => request.includes('lte.')).length).toBeLessThanOrEqual(3)
 })
 
 test('no celular, a lista não marca nada como lido e a conversa aberta cobre a barra do app', async ({ page }) => {
@@ -438,7 +429,7 @@ test('pede ao banco o código da mensagem, sem o qual a reação não aparece', 
   const selects = []
   page.on('request', request => { if (request.url().includes('/whatsapp_messages')) selects.push(new URL(request.url()).searchParams.get('select') || '') })
   await page.goto('/app/inbox')
-  await expect(page.locator('.wa-conversation').first()).toBeVisible()
+  await page.locator('.wa-conversation').first().click()
   await expect.poll(() => selects.some(select => select.split(',').map(column => column.trim()).includes('provider_message_id'))).toBe(true)
 })
 
@@ -468,8 +459,7 @@ test('salva como resposta rápida o texto que está escrito', async ({ page }) =
 test('mostra o nome verdadeiro e a foto do grupo, buscados no WhatsApp', async ({ page }) => {
   const polluted = MESSAGES.map(message => message.is_group ? { ...message, chat_name:message.sender_name, chat_photo:null, sender_photo:null } : message)
   const asked = []
-  await page.unroute('**/rest/v1/whatsapp_messages*')
-  await page.route('**/rest/v1/whatsapp_messages*', route => route.fulfill({ json:polluted }))
+  await mockWhatsApp(page, polluted)
   await page.route('**/rest/v1/whatsapp_chat_profiles*', route => route.fulfill({ json:[] }))
   let release
   const gate = new Promise(resolve => { release = resolve })
@@ -493,20 +483,10 @@ test('mostra o nome verdadeiro e a foto do grupo, buscados no WhatsApp', async (
   expect(new Set(asked).size).toBe(asked.length)
 })
 
-test('fotos aparecem mesmo enquanto um histórico longo ainda está carregando', async ({ page }) => {
-  const row = (index, extra = {}) => ({ ...MESSAGES[5], id:`h${index}`, provider_message_id:`P${index}`, phone:`55619${String(index % 60).padStart(7, '0')}`, contact_phone:`55619${String(index % 60).padStart(7, '0')}`, body:`Mensagem ${index}`, patient_id:null, patients:null, created_at:new Date(Date.UTC(2026, 9, 10, 18) - index * 60_000).toISOString(), ...extra })
-  const newest = Date.UTC(2026, 9, 10, 18)
-  let pages = 0
-  await page.unroute('**/rest/v1/whatsapp_messages*')
-  // Histórico que nunca acaba durante o teste: uma página nova a cada 120 ms.
-  await page.route('**/rest/v1/whatsapp_messages*', async route => {
-    const query = new URL(route.request().url()).searchParams
-    if (query.get('whatsapp_number_id') !== 'eq.n1') return route.fulfill({ json:[] })
-    const limit = Number(query.get('limit')) || 50, before = query.get('created_at')?.replace('lt.', '')
-    const start = before ? Math.round((newest - Date.parse(before)) / 60_000) + 1 : 0
-    if (before) { pages += 1; await new Promise(resolve => setTimeout(resolve, 120)) }
-    return route.fulfill({ json:Array.from({ length:limit }, (_, offset) => row(start + offset)) }).catch(() => {})
-  })
+test('fotos aparecem para quem está à vista, inclusive ao rolar uma lista longa', async ({ page }) => {
+  const phone = index => `55619${String(index).padStart(7, '0')}`
+  const many = Array.from({ length:90 }, (_, index) => ({ ...MESSAGES[2], id:`h${index}`, phone:phone(index), contact_phone:phone(index), body:`Mensagem ${index}`, contact_id:null, crm_contacts:null, created_at:new Date(Date.UTC(2026, 9, 10, 18) - index * 60_000).toISOString() }))
+  await mockWhatsApp(page, many)
   await page.route('**/rest/v1/whatsapp_chat_profiles*', route => route.fulfill({ json:[] }))
   await page.route('**/api/whatsapp?action=chat-profiles', route => {
     const body = route.request().postDataJSON()
@@ -514,8 +494,148 @@ test('fotos aparecem mesmo enquanto um histórico longo ainda está carregando',
   })
   await page.goto('/app/inbox')
   await expect(page.locator('.wa-conversation').first().locator('.wa-avatar img')).toBeVisible()
-  await page.locator('.wa-conversation-list').evaluate(element => { element.scrollTop = element.scrollHeight })
-  const before = pages
+  await expect(page.locator('.wa-sidebar-title small')).toHaveText('90 conversas')
+  await expect(page.locator('.wa-conversation')).toHaveCount(30)
+  const list = page.locator('.wa-conversation-list')
+  await expect.poll(async () => { await list.evaluate(element => { element.scrollTop = element.scrollHeight }); return page.locator('.wa-conversation').count() }).toBe(90)
   await expect(page.locator('.wa-conversation').last().locator('.wa-avatar img')).toBeVisible()
-  await expect.poll(() => pages).toBeGreaterThan(before)
+})
+
+const anaRow = page => page.locator('.wa-conversation').filter({ hasText:'Ana Silva' })
+
+test('não abre nem marca como lida uma conversa que ninguém escolheu', async ({ page }) => {
+  const writes = []
+  page.on('request', request => { if (request.url().includes('whatsapp_conversation_states') && request.method() !== 'GET') writes.push(request.postDataJSON()) })
+  await page.goto('/app/inbox')
+  await expect(page.locator('.wa-conversation').first()).toBeVisible()
+  await expect(page.getByRole('heading', { name:'Escolha uma conversa' })).toBeVisible()
+  await page.waitForTimeout(500)
+  expect(writes).toHaveLength(0)
+  const row = page.locator('.wa-conversation').filter({ hasText:'97777-6666' })
+  await expect(row.locator('.wa-unread-badge')).toHaveText('1')
+  await row.click()
+  await expect(page.locator('.wa-unread-divider')).toHaveText('1 mensagem não lida')
+  await expect(row.locator('.wa-unread-badge')).toHaveCount(0)
+  await expect.poll(() => writes[0]?.last_read_at).toBe('2026-10-10T13:00:00Z')
+  await page.getByRole('button', { name:'Marcar como não lida' }).click()
+  await expect(row.locator('.wa-unread-badge')).toHaveText('1')
+  await expect.poll(() => writes.at(-1)?.marked_unread_at).toBe('2026-10-10T12:59:59.999Z')
+})
+
+test('a mensagem enviada aparece na hora e falha permite tentar de novo com o mesmo código', async ({ page }) => {
+  const rows = [...MESSAGES], bodies = []
+  let release, answer = 'fail'
+  const gate = new Promise(resolve => { release = resolve })
+  await mockWhatsApp(page, () => rows)
+  await page.route('**/api/whatsapp?action=message', async route => {
+    const body = route.request().postDataJSON(); bodies.push(body)
+    if (bodies.length === 1) await gate
+    if (answer === 'fail') return route.fulfill({ status:502, json:{ error:'O WhatsApp recusou o envio.' } })
+    rows.push({ ...rows.find(row => row.patients?.full_name === 'Ana Silva'), id:`saved-${bodies.length}`, client_request_id:body.requestId, provider_message_id:`S${bodies.length}`, direction:'outbound', status:'sent', body:body.text, created_at:new Date().toISOString() })
+    return route.fulfill({ json:{ ok:true, messageId:`saved-${bodies.length}` } })
+  })
+  await page.goto('/app/inbox')
+  await anaRow(page).click()
+  const field = page.getByPlaceholder('Responder...')
+  await field.fill('Primeira'); await field.press('Enter')
+  await expect(field).toHaveValue('')
+  const sent = page.locator('.wa-message-row').filter({ hasText:'Primeira' })
+  await expect(sent.getByTitle('Enviando')).toBeVisible()
+  release()
+  await expect(sent).toContainText('O WhatsApp recusou o envio.')
+  answer = 'ok'
+  await sent.getByRole('button', { name:'Tentar novamente' }).click()
+  await expect(sent.getByTitle('Enviada')).toBeVisible()
+  await expect(sent).toHaveCount(1)
+  expect(bodies[1].requestId).toBe(bodies[0].requestId)
+})
+
+test('envio sem confirmação pede conferência antes de repetir', async ({ page }) => {
+  let released = null, count = 0
+  const rows = [...MESSAGES]
+  await mockWhatsApp(page, () => rows)
+  await page.route('**/api/whatsapp?action=message', route => {
+    count += 1
+    if (count === 1) return route.fulfill({ status:202, json:{ pending:true } })
+    rows.push({ ...rows.find(row => row.patients?.full_name === 'Ana Silva'), id:'ok', client_request_id:route.request().postDataJSON().requestId, direction:'outbound', status:'sent', body:'Oi', created_at:new Date().toISOString() })
+    return route.fulfill({ json:{ ok:true, messageId:'ok' } })
+  })
+  await page.route('**/api/whatsapp?action=resolve-send-request', route => { released = route.request().postDataJSON(); return route.fulfill({ json:{ ok:true } }) })
+  await page.goto('/app/inbox')
+  await anaRow(page).click()
+  await page.getByPlaceholder('Responder...').fill('Oi'); await page.keyboard.press('Enter')
+  await expect(page.getByText('O WhatsApp não confirmou o envio. Confira no celular.')).toBeVisible()
+  await page.getByRole('button', { name:'Não chegou, enviar de novo' }).click()
+  await expect.poll(() => count).toBe(2)
+  await expect(page.locator('.wa-retry')).toHaveCount(0)
+  expect(released.resolution).toBe('not_sent')
+})
+
+test('o rascunho fica na conversa em que foi escrito', async ({ page }) => {
+  await page.goto('/app/inbox')
+  await anaRow(page).click()
+  await page.getByPlaceholder('Responder...').fill('Texto só da Ana')
+  await page.locator('.wa-conversation').filter({ hasText:'97777-6666' }).click()
+  await expect(page.getByPlaceholder('Responder...')).toHaveValue('')
+  await expect(anaRow(page)).toContainText('Rascunho: Texto só da Ana')
+  await anaRow(page).click()
+  await expect(page.getByPlaceholder('Responder...')).toHaveValue('Texto só da Ana')
+})
+
+test('responde citando, reage e mostra apagada, editada e formatação', async ({ page }) => {
+  const base = MESSAGES.find(row => row.patients?.full_name === 'Ana Silva'), at = minute => new Date(Date.UTC(2026, 9, 11, 12, minute)).toISOString()
+  const rows = [
+    { ...base, id:'q1', provider_message_id:'Q1', body:'Posso *dirigir* amanhã?', direction:'inbound', created_at:at(1) },
+    { ...base, id:'q2', provider_message_id:'Q2', body:'Pode sim', direction:'outbound', quoted_provider_message_id:'Q1', quoted_text:'Posso *dirigir* amanhã?', edited_at:at(3), created_at:at(2) },
+    { ...base, id:'q3', provider_message_id:'Q3', body:'segredo', direction:'inbound', deleted_at:at(4), created_at:at(3) },
+  ]
+  let reacted = null, sent = null
+  await mockWhatsApp(page, () => rows)
+  await page.route('**/api/whatsapp?action=react', route => {
+    reacted = route.request().postDataJSON()
+    rows.push({ ...base, id:'r1', body:'Reação: 🙏', direction:'outbound', reaction_emoji:'🙏', reaction_target_provider_message_id:'Q1', created_at:at(5) })
+    return route.fulfill({ json:{ ok:true, messageId:'r1' } })
+  })
+  await page.route('**/api/whatsapp?action=message', route => { sent = route.request().postDataJSON(); return route.fulfill({ json:{ ok:true, messageId:'none' } }) })
+  await page.goto('/app/inbox')
+  await anaRow(page).click()
+  const question = page.locator('[data-message="q1"]')
+  await expect(question.locator('strong')).toHaveText('dirigir')
+  await expect(page.locator('.wa-messages')).toContainText('Mensagem apagada por quem enviou')
+  await expect(page.locator('.wa-messages')).not.toContainText('segredo')
+  await expect(page.locator('[data-message="q2"]')).toContainText('Editada no celular')
+  await page.locator('[data-message="q2"] .wa-quote').click()
+  await expect(question).toHaveClass(/is-marked/)
+  await question.hover()
+  await question.getByRole('button', { name:'Opções da mensagem' }).click()
+  await page.getByRole('button', { name:'Reagir com 🙏' }).click()
+  await expect(question.locator('.wa-reaction')).toHaveText('🙏')
+  expect(reacted).toEqual({ messageId:'q1', emoji:'🙏' })
+  await question.hover()
+  await question.getByRole('button', { name:'Opções da mensagem' }).click()
+  await page.getByRole('button', { name:'Responder', exact:true }).click()
+  await expect(page.locator('.wa-quote-bar')).toContainText('Posso *dirigir* amanhã?')
+  await page.getByPlaceholder('Responder...').fill('Combinado'); await page.keyboard.press('Enter')
+  await expect.poll(() => sent?.quotedMessageId).toBe('q1')
+  await expect(page.locator('.wa-quote-bar')).toHaveCount(0)
+})
+
+test('busca encontra texto antigo e leva até a mensagem', async ({ page }) => {
+  const long = Array.from({ length:140 }, (_, index) => ({ ...LONG_MESSAGES[0], id:`s${index}`, direction:'inbound', body:index === 130 ? 'Alergia a dipirona' : `Linha ${index}`, created_at:new Date(Date.UTC(2026, 9, 10, 18) - index * 60_000).toISOString() }))
+  await mockWhatsApp(page, long)
+  await page.goto('/app/inbox')
+  await page.getByPlaceholder('Buscar conversa ou mensagem').fill('dipirona')
+  await page.locator('.wa-found button').click()
+  await expect(page.locator('[data-message="s130"]')).toBeInViewport()
+  await expect(page.locator('[data-message="s130"]')).toHaveClass(/is-marked/)
+})
+
+test('no celular, o botão Voltar do aparelho retorna à lista', async ({ page }) => {
+  await page.setViewportSize({ width:390, height:844 })
+  await page.goto('/app/inbox')
+  await anaRow(page).click()
+  await expect(page.locator('.wa-chat')).toBeVisible()
+  await page.goBack()
+  await expect(page.locator('.wa-sidebar')).toBeVisible()
+  await expect(page).toHaveURL(/\/app\/inbox$/)
 })

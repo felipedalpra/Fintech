@@ -1,218 +1,117 @@
-import { useEffect, useRef, useState } from 'react'
-import { C } from '../theme.js'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../lib/supabase.js'
-import { WhatsAppMedia } from './WhatsAppMedia.jsx'
+import { useUserRole } from '../context/UserRoleContext.jsx'
+import { WhatsAppThread } from './WhatsAppThread.jsx'
+import { WhatsAppComposer } from './WhatsAppComposer.jsx'
+import { useWhatsAppOutbox } from './useWhatsAppOutbox.js'
+import { createSavedReply, loadSavedReplies } from '../lib/operationalWorkspace.js'
 import { isWhatsAppNumberAvailable, latestAvailableWhatsAppNumberId } from '../lib/whatsappNumberAvailability.js'
+import { newestFirst, pendingOutbox } from '../lib/whatsappInboxData.js'
+import { loadPatientPage, patientAddresses, selectWhatsAppMessages, THREAD_PAGE_SIZE, whatsappRequest } from '../lib/whatsappInboxApi.js'
+import './WhatsAppInbox.css'
 
-// Chat de WhatsApp por paciente (inbox na área Pacientes).
-// Lê o histórico de whatsapp_messages (RLS por data_owner_id) e envia pelo endpoint
-// autenticado /api/whatsapp?action=message. Sem realtime por enquanto — recarrega ao enviar.
+// Conversas do paciente dentro da ficha: as mesmas mensagens da caixa de entrada.
 export function WhatsAppChat({ patient }) {
-  const [messages, setMessages] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState(null)
-  const [text, setText] = useState('')
-  const [sending, setSending] = useState(false)
-  const [numbers, setNumbers] = useState([])
-  const [numberId, setNumberId] = useState('')
-  const [pendingSend, setPendingSend] = useState(null)
-  const endRef = useRef(null)
-  const sendRequestRef = useRef(null)
-
+  const { ownerId } = useUserRole()
+  const [messages, setMessages] = useState([]), [history, setHistory] = useState({}), [addresses, setAddresses] = useState(null), [error, setError] = useState(null)
+  const [numbers, setNumbers] = useState([]), [numberId, setNumberId] = useState(''), [replies, setReplies] = useState([]), [quote, setQuote] = useState(null), [jump, setJump] = useState(null)
+  const patientRef = useRef(null)
+  patientRef.current = patient?.id
   const phone = (patient?.phone || '').replace(/\D/g, '')
 
+  const merge = useCallback(rows => setMessages(current => {
+    const byId = new Map(current.map(row => [row.id, row]))
+    for (const row of rows || []) byId.set(row.id, row)
+    return [...byId.values()].sort((left, right) => -newestFirst(left, right))
+  }), [])
+
+  const loadPage = useCallback(async (known, before, size = THREAD_PAGE_SIZE) => {
+    const id = patientRef.current
+    setHistory(current => ({ ...current, loading:true, error:null }))
+    const { data, error:nextError } = await loadPatientPage(id, known, { before, limit:size })
+    if (id !== patientRef.current) return
+    if (nextError) { setHistory(current => ({ ...current, loading:false, error:nextError.message })); return }
+    merge(data)
+    const oldest = data.at(-1)?.created_at || before
+    const floor = before && oldest && Date.parse(oldest) >= Date.parse(before) && data.length === size ? new Date(Date.parse(before) - 1).toISOString() : oldest
+    setHistory({ loaded:true, loading:false, floor, done:data.length < size })
+  }, [merge])
+
+  const start = useCallback(async () => {
+    const id = patientRef.current
+    setHistory({ loading:true })
+    const { data, error:nextError } = await patientAddresses(id)
+    if (id !== patientRef.current) return
+    if (nextError) { setHistory({ error:nextError.message }); return }
+    setAddresses(data); await loadPage(data, null)
+  }, [loadPage])
+
   useEffect(() => {
-    let mounted = true
-    async function loadNumbers() {
-      const { data, error: numbersError } = await supabase
-        .from('whatsapp_numbers')
-        .select('id, label, phone, active, provider, connection_state, archived_at')
-        .order('created_at', { ascending: true })
-      if (!mounted) return
-      if (numbersError) { setError(numbersError.message); return }
-      setNumbers(data ?? [])
-    }
-    loadNumbers()
-    return () => { mounted = false }
-  }, [])
-
-  async function load() {
-    setLoading(true)
-    setError(null)
-    let result = await supabase
-      .from('whatsapp_messages')
-      .select('id, direction, body, status, created_at, provider_message_id, msg_type, media_url, media_mime, reaction_emoji, reaction_target_provider_message_id, whatsapp_number_id')
-      .eq('patient_id', patient.id)
-      .order('created_at', { ascending: true })
-    if (result.error && ['PGRST204', '42703'].includes(result.error.code)) {
-      result = await supabase
-        .from('whatsapp_messages')
-        .select('id, direction, body, status, created_at, provider_message_id, msg_type, media_url, media_mime, whatsapp_number_id')
-        .eq('patient_id', patient.id)
-        .order('created_at', { ascending: true })
-    }
-    const { data, error: err } = result
-    if (err) { setError(err.message); setLoading(false); return }
-    const nextMessages = data ?? []
-    setMessages(nextMessages)
-    setLoading(false)
-  }
-
-  useEffect(() => { setNumberId(''); setPendingSend(null); sendRequestRef.current = null; if (patient?.id) load() }, [patient?.id])
-  const availableNumbers = numbers.filter(isWhatsAppNumberAvailable)
+    setMessages([]); setNumberId(''); setQuote(null); setError(null); setAddresses(null); setJump(null)
+    if (patient?.id && phone) start()
+  }, [patient?.id, phone, start])
   useEffect(() => {
-    if (numberId && availableNumbers.some(number => number.id === numberId)) return
-    const latestNumberId = latestAvailableWhatsAppNumberId(messages, numbers)
-    setNumberId(latestNumberId || (availableNumbers.length === 1 ? availableNumbers[0].id : ''))
-  }, [messages, numbers, numberId])
-  useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }) }, [messages, loading])
+    let active = true
+    supabase.from('whatsapp_numbers').select('id, label, phone, active, provider, connection_state, archived_at').order('created_at', { ascending:true })
+      .then(({ data, error:nextError }) => { if (active) nextError ? setError(nextError.message) : setNumbers(data || []) })
+    if (ownerId) loadSavedReplies(ownerId).then(({ data }) => { if (active) setReplies(data || []) })
+    return () => { active = false }
+  }, [ownerId])
 
-  async function send(e) {
-    e.preventDefault()
-    const body = text.trim()
-    if (!body || !phone || sending) return
-    if (!numberId) { setError(availableNumbers.length ? 'Escolha explicitamente o número conectado que deve iniciar esta conversa.' : 'Nenhum número conectado está disponível. Peça ao admin para revisar em Configurações → WhatsApp.'); return }
-    if (!availableNumbers.some(number => number.id === numberId)) { setError('Selecione um número conectado para enviar.'); return }
-    setSending(true)
-    setError(null)
-    try {
-      const { data: sess } = await supabase.auth.getSession()
-      const token = sess.session?.access_token
-      if (!token) throw new Error('Sessão inválida. Entre novamente.')
-      const requestId = sendRequestRef.current || crypto.randomUUID()
-      sendRequestRef.current = requestId
-      const conversationReference = [...messages].reverse().find(message => message.whatsapp_number_id === numberId)
-      const res = await fetch('/api/whatsapp?action=message', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-        body: JSON.stringify({
-          patientId: patient.id,
-          phone,
-          text: body,
-          whatsappNumberId: numberId,
-          conversationNumberId:conversationReference ? numberId : undefined,
-          conversationMessageId:conversationReference?.id,
-          requestId,
-        }),
+  const refreshIds = useCallback(async ids => {
+    const id = patientRef.current, { data } = await selectWhatsAppMessages(query => query.in('id', ids))
+    if (id === patientRef.current) merge((data || []).filter(row => !row.patient_id || row.patient_id === id))
+  }, [merge])
+  useEffect(() => {
+    if (!ownerId || !patient?.id || !addresses) return undefined
+    const mine = row => row.patient_id ? row.patient_id === patient.id : addresses.some(item => item.numberId === row.whatsapp_number_id && [row.chat_lid, row.contact_phone, row.phone].some(value => value && (value === item.lid || value === item.phone)))
+    let dropped = false
+    const channel = supabase.channel(`whatsapp-patient-${patient.id}`)
+      .on('postgres_changes', { event:'*', schema:'public', table:'whatsapp_messages', filter:`user_id=eq.${ownerId}` }, ({ eventType, new:row }) => { if (eventType !== 'DELETE' && row?.id && !row.is_group && mine(row)) void refreshIds([row.id]) })
+      .subscribe(status => {
+        if (['CHANNEL_ERROR', 'TIMED_OUT'].includes(status)) dropped = true
+        if (status === 'SUBSCRIBED' && dropped) { dropped = false; void loadPatientPage(patient.id, addresses, { limit:200 }).then(({ data }) => { if (patient.id === patientRef.current) merge(data) }) }
       })
-      const json = await res.json().catch(() => ({}))
-      if (!res.ok) throw new Error(json.error || `HTTP ${res.status}`)
-      if (json.pending) {
-        setPendingSend({ requestId, whatsappNumberId:numberId })
-        throw new Error('O WhatsApp não confirmou o envio. Confira no celular antes de liberar uma nova tentativa.')
-      }
-      setPendingSend(null)
-      sendRequestRef.current = null
-      setText('')
-      await load()
-    } catch (err) {
-      setError(err.message)
-    }
-    setSending(false)
+    return () => { supabase.removeChannel(channel) }
+  }, [ownerId, patient?.id, addresses, refreshIds, merge])
+
+  const available = useMemo(() => numbers.filter(isWhatsAppNumberAvailable), [numbers])
+  useEffect(() => {
+    if (!history.loaded || numberId && available.some(number => number.id === numberId)) return
+    setNumberId(latestAvailableWhatsAppNumberId(messages, numbers) || (available.length === 1 ? available[0].id : ''))
+  }, [messages, numbers, numberId, available, history.loaded])
+
+  const outbox = useWhatsAppOutbox(ownerId, useCallback(id => id ? refreshIds([id]) : null, [refreshIds]))
+  const visible = useMemo(() => {
+    const shown = numberId ? messages.filter(message => !message.whatsapp_number_id || message.whatsapp_number_id === numberId) : messages
+    return [...shown, ...pendingOutbox(outbox.outbox, messages, `${patient?.id}|${numberId}`)]
+  }, [messages, numberId, outbox.outbox, patient?.id])
+  const label = useMemo(() => new Map(numbers.map(number => [number.id, number.label])), [numbers])
+
+  const send = payload => {
+    if (!numberId) { setError('Escolha por qual número esta conversa deve começar.'); return }
+    const reference = messages.filter(message => message.whatsapp_number_id === numberId).at(-1)
+    outbox.send({ ...payload, key:`${patient.id}|${numberId}`, numberId, target:{ patientId:patient.id, phone:reference?.phone || phone, chatLid:reference?.chat_lid || undefined, contactPhone:reference?.contact_phone || undefined, conversationMessageId:reference?.id } })
   }
+  const actions = useMemo(() => ({
+    onReply:numberId ? setQuote : null,
+    onReact:numberId ? async (message, emoji) => {
+      try { const { messageId } = await whatsappRequest('react', { body:{ messageId:message.id, emoji } }); if (messageId) await refreshIds([messageId]) } catch (nextError) { setError(`A reação não foi enviada: ${nextError.message}`) }
+    } : null,
+    onRetry:message => message.local ? outbox.retry(message) : setError('Copie o texto e envie de novo.'),
+    onDiscard:outbox.discard,
+    onFindQuote:() => setError('A mensagem respondida é mais antiga. Role para cima para encontrá-la.'),
+  }), [numberId, outbox.retry, outbox.discard, refreshIds])
 
-  async function releasePendingSend() {
-    if (!pendingSend || sending) return
-    setSending(true); setError(null)
-    try {
-      const { data:sess } = await supabase.auth.getSession()
-      const token = sess.session?.access_token
-      if (!token) throw new Error('Sessão inválida. Entre novamente.')
-      const response = await fetch('/api/whatsapp?action=resolve-send-request', {
-        method:'POST', headers:{ 'Content-Type':'application/json', Authorization:`Bearer ${token}` },
-        body:JSON.stringify({ ...pendingSend, resolution:'not_sent' }),
-      })
-      const json = await response.json().catch(() => ({}))
-      if (!response.ok) throw new Error(json.error || `HTTP ${response.status}`)
-      setPendingSend(null)
-      setError('Tentativa liberada. Clique em Enviar novamente para reenviar com segurança.')
-    } catch (nextError) { setError(nextError.message) }
-    setSending(false)
-  }
+  if (!phone) return <p style={{ color:'var(--text-2)', fontSize:14, textAlign:'center', padding:'32px 16px' }}>Cadastre um telefone do paciente (aba Dados) para conversar pelo WhatsApp.</p>
 
-  if (!phone) {
-    return <div style={{ color: C.textDim, fontSize: 13, textAlign: 'center', padding: '32px 16px' }}>
-      Cadastre um telefone do paciente (aba Dados) para conversar pelo WhatsApp.
-    </div>
-  }
-
-  const s = {
-    wrap: { display: 'flex', flexDirection: 'column', height: 420, border: `1px solid ${C.border}`, borderRadius: 12, overflow: 'hidden', background: C.bg },
-    list: { flex: 1, overflowY: 'auto', padding: 14, display: 'flex', flexDirection: 'column', gap: 8 },
-    empty: { color: C.textDim, fontSize: 13, textAlign: 'center', margin: 'auto' },
-    row: dir => ({ display: 'flex', justifyContent: dir === 'outbound' ? 'flex-end' : 'flex-start' }),
-    bubble: dir => ({
-      maxWidth: '78%', padding: '8px 11px', borderRadius: 12, fontSize: 13, lineHeight: 1.4, whiteSpace: 'pre-wrap', wordBreak: 'break-word',
-      background: dir === 'outbound' ? C.accent + '22' : C.surface,
-      border: `1px solid ${dir === 'outbound' ? C.accent + '44' : C.border}`,
-      color: C.text,
-    }),
-    meta: { fontSize: 10, color: C.textDim, marginTop: 3, textAlign: 'right' },
-    form: { display: 'flex', gap: 8, padding: 10, borderTop: `1px solid ${C.border}`, background: C.surface },
-    input: { flex: 1, background: C.bg, border: `1px solid ${C.border}`, borderRadius: 10, padding: '9px 12px', color: C.text, fontSize: 13, outline: 'none', fontFamily: 'inherit' },
-    btn: { padding: '9px 16px', borderRadius: 10, background: C.accent, color: '#fff', border: 'none', fontSize: 13, fontWeight: 700, cursor: sending ? 'not-allowed' : 'pointer', opacity: sending ? 0.6 : 1, fontFamily: 'inherit' },
-    err: { color: C.red || '#D0683A', fontSize: 12, padding: '6px 10px' },
-    mediaImg: { maxWidth: 180, maxHeight: 200, borderRadius: 8, display: 'block', cursor: 'pointer' },
-    mediaAudio: { width: 210, height: 34 },
-    mediaDoc: { display: 'flex', alignItems: 'center', gap: 8, color: C.accentLight || '#3FB585', textDecoration: 'none', fontSize: 13, fontWeight: 600 },
-    cap: { fontSize: 12.5, marginTop: 5, color: C.text, whiteSpace: 'pre-wrap', wordBreak: 'break-word' },
-  }
-
-  function fmtTime(ts) {
-    try { return new Date(ts).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) } catch { return '' }
-  }
-
-  const numberLabel = Object.fromEntries(numbers.map(number => [number.id, number.label]))
-  const visibleMessages = numberId
-    ? messages.filter(message => !message.whatsapp_number_id || message.whatsapp_number_id === numberId)
-    : messages
-  const reactions = new Map(visibleMessages.filter(message => message.reaction_target_provider_message_id && message.reaction_emoji).map(message => [message.reaction_target_provider_message_id, message.reaction_emoji]))
-  const renderMessages = visibleMessages.filter(message => !message.reaction_target_provider_message_id)
-
-  const renderBody = (m) => {
-    const t = m.msg_type || 'text'
-    const fallback = <span>{m.body || 'Mídia indisponível'}</span>
-    if (t === 'image' && m.media_url) return <WhatsAppMedia message={m} fallback={fallback}>{url => <><a href={url} target="_blank" rel="noreferrer"><img src={url} alt={m.body || 'imagem'} style={s.mediaImg} /></a>{m.body && <div style={s.cap}>{m.body}</div>}</>}</WhatsAppMedia>
-    if (t === 'audio' && m.media_url) return <WhatsAppMedia message={m} fallback={fallback}>{url => <audio controls src={url} style={s.mediaAudio} />}</WhatsAppMedia>
-    if (t === 'video' && m.media_url) return <WhatsAppMedia message={m} fallback={fallback}>{url => <><video controls src={url} style={{ ...s.mediaImg, maxHeight: 220 }} />{m.body && <div style={s.cap}>{m.body}</div>}</>}</WhatsAppMedia>
-    if (t === 'document' && m.media_url) return <WhatsAppMedia message={m} fallback={fallback}>{url => <a href={url} target="_blank" rel="noreferrer" style={s.mediaDoc}>📄 {m.body || 'Documento'}</a>}</WhatsAppMedia>
-    return m.body
-  }
-
-  return (
-    <div>
-      <div style={s.wrap}>
-        <div style={s.list}>
-          {loading ? <div style={s.empty}>Carregando conversa...</div>
-            : visibleMessages.length === 0 ? <div style={s.empty}>Nenhuma mensagem neste número. Envie a primeira abaixo.</div>
-          : renderMessages.map(m => (
-                <div key={m.id} style={s.row(m.direction)}>
-                  <div>
-                    <div style={{ ...s.bubble(m.direction), position:'relative' }}>{renderBody(m)}{reactions.get(m.provider_message_id) && <span aria-label={`Reação ${reactions.get(m.provider_message_id)}`} style={{ position:'absolute', right:7, bottom:-9, padding:'2px 5px', borderRadius:12, background:'#3E8A6C', fontSize:14 }}>{reactions.get(m.provider_message_id)}</span>}</div>
-                    <div style={s.meta}>
-                      {numberLabel[m.whatsapp_number_id] || (m.whatsapp_number_id ? 'Número removido' : 'Histórico legado')} · {fmtTime(m.created_at)}{m.direction === 'outbound' && m.status === 'failed' ? ' · falhou' : ''}
-                    </div>
-                  </div>
-                </div>
-              ))}
-          <div ref={endRef} />
-        </div>
-        {error && <div style={s.err}>{error}{pendingSend && <button type="button" onClick={releasePendingSend} disabled={sending} style={{ marginLeft:8 }}>Confirmo que não chegou</button>}</div>}
-        {availableNumbers.length > 0 && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px 0', fontSize: 11, color: C.textSub }}>
-            Enviar por:
-            <select value={numberId} onChange={e => { setNumberId(e.target.value); sendRequestRef.current = null }} style={{ fontSize: 11, padding: '2px 6px', borderRadius: 6, border: `1px solid ${C.border}`, background: C.card, color: C.text, fontFamily: 'inherit' }}>
-              <option value="">Escolha um número conectado…</option>
-              {availableNumbers.map(n => <option key={n.id} value={n.id}>{n.label}</option>)}
-            </select>
-          </div>
-        )}
-        {availableNumbers.length === 0 && <div style={s.err}>Nenhum número conectado está disponível para envio.</div>}
-        <form style={s.form} onSubmit={send}>
-          <input style={s.input} value={text} onChange={e => { setText(e.target.value); sendRequestRef.current = null }} placeholder="Escreva uma mensagem..." disabled={sending} />
-          <button type="submit" style={s.btn} disabled={sending || !text.trim() || !availableNumbers.some(number => number.id === numberId)}>{sending ? 'Enviando...' : 'Enviar'}</button>
-        </form>
-      </div>
-    </div>
-  )
+  return <div className="wa-inbox wa-embedded">
+    {error && <div className="wa-error" role="alert"><p>{error}</p><button type="button" className="is-icon" onClick={() => setError(null)} aria-label="Fechar erro">×</button></div>}
+    <WhatsAppThread key={`${patient.id}|${numberId}`} title={patient.full_name} messages={visible} history={history} jump={jump} actions={actions}
+      onLoadOlder={() => history.loaded ? loadPage(addresses, history.floor) : start()} numberLabel={numberId ? undefined : message => label.get(message.whatsapp_number_id) || (message.whatsapp_number_id ? 'Número removido' : 'Histórico antigo')}/>
+    {available.length ? <WhatsAppComposer key={`composer-${patient.id}`} placeholder="Mensagem..." onSend={send} onError={setError} quote={quote} onCancelQuote={() => setQuote(null)} savedReplies={replies}
+      onSaveReply={async (title, body) => { const { data, error:nextError } = await createSavedReply(ownerId, title, body); nextError ? setError(`A resposta rápida não foi salva: ${nextError.message}`) : setReplies(items => [...items, data]) }}
+      footer={<label className="wa-from"><span>Enviar por:</span><select value={numberId} onChange={event => { setNumberId(event.target.value); setQuote(null) }}><option value="">Escolha um número conectado…</option>{available.map(number => <option key={number.id} value={number.id}>{number.label}</option>)}</select></label>}/>
+      : <div className="wa-composer"><div className="wa-reply-unavailable"><p><strong>Nenhum número conectado.</strong> Peça a um administrador para revisar em Configurações, na aba WhatsApp.</p></div></div>}
+  </div>
 }

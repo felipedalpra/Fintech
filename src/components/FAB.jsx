@@ -39,7 +39,7 @@ export function FAB({ currentPage }) {
   }
 
   return (
-    <div ref={ref} style={{ position: 'fixed', bottom: isMobile ? 'calc(74px + env(safe-area-inset-bottom))' : 28, left: 28, zIndex: 500, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
+    <div ref={ref} style={{ position: 'fixed', bottom: isMobile ? 'calc(74px + env(safe-area-inset-bottom))' : 28, left: 28, zIndex: 190, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 10 }}>
 
       {/* Action items */}
       {open && actions.map((action, i) => (

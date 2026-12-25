@@ -1,65 +1,63 @@
-import { useEffect, useState } from 'react'
-import { supabase } from '../lib/supabase.js'
+import { useCallback, useEffect, useState } from 'react'
+import { whatsappRequest } from '../lib/whatsappInboxApi.js'
 
 const PRIVATE_PREFIXES = ['storage://wa-media-inbound/', 'storage://wa-media/']
-const E2E_BYPASS_AUTH = import.meta.env.VITE_E2E_BYPASS_AUTH === 'true'
 
 export function isPrivateWhatsAppMedia(url) {
   return PRIVATE_PREFIXES.some(prefix => String(url || '').startsWith(prefix))
 }
 
-async function accessToken() {
-  if (E2E_BYPASS_AUTH) return 'e2e-token'
-  const { data } = await supabase.auth.getSession()
-  return data.session?.access_token || ''
+// Uma conversa pode ter dezenas de fotos: os pedidos do mesmo instante viram um
+// só, e o endereço (válido por 5 min) é reaproveitado ao voltar para a conversa.
+const cache = new Map(), waiting = new Map()
+let timer = null
+
+async function flush() {
+  timer = null
+  const ids = [...waiting.keys()].slice(0, 50), jobs = new Map(ids.map(id => [id, waiting.get(id)]))
+  ids.forEach(id => waiting.delete(id))
+  if (waiting.size) timer = setTimeout(flush, 0)
+  try {
+    const { urls = {}, expiresIn = 300 } = await whatsappRequest('media-url', { body:{ messageIds:ids } })
+    for (const [id, job] of jobs) {
+      if (!urls[id]) { job.reject(new Error('Mídia indisponível.')); continue }
+      cache.set(id, { url:urls[id], expires:Date.now() + (expiresIn - 30) * 1000 })
+      job.resolve(urls[id])
+    }
+  } catch (error) { for (const job of jobs.values()) job.reject(error) }
 }
 
-async function requestSignedMediaUrl(messageId) {
-  const token = await accessToken()
-  if (!token) throw new Error('Sessão inválida. Entre novamente.')
-  const response = await fetch('/api/whatsapp?action=media-url', {
-    method:'POST',
-    headers:{ 'Content-Type':'application/json', Authorization:`Bearer ${token}` },
-    body:JSON.stringify({ messageId }),
-  })
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok || !data.url) throw new Error(data.error || 'Não foi possível abrir esta mídia.')
-  return data.url
+export function signedWhatsAppMediaUrl(messageId, { fresh = false } = {}) {
+  const known = cache.get(messageId)
+  if (!fresh && known && known.expires > Date.now()) return Promise.resolve(known.url)
+  if (!waiting.has(messageId)) {
+    const job = {}
+    job.promise = new Promise((resolve, reject) => { Object.assign(job, { resolve, reject }) })
+    waiting.set(messageId, job)
+    timer ||= setTimeout(flush, 20)
+  }
+  return waiting.get(messageId).promise
 }
 
-// URLs privadas duram cinco minutos. Enquanto a mensagem estiver visível,
-// renova antes de expirar; mídias legadas/públicas continuam sem nova chamada.
-export function WhatsAppMedia({ message, children, fallback = null }) {
-  const privateMedia = isPrivateWhatsAppMedia(message?.media_url)
-  const [url, setUrl] = useState(privateMedia ? '' : (message?.media_url || ''))
-  const [failed, setFailed] = useState(false)
+// children(url, onError): quando o endereço vence no meio do uso, pede outro uma vez.
+export function WhatsAppMedia({ message, children, fallback = null, loading = fallback }) {
+  const reference = message?.media_url || '', privateMedia = isPrivateWhatsAppMedia(reference)
+  const [url, setUrl] = useState(() => privateMedia ? '' : reference), [failed, setFailed] = useState(false), [retried, setRetried] = useState(false)
 
   useEffect(() => {
     let active = true
-    let refreshTimer
-    if (!privateMedia) {
-      setUrl(message?.media_url || '')
-      setFailed(false)
-      return () => { active = false }
-    }
-    const refresh = async () => {
-      try {
-        const signedUrl = await requestSignedMediaUrl(message.id)
-        if (!active) return
-        setUrl(signedUrl)
-        setFailed(false)
-        refreshTimer = setTimeout(refresh, 4 * 60 * 1000)
-      } catch {
-        if (active) setFailed(true)
-      }
-    }
-    refresh()
-    return () => {
-      active = false
-      if (refreshTimer) clearTimeout(refreshTimer)
-    }
-  }, [message?.id, message?.media_url, privateMedia])
+    setFailed(false); setRetried(false); setUrl(privateMedia ? '' : reference)
+    if (privateMedia) signedWhatsAppMediaUrl(message.id).then(next => { if (active) setUrl(next) }, () => { if (active) setFailed(true) })
+    return () => { active = false }
+  }, [message?.id, reference, privateMedia])
 
-  if (failed || !url) return fallback
-  return children(url)
+  const onError = useCallback(() => {
+    if (!privateMedia || retried) { setFailed(true); return }
+    setRetried(true)
+    signedWhatsAppMediaUrl(message.id, { fresh:true }).then(setUrl, () => setFailed(true))
+  }, [message?.id, privateMedia, retried])
+
+  if (failed) return fallback
+  if (!url) return loading
+  return children(url, onError)
 }

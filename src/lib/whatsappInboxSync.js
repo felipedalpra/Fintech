@@ -25,39 +25,6 @@ export function reconcileWhatsAppMessageRows(currentRows, requestedIds, authoriz
   return mergeWhatsAppMessageRows(stillVisible, authorizedRows)
 }
 
-export function reconcileWhatsAppMessageWindow(currentRows, loadedRows, changedVersions, versionAtLoadStart, cappedScopeIds) {
-  const current = new Map((currentRows || []).map(row => [row.id, row]))
-  const loaded = loadedRows || []
-  const reconciled = new Map(loaded.map(row => [row.id, row]))
-  const capped = cappedScopeIds || new Set()
-  // Para um scope "capped" (a consulta bateu no limite de linhas), a janela recente
-  // não cobre todo o histórico: qualquer mensagem já carregada (ex.: pelo backfill em
-  // segundo plano) mais antiga que a mais antiga devolvida agora está fora do alcance
-  // desta busca, não foi excluída — preserva-la evita apagar histórico profundo a cada
-  // refresh. Para um scope não capped, a janela é exaustiva e a ausência é remoção real.
-  const oldestLoadedByScope = new Map()
-  for (const row of loaded) {
-    const scope = row?.whatsapp_number_id || null
-    if (!capped.has(scope)) continue
-    const createdAt = Date.parse(row.created_at)
-    const previous = oldestLoadedByScope.get(scope)
-    if (previous === undefined || createdAt < previous) oldestLoadedByScope.set(scope, createdAt)
-  }
-  for (const row of currentRows || []) {
-    if (reconciled.has(row.id)) continue
-    const scope = row?.whatsapp_number_id || null
-    if (!capped.has(scope)) continue
-    const cutoff = oldestLoadedByScope.get(scope)
-    if (cutoff === undefined || Date.parse(row.created_at) < cutoff) reconciled.set(row.id, row)
-  }
-  for (const [messageId, version] of changedVersions || []) {
-    if (version <= versionAtLoadStart) continue
-    if (current.has(messageId)) reconciled.set(messageId, current.get(messageId))
-    else reconciled.delete(messageId)
-  }
-  return Array.from(reconciled.values()).sort(byNewestFirst)
-}
-
 export function chunkWhatsAppMessageIds(messageIds, batchSize = WHATSAPP_REALTIME_ID_BATCH_SIZE) {
   const ids = Array.from(new Set((messageIds || []).filter(Boolean)))
   const chunks = []
@@ -71,19 +38,4 @@ export function whatsappNumberScopeChanged(previousRow, payload) {
   return payload.eventType === 'DELETE'
     || !previousRow
     || previousRow.assigned_user_id !== row.assigned_user_id
-}
-
-export function whatsappLoadIsCurrent(started, current) {
-  return started.ownerId === current.ownerId
-    && started.scopeGeneration === current.scopeGeneration
-    && (started.requestId == null || started.requestId === current.requestId)
-}
-
-export function historicalPageTargetsConversation(rows, currentConversationKey, keyOf) {
-  if (!currentConversationKey) return false
-  return (rows || []).some(row => keyOf(row) === currentConversationKey)
-}
-
-export function shouldStartHistoricalLoad(lastStartedScopeGeneration, scopeGeneration) {
-  return lastStartedScopeGeneration !== scopeGeneration
 }

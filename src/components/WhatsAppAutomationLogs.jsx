@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
-import { C } from '../theme.js'
 import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { useUserRole } from '../context/UserRoleContext.jsx'
 import { Btn } from './UI.jsx'
+import { formatPhone, previewText } from '../lib/whatsappInboxFormat.js'
+import './WhatsAppSettings.css'
 
 const TYPE_LABELS = {
   reminder:'Lembrete', followup:'Follow-up', payment:'Cobrança', anamnese:'Anamnese', manual_reminder:'Lembrete manual', message:'Mensagem',
 }
-const STATUS_LABELS = { sent:'Enviado', accepted:'Aceito pelo WhatsApp', pending:'Pendente', failed:'Falhou' }
+const STATUS_LABELS = { sent:'Enviado', delivered:'Entregue', read:'Lido', accepted:'Aceito pelo WhatsApp', pending:'Pendente', failed:'Falhou' }
+const SENT = ['sent', 'delivered', 'read'] // entregue e lido também foram enviados
 
 function formatDate(value) {
   if (!value) return '—'
@@ -34,11 +36,11 @@ export function WhatsAppAutomationLogs() {
         .select('id, automation_type, ref_type, ref_id, target_date, phone, message_body, status, attempts, last_attempt_at, provider_message_id, error_message, created_at, patient_id, whatsapp_number_id, patients(full_name)')
         .eq('user_id', effectiveUserId).order('created_at', { ascending:false }).limit(200),
       supabase.from('whatsapp_messages')
-        .select('id, direction, phone, body, status, provider_message_id, created_at, patient_id, whatsapp_number_id, patients(full_name)')
-        .eq('user_id', effectiveUserId).eq('direction', 'outbound').order('created_at', { ascending:false }).limit(200),
+        .select('id, direction, phone, contact_phone, body, status, msg_type, reaction_emoji, reaction_target_provider_message_id, provider_message_id, created_at, patient_id, whatsapp_number_id, patients(full_name)')
+        .eq('user_id', effectiveUserId).eq('direction', 'outbound').is('reaction_target_provider_message_id', null).order('created_at', { ascending:false }).limit(200),
     ])
-    if (automationResult.error && messageResult.error) {
-      setError(automationResult.error.message || messageResult.error.message); setLoading(false); return
+    if (automationResult.error || messageResult.error) {
+      setError(`Não foi possível carregar o histórico: ${(automationResult.error || messageResult.error).message}`); setLoading(false); return
     }
     const numberIds = [...new Set([...(automationResult.data || []), ...(messageResult.data || [])].map(row => row.whatsapp_number_id).filter(Boolean))]
     const numbersResult = numberIds.length
@@ -54,7 +56,7 @@ export function WhatsAppAutomationLogs() {
     }))
     const knownProviderIds = new Set(automation.map(row => row.provider_message_id).filter(Boolean))
     const messages = (messageResult.data || []).filter(row => !knownProviderIds.has(row.provider_message_id)).map(row => ({
-      ...row, kind:'message', type:'message', target_date:null, attempts:1, last_attempt_at:row.created_at, body:row.body,
+      ...row, kind:'message', type:'message', target_date:null, attempts:1, last_attempt_at:row.created_at, body:previewText(row), phone:row.contact_phone || (/@lid$/i.test(row.phone || '') ? null : row.phone),
       patient:row.patients?.full_name || 'Contato', number:numbersById.get(row.whatsapp_number_id)?.label || numbersById.get(row.whatsapp_number_id)?.phone || '—',
     }))
     setRows([...automation, ...messages].sort((a, b) => Date.parse(b.created_at || 0) - Date.parse(a.created_at || 0)))
@@ -64,42 +66,25 @@ export function WhatsAppAutomationLogs() {
   useEffect(() => { load() }, [effectiveUserId])
 
   const filtered = useMemo(() => filter === 'all' ? rows : rows.filter(row => row.type === filter), [filter, rows])
-  const counts = useMemo(() => ({ total:rows.length, sent:rows.filter(row => row.status === 'sent').length, failed:rows.filter(row => row.status === 'failed').length, pending:rows.filter(row => ['pending', 'accepted'].includes(row.status)).length }), [rows])
+  const counts = useMemo(() => ({ total:rows.length, sent:rows.filter(row => SENT.includes(row.status)).length, failed:rows.filter(row => row.status === 'failed').length, pending:rows.filter(row => ['pending', 'accepted'].includes(row.status)).length }), [rows])
 
-  const s = {
-    muted:{ color:C.textSub, fontSize:12 },
-    card:{ background:C.surface, border:`1px solid ${C.border}`, borderRadius:12, padding:16, marginBottom:14 },
-    select:{ background:C.bg, color:C.text, border:`1px solid ${C.border}`, borderRadius:8, padding:'8px 10px', fontFamily:'inherit' },
-  }
-
-  return <div>
-    <div style={{ marginBottom:16 }}>
-      <div style={{ fontSize:11, color:C.textSub, fontWeight:700, textTransform:'uppercase', letterSpacing:'0.08em', marginBottom:8 }}>Operação WhatsApp</div>
-      <h3 style={{ margin:'0 0 8px', fontSize:22, color:C.text }}>Histórico de envios</h3>
-      <p style={{ margin:0, ...s.muted }}>Acompanhe mensagens automáticas, lembretes, follow-ups, cobranças e mensagens enviadas manualmente.</p>
-    </div>
-    <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))', gap:10, marginBottom:14 }}>
-      {[['Total', counts.total], ['Enviados', counts.sent], ['Pendentes', counts.pending], ['Falhas', counts.failed]].map(([label, value]) => <div key={label} style={s.card}><div style={s.muted}>{label}</div><strong style={{ color:C.text, fontSize:22 }}>{value}</strong></div>)}
-    </div>
-    <div style={{ ...s.card, display:'flex', gap:10, alignItems:'center', flexWrap:'wrap' }}>
-      <select aria-label="Filtrar tipo de envio" value={filter} onChange={event => setFilter(event.target.value)} style={s.select}>
-        <option value="all">Todos os envios</option>
-        {Object.entries(TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-      </select>
+  return <div className="wa-set">
+    <h3>Histórico de envios</h3>
+    <p className="wa-set-intro">Mensagens automáticas e as que a equipe enviou. Mostra as 200 mais recentes de cada tipo.</p>
+    <div className="wa-set-totals">{[['Total', counts.total], ['Enviadas', counts.sent], ['Pendentes', counts.pending], ['Falhas', counts.failed]].map(([label, value]) => <span key={label}><strong>{value}</strong>{label}</span>)}</div>
+    <div className="wa-set-row" style={{ marginBottom:16 }}>
+      <label className="wa-set-field"><select aria-label="Filtrar tipo de envio" value={filter} onChange={event => setFilter(event.target.value)}>
+        <option value="all">Todos os envios</option>{Object.entries(TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select></label>
       <Btn variant="ghost" onClick={load} disabled={loading}>{loading ? 'Atualizando…' : 'Atualizar histórico'}</Btn>
-      <span style={{ ...s.muted, marginLeft:'auto' }}>Últimos 200 registros</span>
     </div>
-    {error && <div style={{ ...s.card, color:C.red }}>{error}</div>}
-    {loading ? <div style={s.muted}>Carregando histórico…</div> : !filtered.length ? <div style={{ ...s.card, ...s.muted }}>Nenhum envio registrado ainda. Use “Executar automações agora” na aba Automações para testar o processamento.</div> : <div style={{ display:'grid', gap:10 }}>
-      {filtered.map(row => <div key={`${row.kind}-${row.id}`} style={{ ...s.card, marginBottom:0 }}>
-        <div style={{ display:'flex', justifyContent:'space-between', gap:12, flexWrap:'wrap' }}>
-          <div><strong style={{ color:C.text }}>{TYPE_LABELS[row.type] || 'Envio WhatsApp'}</strong><div style={s.muted}>{row.patient} · {row.phone || 'sem telefone'} · {row.number}</div></div>
-          <div style={{ textAlign:'right' }}><strong style={{ color:row.status === 'failed' ? C.red : row.status === 'sent' ? C.green : C.yellow }}>{STATUS_LABELS[row.status] || row.status}</strong><div style={s.muted}>{formatDate(row.created_at)}</div></div>
-        </div>
-        <div style={{ color:C.textSub, fontSize:12.5, lineHeight:1.5, marginTop:10, whiteSpace:'pre-wrap' }}>{row.body || 'Sem conteúdo registrado.'}</div>
-        {row.error_message && <div style={{ color:C.red, fontSize:12, marginTop:8 }}>Erro: {row.error_message}</div>}
-        <div style={{ ...s.muted, marginTop:8 }}>{row.target_date ? `Data do atendimento: ${row.target_date}` : ''}{row.attempts > 1 ? ` · ${row.attempts} tentativas` : ''}</div>
-      </div>)}
-    </div>}
+    {error && <p className="wa-set-message is-error" role="alert">{error}</p>}
+    {loading && !rows.length ? <p className="wa-set-soft">Carregando histórico…</p> : !filtered.length ? !error && <p className="wa-set-soft">Nenhum envio deste tipo ainda.</p> : filtered.map(row => <article key={`${row.kind}-${row.id}`} className="wa-set-log">
+      <div className="wa-set-head"><div><strong>{row.patient}</strong><p className="wa-set-soft">{[TYPE_LABELS[row.type] || 'Envio', row.phone && formatPhone(row.phone), row.number !== '—' && `por ${row.number}`].filter(Boolean).join(', ')}</p></div>
+        <div><strong className={row.status === 'failed' ? 'is-failed' : ''}>{STATUS_LABELS[row.status] || 'Pendente'}</strong> <time>{formatDate(row.created_at)}</time></div></div>
+      <p>{row.body || 'Sem texto registrado.'}</p>
+      {row.error_message && <p className="is-failed">{row.error_message}</p>}
+      {(row.target_date || row.attempts > 1) && <p className="wa-set-soft">{[row.target_date && `Atendimento em ${row.target_date.split('-').reverse().join('/')}`, row.attempts > 1 && `${row.attempts} tentativas`].filter(Boolean).join(', ')}</p>}
+    </article>)}
   </div>
 }
