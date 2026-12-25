@@ -40,6 +40,7 @@ test('admin filtra o inbox por responsável (monitoramento)', async ({ page }) =
   const sidebar = page.locator('.wa-sidebar')
   await expect(sidebar.getByText('Bruno Costa')).toBeVisible()
   // filtro "Resp." só aparece para admin (bypass e2e = admin)
+  await page.getByRole('button', { name:'Filtrar conversas' }).click()
   const respSelect = page.locator('select[title="Monitorar por responsável"]')
   await expect(respSelect).toBeVisible()
   await respSelect.selectOption({ label: 'sumary' })

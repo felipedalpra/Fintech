@@ -5,8 +5,8 @@ export const WHATSAPP_PATH = 'M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.27
 
 export function WhatsAppGlyph({ size = 15, title = 'WhatsApp' }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" stroke="none" role="img" aria-label={title}>
-      <title>{title}</title>
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" stroke="none" data-testid="whatsapp-brand-logo" {...(title ? { role:'img', 'aria-label':title } : { 'aria-hidden':'true' })}>
+      {title && <title>{title}</title>}
       <path d={WHATSAPP_PATH} />
     </svg>
   )

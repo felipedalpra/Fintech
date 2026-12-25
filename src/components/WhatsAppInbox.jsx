@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase.js'
 import { useUserRole } from '../context/UserRoleContext.jsx'
 import { useAuth } from '../context/AuthContext.jsx'
@@ -9,12 +10,15 @@ import { conversationKind, CONVERSATION_KIND_LABEL } from '../lib/crmContact.js'
 import { convertContactToPatient, createWhatsAppContactLead } from '../lib/crmContactActions.js'
 import { Modal, Btn, FInput } from './UI.jsx'
 import { PatientSelector } from './PatientSelector.jsx'
-import { WhatsAppMedia } from './WhatsAppMedia.jsx'
+import { WhatsAppGlyph } from './WhatsAppGlyph.jsx'
+import { WhatsAppThread } from './WhatsAppThread.jsx'
+import { WaIcon as Icon, WhatsAppAvatar as Avatar } from './WhatsAppInboxParts.jsx'
 import { applyConversationFilters, createSavedReply, loadConversationStates, loadSavedReplies, operationalConversationKey, saveConversationState, unreadCountForConversation } from '../lib/operationalWorkspace.js'
 import { isWhatsAppNumberAvailable } from '../lib/whatsappNumberAvailability.js'
 import { buildWhatsAppNumberHealth, healthAgeLabel } from '../lib/whatsappHealth.js'
 import { normalizeWhatsAppPresence, whatsappPresenceLabel } from '../lib/whatsappPresence.js'
 import { chunkWhatsAppMessageIds, historicalPageTargetsConversation, mergeWhatsAppMessageRows, reconcileWhatsAppMessageRows, reconcileWhatsAppMessageWindow, removeWhatsAppMessageRow, shouldStartHistoricalLoad, whatsappLoadIsCurrent, whatsappNumberScopeChanged, WHATSAPP_REALTIME_BATCH_MS, WHATSAPP_REALTIME_FALLBACK_POLL_MS } from '../lib/whatsappInboxSync.js'
+import { conversationTitle, fmtConversationTime, formatPhone, isGroupPhone, participantIdentity, previewText } from '../lib/whatsappInboxFormat.js'
 import './WhatsAppInbox.css'
 
 const EMOJI_GROUPS = [
@@ -30,8 +34,10 @@ const THREAD_PAGE_SIZE = 100
 // Antes cada número trazia até 500 mensagens no primeiro paint.
 const CONVERSATION_PAGE_SIZE = 100
 const UNNUMBERED_CONVERSATION_PAGE_SIZE = 50
+const NARROW = '(max-width: 820px)' // o mesmo corte do CSS
 const E2E_BYPASS_AUTH = import.meta.env.VITE_E2E_BYPASS_AUTH === 'true'
-const MEDIA_REACTION_COLUMNS = 'msg_type, media_url, media_mime, reaction_emoji, reaction_target_provider_message_id'
+// provider_message_id é o que liga a reação à mensagem que a recebeu.
+const MEDIA_REACTION_COLUMNS = 'provider_message_id, msg_type, media_url, media_mime, reaction_emoji, reaction_target_provider_message_id'
 const CONTACT_MESSAGE_COLUMNS = `id, phone, direction, body, status, created_at, patient_id, contact_id, whatsapp_number_id, ${MEDIA_REACTION_COLUMNS}, is_group, chat_name, chat_photo, sender_name, sender_phone, sender_lid, sender_photo, chat_lid, contact_phone, patients(full_name), crm_contacts(id, full_name, phone, status, patient_id)`
 const FULL_MESSAGE_COLUMNS = `id, phone, direction, body, status, created_at, patient_id, whatsapp_number_id, ${MEDIA_REACTION_COLUMNS}, is_group, chat_name, chat_photo, sender_name, sender_phone, sender_lid, sender_photo, chat_lid, contact_phone, patients(full_name)`
 const ROUTING_MESSAGE_COLUMNS = `id, phone, direction, body, status, created_at, patient_id, whatsapp_number_id, ${MEDIA_REACTION_COLUMNS}, is_group, chat_name, chat_photo, sender_name, sender_phone, sender_photo, chat_lid, contact_phone, patients(full_name)`
@@ -102,94 +108,7 @@ async function loadOlderConversationPages(availableNumbers, initialRows, onPage)
   }
 }
 
-function Icon({ name, size=20, strokeWidth=1.8 }) {
-  const paths = {
-    search:<><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></>,
-    attach:<path d="m20.5 11.5-8.9 8.9a6 6 0 0 1-8.5-8.5l9.6-9.6a4 4 0 0 1 5.7 5.7l-9.7 9.7a2 2 0 1 1-2.8-2.8l8.9-8.9"/>,
-    smile:<><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></>,
-    mic:<><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></>,
-    stop:<rect x="7" y="7" width="10" height="10" rx="2"/>,
-    send:<><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></>,
-    document:<><path d="M6 2h8l4 4v16H6Z"/><path d="M14 2v5h5M9 13h6M9 17h6"/></>,
-    refresh:<><path d="M20 7v5h-5"/><path d="M19 12a7 7 0 1 0-2 5"/></>,
-    download:<><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></>,
-    back:<><path d="m15 18-6-6 6-6"/><path d="M9 12h11"/></>,
-    user:<><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></>,
-  }
-  return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>
-}
-
-function WhatsAppLogo({ size=22 }) {
-  return <svg data-testid="whatsapp-brand-logo" aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="currentColor"><path d="M12.04 2a9.84 9.84 0 0 0-8.4 14.96L2 22l5.2-1.61A9.93 9.93 0 1 0 12.04 2Zm0 17.92a8 8 0 0 1-4.08-1.12l-.29-.17-3.09.96 1-3-.19-.31a7.94 7.94 0 1 1 6.65 3.64Zm4.36-5.94c-.24-.12-1.41-.7-1.63-.77-.22-.08-.38-.12-.54.12-.16.24-.62.77-.76.93-.14.16-.28.18-.52.06-.24-.12-1.01-.37-1.92-1.19-.71-.63-1.19-1.42-1.33-1.66-.14-.24-.02-.37.1-.49.11-.11.24-.28.36-.42.12-.14.16-.24.24-.4.08-.16.04-.3-.02-.42-.06-.12-.54-1.3-.74-1.78-.2-.47-.4-.41-.54-.42h-.46c-.16 0-.42.06-.64.3-.22.24-.84.82-.84 2s.86 2.32.98 2.48c.12.16 1.69 2.58 4.1 3.62.57.25 1.02.4 1.37.51.58.18 1.1.15 1.51.09.46-.07 1.41-.58 1.61-1.14.2-.56.2-1.04.14-1.14-.06-.1-.22-.16-.46-.28Z"/></svg>
-}
-
-const mediaLabel = type => ({ image:'Foto', audio:'Áudio', video:'Vídeo', document:'Documento' }[type] || '')
-const previewText = message => message.msg_type && message.msg_type !== 'text' ? `${mediaLabel(message.msg_type)}${message.body ? `: ${message.body}` : ''}` : message.body
-const fmtTime = timestamp => { try { return new Date(timestamp).toLocaleTimeString('pt-BR', { hour:'2-digit', minute:'2-digit' }) } catch { return '' } }
-function fmtConversationTime(timestamp) {
-  try {
-    const date = new Date(timestamp); const today = new Date(); const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1)
-    if (date.toDateString() === today.toDateString()) return fmtTime(timestamp)
-    if (date.toDateString() === yesterday.toDateString()) return 'Ontem'
-    return date.toLocaleDateString('pt-BR', { day:'2-digit', month:'2-digit' })
-  } catch { return '' }
-}
-const dateKey = timestamp => { try { return new Date(timestamp).toDateString() } catch { return '' } }
-function dateLabel(timestamp) {
-  try {
-    const date = new Date(timestamp); const today = new Date(); const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1)
-    if (date.toDateString() === today.toDateString()) return 'Hoje'
-    if (date.toDateString() === yesterday.toDateString()) return 'Ontem'
-    return date.toLocaleDateString('pt-BR', { day:'2-digit', month:'long', year:'numeric' })
-  } catch { return '' }
-}
-function formatPhone(phone) {
-  const digits = String(phone || '').replace(/\D/g, '')
-  if (digits.length === 13 && digits.startsWith('55')) return `+55 (${digits.slice(2,4)}) ${digits.slice(4,9)}-${digits.slice(9)}`
-  if (digits.length === 12 && digits.startsWith('55')) return `+55 (${digits.slice(2,4)}) ${digits.slice(4,8)}-${digits.slice(8)}`
-  return phone || ''
-}
-function formatPrivateParticipantId(lid) {
-  const digits = String(lid || '').replace(/\D/g, '')
-  return digits ? `Participante • ID ${digits.slice(-6)}` : ''
-}
-function participantIdentity(message) {
-  const primary = message.direction === 'outbound'
-    ? 'Você'
-    : (message.sender_name || formatPhone(message.sender_phone) || formatPrivateParticipantId(message.sender_lid) || 'Participante')
-  const secondary = message.direction === 'outbound' || !message.sender_name
-    ? null
-    : (formatPhone(message.sender_phone) || formatPrivateParticipantId(message.sender_lid) || null)
-  return { primary, secondary }
-}
-function initials(name, phone) {
-  const parts = String(name || '').trim().split(/\s+/).filter(Boolean)
-  if (parts.length) return `${parts[0][0]}${parts.length > 1 ? parts.at(-1)[0] : ''}`.toUpperCase()
-  return String(phone || '').slice(-2) || 'WA'
-}
-function isGroupPhone(phone) {
-  const value = String(phone || '')
-  if (/@lid$/i.test(value)) return false
-  return /(?:-group|@g\.us)$/i.test(value) || value.replace(/\D/g, '').length > 15
-}
 const conversationKey = operationalConversationKey
-function Avatar({ name, phone, photo, className='' }) {
-  const [failed, setFailed] = useState(false)
-  useEffect(() => { setFailed(false) }, [photo])
-  return <span className={`wa-avatar ${className}`}>{photo && !failed
-    ? <img src={photo} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)}/>
-    : initials(name, phone)}</span>
-}
-function MessageStatus({ status }) {
-  if (status === 'failed') return <span className="wa-status wa-status-failed" title="Falha no envio">!</span>
-  if (status === 'read') return <span className="wa-status wa-status-read" title="Lida">✓✓</span>
-  if (status === 'delivered') return <span className="wa-status" title="Entregue">✓✓</span>
-  return <span className="wa-status" title="Enviada">✓</span>
-}
-
-function reactionTargetId(message) {
-  return message?.reaction_target_provider_message_id || ''
-}
 
 export function WhatsAppInbox() {
   const { user } = useAuth()
@@ -202,13 +121,15 @@ export function WhatsAppInbox() {
   const [realtimeState, setRealtimeState] = useState('connecting')
   const [conversationViewers, setConversationViewers] = useState([])
   const [selectedPhone, setSelectedPhone] = useState(null), [search, setSearch] = useState('')
-  const [mobileListOpen, setMobileListOpen] = useState(false)
+  const [mobileListOpen, setMobileListOpen] = useState(true), [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches)
   const [filterNumber, setFilterNumber] = useState('all'), [filterResponsible, setFilterResponsible] = useState('all')
   const [healthPanelMinimized, setHealthPanelMinimized] = useState(() => {
-    try { return typeof window !== 'undefined' && window.localStorage.getItem('whatsapp-health-panel-minimized') === '1' } catch { return false }
+    try { return typeof window !== 'undefined' && window.localStorage.getItem('whatsapp-health-panel-minimized') !== '0' } catch { return true }
   })
   const [filterMode, setFilterMode] = useState('service'), [conversationStates, setConversationStates] = useState([])
-  const [savedReplies, setSavedReplies] = useState([])
+  const [savedReplies, setSavedReplies] = useState([]), [repliesOpen, setRepliesOpen] = useState(false), [replyTitle, setReplyTitle] = useState(null)
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const navigate = useNavigate()
   const [replyText, setReplyText] = useState(''), [showEmoji, setShowEmoji] = useState(false), [emojiGroup, setEmojiGroup] = useState('recent')
   const [replyNumberId, setReplyNumberId] = useState(''), [sending, setSending] = useState(false), [uploading, setUploading] = useState(false), [recording, setRecording] = useState(false)
   const [pendingSend, setPendingSend] = useState(null)
@@ -220,6 +141,7 @@ export function WhatsAppInbox() {
   const messagesRef = useRef(null), fileRef = useRef(null), textRef = useRef(null), recRef = useRef(null), chunksRef = useRef([])
   const presenceChannelRef = useRef(null)
   const currentConversationRef = useRef(null)
+  const viewingKeyRef = useRef(null)
   const pendingScrollRestoreRef = useRef(null)
   const autoScrollConversationRef = useRef(null)
   const classificationConversationRef = useRef(null)
@@ -237,6 +159,13 @@ export function WhatsAppInbox() {
   const historicalLoadRequestRef = useRef(0)
   const historicalLoadScopeRef = useRef(-1)
   activeOwnerIdRef.current = ownerId
+
+  useEffect(() => {
+    const media = window.matchMedia(NARROW)
+    const update = () => setNarrow(media.matches)
+    media.addEventListener('change', update)
+    return () => media.removeEventListener('change', update)
+  }, [])
 
   const startHistoricalLoad = useCallback((availableNumbers, initialRows, scopeGeneration) => {
     // O backfill completo já roda uma vez por scope (ownerId/números); repeti-lo a cada
@@ -667,6 +596,10 @@ export function WhatsAppInbox() {
     return list
   }, [allConversations, filterMode, filterNumber, filterResponsible, numberOwner, search])
   const current = allConversations.find(conversation => conversation.key === selectedPhone) || null
+  // No celular a lista cobre a conversa: ela só conta como vista depois de aberta.
+  const chatVisible = !narrow || !mobileListOpen
+  const viewingKey = chatVisible ? current?.key || null : null
+  viewingKeyRef.current = viewingKey
   currentConversationRef.current = current?.key || null
   const currentReplyNumber = current ? selectableNumbers.find(number => number.id === current.numberId) || null : null
   const currentViewers = useMemo(
@@ -686,7 +619,7 @@ export function WhatsAppInbox() {
         await channel.track({
           user_id:user.id,
           display_name:user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || 'Atendente',
-          conversation_key:currentConversationRef.current,
+          conversation_key:viewingKeyRef.current,
         })
         refreshPresence()
       })
@@ -703,9 +636,9 @@ export function WhatsAppInbox() {
     channel.track({
       user_id:user.id,
       display_name:user.user_metadata?.full_name || user.user_metadata?.name || user.email?.split('@')[0] || 'Atendente',
-      conversation_key:current?.key || null,
+      conversation_key:viewingKey,
     })
-  }, [current?.key, user?.id])
+  }, [viewingKey, user?.id])
   const thread = useMemo(() => {
     if (!current) return []
     const history = olderConversationKey === current.key ? olderMessages : []
@@ -729,7 +662,7 @@ export function WhatsAppInbox() {
     setLoadingOlder(false)
     pendingScrollRestoreRef.current = null
     autoScrollConversationRef.current = selectedPhone
-  }, [selectedPhone])
+  }, [selectedPhone, chatVisible])
   useEffect(() => {
     const container = messagesRef.current
     if (!container) return
@@ -748,7 +681,7 @@ export function WhatsAppInbox() {
       container.scrollTo({ top:container.scrollHeight, behavior:openedConversation ? 'auto' : 'smooth' })
     }
     if (openedConversation) autoScrollConversationRef.current = null
-  }, [thread.length, selectedPhone])
+  }, [thread.length, selectedPhone, chatVisible])
   useEffect(() => {
     if (!current) return
     setReplyNumberId(currentReplyNumber?.id || '')
@@ -758,9 +691,9 @@ export function WhatsAppInbox() {
   useEffect(() => {
     if (filterNumber !== 'all' && !selectableNumbers.some(number => number.id === filterNumber)) setFilterNumber('all')
   }, [filterNumber, selectableNumbers])
-  useEffect(() => { setShowEmoji(false); setContactModal(null); setContactError(null); setSelectedPatientId(''); setPendingSend(null) }, [selectedPhone])
+  useEffect(() => { setShowEmoji(false); setRepliesOpen(false); setReplyTitle(null); setContactModal(null); setContactError(null); setSelectedPatientId(''); setPendingSend(null) }, [selectedPhone])
   useEffect(() => {
-    if (!current || !ownerId || !current.unreadCount) return
+    if (!current || !chatVisible || !ownerId || !current.unreadCount) return
     const timestamp = new Date().toISOString()
     saveConversationState(ownerId, current.key, { last_read_at:timestamp, marked_unread_at:null }, current.numberId).then(result => {
       if (result.error) { setError(`A leitura da conversa não foi salva: ${result.error.message}`); return }
@@ -770,7 +703,7 @@ export function WhatsAppInbox() {
         return existing ? states.map(state => state.conversation_key === current.key ? next : state) : [...states, next]
       })
     })
-  }, [current?.key, current?.last?.id, ownerId])
+  }, [current?.key, current?.last?.id, ownerId, chatVisible])
   useEffect(() => {
     let active = true; setSuggestOpp(null)
     if (!current?.patientId && !current?.contactId) return undefined
@@ -832,21 +765,17 @@ export function WhatsAppInbox() {
     }
     return json
   }
-  async function patchCurrentState(patch) {
-    if (!current) return
-    const result = await saveConversationState(ownerId, current.key, patch, current.numberId)
-    if (result.error) { setError(`A alteração da conversa NÃO foi salva: ${result.error.message}`); return }
-    const confirmed = { ...(stateMap.get(current.key) || {}), conversation_key:current.key, ...patch }
-    setConversationStates(states => states.some(state => state.conversation_key === current.key) ? states.map(state => state.conversation_key === current.key ? confirmed : state) : [...states, confirmed])
-  }
   async function saveReplyFromComposer() {
-    const body = replyText.trim()
-    if (!body) { setError('Digite a mensagem que deseja salvar como resposta rápida.'); return }
-    const title = window.prompt('Nome da resposta rápida:')?.trim()
-    if (!title) return
+    const body = replyText.trim(), title = (replyTitle || '').trim()
+    if (!body || !title) return
     const { data, error:nextError } = await createSavedReply(ownerId, title, body)
-    if (nextError) setError(nextError.message)
-    else if (data) setSavedReplies(items => [...items, data].sort((a, b) => a.title.localeCompare(b.title)))
+    if (nextError) { setError(`A resposta rápida não foi salva: ${nextError.message}`); setReplyTitle(null); return }
+    if (data) setSavedReplies(items => [...items, data].sort((a, b) => a.title.localeCompare(b.title)))
+    setReplyTitle(null)
+  }
+  function pickReply(reply) {
+    setReplyText(reply.body); textSendRequestRef.current = null; setRepliesOpen(false)
+    window.requestAnimationFrame(() => { const field = textRef.current; if (!field) return; field.style.height = 'auto'; field.style.height = `${Math.min(field.scrollHeight, 120)}px`; field.focus() })
   }
   async function retryMessage(message) {
     if (!message?.body || message.msg_type && message.msg_type !== 'text') { setError('O reenvio direto está disponível para mensagens de texto.'); return }
@@ -957,76 +886,114 @@ export function WhatsAppInbox() {
     await reloadMessageWindow()
   }
   function openConversation(key) { textSendRequestRef.current = null; setSelectedPhone(key); setMobileListOpen(false) }
-  function returnToConversationList() { setMobileListOpen(true); setShowEmoji(false) }
-  function renderBody(message) {
-    const type = message.msg_type || 'text'
-    const pendingLabel = type === 'audio' ? 'Áudio recebido — processando…' : type === 'image' ? 'Imagem recebida — processando…' : type === 'video' ? 'Vídeo recebido — processando…' : type === 'document' ? 'Documento recebido — processando…' : 'Mídia indisponível'
-    const fallback = <span className="wa-message-text">{message.body || pendingLabel}</span>
-    if (type === 'image' && message.media_url) return <WhatsAppMedia message={message} fallback={fallback}>{url => <><a href={url} target="_blank" rel="noreferrer"><img src={url} alt={message.body || 'Imagem recebida'} className="wa-media-image" /></a>{message.body && <div className="wa-caption">{message.body}</div>}</>}</WhatsAppMedia>
-    if (type === 'audio' && message.media_url) return <WhatsAppMedia message={message} fallback={fallback}>{url => <audio controls src={url} className="wa-media-audio" />}</WhatsAppMedia>
-    if (type === 'video' && message.media_url) return <WhatsAppMedia message={message} fallback={fallback}>{url => <><video controls src={url} className="wa-media-image" />{message.body && <div className="wa-caption">{message.body}</div>}</>}</WhatsAppMedia>
-    if (type === 'document' && message.media_url) return <WhatsAppMedia message={message} fallback={fallback}>{url => <a href={url} target="_blank" rel="noreferrer" className="wa-document"><span className="wa-document-icon"><Icon name="document" /></span><span><strong>{message.body || 'Documento'}</strong><small>Abrir arquivo</small></span></a>}</WhatsAppMedia>
-    return fallback
-  }
+  function returnToConversationList() { setMobileListOpen(true); setShowEmoji(false); setRepliesOpen(false) }
   if (loading) return <div className="wa-loading"><span className="wa-spinner" />Carregando conversas…</div>
   const activeEmojiGroup = EMOJI_GROUPS.find(group => group.id === emojiGroup) || EMOJI_GROUPS[0]
+
+  const offline = numberHealth.filter(item => !isWhatsAppNumberAvailable(item.number))
+  const healthSummary = offline.length ? `${offline.map(item => item.number.label).join(', ')} ${offline.length > 1 ? 'desconectados' : 'desconectado'}` : numberHealth.length > 1 ? `${numberHealth.length} números conectados` : `${numberHealth[0]?.number.label} conectado`
+  const unreadTotal = allConversations.filter(conversation => conversation.unreadCount && !conversation.archived).length
+  const tabs = [['service','Atendimentos'],['unread','Não lidas'],['leads','Leads'],['patients','Pacientes'],['groups','Grupos'],...(allConversations.some(conversation => conversation.archived) || filterMode === 'archived' ? [['archived','Arquivadas']] : [])]
+  const filtering = filterNumber !== 'all' || filterResponsible !== 'all'
+  const showNumber = numbers.length > 1
+  // Só vale destacar quem está sem responsável quando a clínica distribui conversas.
+  const usesResponsible = allConversations.some(conversation => ownerName(conversation.numberId, conversation.assignedUserId))
+  const openSettings = () => navigate('/app/settings?tab=whatsapp')
+  const closePopovers = event => { if (event.key === 'Escape' && (showEmoji || repliesOpen)) { event.preventDefault(); setShowEmoji(false); setRepliesOpen(false); textRef.current?.focus() } }
 
   return <div className={`wa-inbox ${current && !mobileListOpen ? 'wa-has-chat' : 'wa-show-list'}`}>
     <aside className="wa-sidebar">
       <div className="wa-sidebar-top">
-        <div className="wa-sidebar-title"><span className="wa-brand-icon" aria-label="WhatsApp"><WhatsAppLogo size={23}/></span><div><strong>Conversas</strong><small>{historicalLoading ? 'Carregando histórico…' : `${allConversations.length} ${allConversations.length === 1 ? 'conversa' : 'conversas'}`}</small></div><button type="button" className={`wa-icon-button wa-refresh ${refreshing ? 'is-spinning' : ''}`} onClick={refreshConversations} title="Atualizar mensagens, nomes e fotos" aria-label="Atualizar conversas"><Icon name="refresh" size={18}/></button><button type="button" className={`wa-icon-button wa-refresh ${refreshing ? 'is-spinning' : ''}`} onClick={syncToday} disabled={refreshing || filterNumber === 'all'} title={filterNumber === 'all' ? 'Selecione um número para recuperar as mensagens de hoje' : 'Recuperar mensagens de hoje da Evolution'} aria-label="Recuperar mensagens de hoje"><Icon name="download" size={18}/></button></div>
-        <label className="wa-search"><Icon name="search" size={17}/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar conversa ou mensagem"/>{search && <button type="button" onClick={() => setSearch('')} aria-label="Limpar busca">×</button>}</label>
-        <div className="wa-queue-tabs">{[['service','Atendimentos'],['unread','Não lidas'],['leads','Leads'],['patients','Pacientes'],['groups','Grupos'],['archived','Arquivadas']].map(([id,label]) => <button type="button" key={id} className={filterMode === id ? 'is-active' : ''} onClick={() => setFilterMode(id)}>{label}</button>)}</div>
-        <div className="wa-filters"><select value={filterNumber} onChange={event => setFilterNumber(event.target.value)} title="Filtrar por número"><option value="all">Todos os números</option>{selectableNumbers.map(number => <option key={number.id} value={number.id}>{number.label}</option>)}</select>{isAdmin && <select value={filterResponsible} onChange={event => setFilterResponsible(event.target.value)} title="Monitorar por responsável"><option value="all">Toda a equipe</option>{members.map(member => <option key={member.user_id} value={member.user_id}>{memberLabel[member.user_id]}</option>)}<option value="unassigned">Sem responsável</option></select>}</div>
-        {numberHealth.length > 0 && <div className={`wa-health${healthPanelMinimized ? ' is-minimized' : ''}`} aria-label="Saúde dos números WhatsApp"><div className="wa-health-heading"><span>Saúde dos números</span><div className="wa-health-heading-actions"><small>{realtimeState === 'subscribed' ? 'Ao vivo' : 'Atualização automática'}</small><button type="button" className="wa-health-toggle" onClick={toggleHealthPanel} aria-expanded={!healthPanelMinimized} aria-label={healthPanelMinimized ? 'Expandir saúde dos números' : 'Minimizar saúde dos números'} title={healthPanelMinimized ? 'Expandir' : 'Minimizar'}>{healthPanelMinimized ? '＋' : '−'}</button></div></div>{!healthPanelMinimized && numberHealth.map(item => <div role="button" tabIndex={0} key={item.number.id} className={`wa-health-row is-${item.status}${item.freshness === 'stale' ? ' is-stale' : ''} ${filterNumber === item.number.id ? 'is-selected' : ''}`} onClick={() => setFilterNumber(item.number.id)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setFilterNumber(item.number.id) } }} title={`Filtrar conversas de ${item.number.label}`}><span className="wa-health-dot"/><span className="wa-health-main"><strong>{item.number.label}</strong><small>{item.status === 'connected' ? `${item.freshness === 'stale' ? 'Atrasada · ' : ''}Última recebida: ${healthAgeLabel(item.ageMinutes)}` : item.status === 'connecting' ? 'Conectando…' : `Desconectado${item.number.connection_state ? ` · ${item.number.connection_state}` : ''}`}</small></span><button type="button" className="wa-health-action" onClick={event => { event.stopPropagation(); setFilterNumber(item.number.id); syncToday(item.number.id) }} title="Recuperar mensagens de hoje" aria-label={`Recuperar mensagens de hoje de ${item.number.label}`}>↻</button></div>)}</div>}
+        <div className="wa-sidebar-title">
+          <span className="wa-brand-icon" aria-label="WhatsApp"><WhatsAppGlyph size={22} title="" /></span>
+          <div><h2>Conversas</h2><small>{historicalLoading ? 'Carregando histórico…' : `${allConversations.length} ${allConversations.length === 1 ? 'conversa' : 'conversas'}`}</small></div>
+          <button type="button" className={`wa-icon-button ${refreshing ? 'is-spinning' : ''}`} onClick={refreshConversations} disabled={refreshing} title="Atualizar mensagens, nomes e fotos" aria-label="Atualizar conversas"><Icon name="refresh"/></button>
+        </div>
+        <div className="wa-search-row">
+          <label className="wa-search"><Icon name="search"/><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar conversa ou mensagem"/>{search && <button type="button" onClick={() => setSearch('')} aria-label="Limpar busca"><Icon name="close"/></button>}</label>
+          <button type="button" className={`wa-icon-button wa-filter-toggle ${filtering ? 'is-active' : ''}`} onClick={() => filtering ? (setFilterNumber('all'), setFilterResponsible('all'), setFiltersOpen(false)) : setFiltersOpen(open => !open)} aria-expanded={filtersOpen || filtering} title={filtering ? 'Limpar filtros' : 'Filtrar por número ou equipe'} aria-label={filtering ? 'Limpar filtros' : 'Filtrar conversas'}><Icon name={filtering ? 'close' : 'filter'}/></button>
+        </div>
+        {(filtersOpen || filtering) && <div className="wa-filters">
+          <label>Número<select value={filterNumber} onChange={event => setFilterNumber(event.target.value)} title="Filtrar por número"><option value="all">Todos os números</option>{selectableNumbers.map(number => <option key={number.id} value={number.id}>{number.label}</option>)}</select></label>
+          {isAdmin && <label>Responsável<select value={filterResponsible} onChange={event => setFilterResponsible(event.target.value)} title="Monitorar por responsável"><option value="all">Toda a equipe</option>{members.map(member => <option key={member.user_id} value={member.user_id}>{memberLabel[member.user_id]}</option>)}<option value="unassigned">Sem responsável</option></select></label>}
+        </div>}
+        <div className="wa-queue-tabs" role="group" aria-label="Mostrar">{tabs.map(([id,label]) => <button type="button" key={id} aria-pressed={filterMode === id} className={filterMode === id ? 'is-active' : ''} onClick={() => setFilterMode(id)}>{label}{id === 'unread' && unreadTotal > 0 && <b aria-hidden="true">{unreadTotal}</b>}</button>)}</div>
       </div>
-      <div className="wa-conversation-list" aria-label="Lista de conversas">{conversations.length === 0 ? <div className="wa-list-empty"><Icon name="search" size={26}/><strong>Nenhuma conversa encontrada</strong><span>Ajuste a busca ou os filtros.</span></div> : conversations.map(conversation => {
+      <div className="wa-conversation-list" aria-label="Lista de conversas">{conversations.length === 0 ? <div className="wa-list-empty"><strong>{search || filtering ? 'Nenhuma conversa encontrada' : 'Nada por aqui agora'}</strong><span>{search || filtering ? 'Mude a busca ou limpe os filtros.' : 'As conversas desta lista aparecem aqui assim que chegarem.'}</span></div> : conversations.map(conversation => {
         const responsible = ownerName(conversation.numberId, conversation.assignedUserId), active = conversation.key === selectedPhone
-        const title = conversation.name || (conversation.isGroup ? 'Grupo do WhatsApp' : (conversation.contactPhone ? formatPhone(conversation.contactPhone) : 'Contato do WhatsApp'))
-        const lastParticipant = participantIdentity(conversation.last).primary
-        const preview = conversation.isGroup && conversation.last.direction === 'inbound'
-          ? `${lastParticipant}: ${previewText(conversation.last)}`
-          : previewText(conversation.last)
-        return <button type="button" key={conversation.key} className={`wa-conversation ${active ? 'is-active' : ''} ${conversation.unreadCount ? 'is-unread' : ''}`} onClick={() => openConversation(conversation.key)}><Avatar name={title} phone={conversation.contactPhone || conversation.phone} photo={conversation.photo}/><span className="wa-conversation-content"><span className="wa-conversation-line"><strong>{title}</strong><time>{fmtConversationTime(conversation.last.created_at)}</time>{conversation.unreadCount > 0 && <b className="wa-unread-badge">{conversation.unreadCount > 99 ? '99+' : conversation.unreadCount}</b>}</span><span className="wa-preview"><span className={`wa-direction-dot ${conversation.last.direction}`}/>{preview}</span><span className="wa-chips">{conversation.isGroup && <span className="wa-chip-group">grupo</span>}{!conversation.isGroup && <span className={`wa-chip-kind is-${conversation.kind}`}>{CONVERSATION_KIND_LABEL[conversation.kind]}</span>}{conversation.numberId && numberLabel[conversation.numberId] && <span>{numberLabel[conversation.numberId]}</span>}{responsible && <span className="wa-chip-owner">{responsible}</span>}{isAdmin && !conversation.assignedUserId && !numberOwner[conversation.numberId] && <span className="wa-chip-warning">sem responsável</span>}</span></span></button>
+        const title = conversationTitle(conversation)
+        const text = previewText(conversation.last)
+        const preview = conversation.last.direction === 'outbound' ? `Você${conversation.last.reaction_emoji ? '' : ':'} ${text}` : conversation.isGroup ? `${participantIdentity(conversation.last).primary}: ${text}` : text
+        return <button type="button" key={conversation.key} aria-current={active || undefined} className={`wa-conversation ${active ? 'is-active' : ''} ${conversation.unreadCount ? 'is-unread' : ''}`} onClick={() => openConversation(conversation.key)}>
+          <Avatar name={title} photo={conversation.photo}/>
+          <span className="wa-conversation-content">
+            <span className="wa-conversation-line"><strong>{title}</strong><time>{fmtConversationTime(conversation.last.created_at)}</time></span>
+            <span className="wa-conversation-line"><span className="wa-preview">{preview}</span>{conversation.unreadCount > 0 && <b className="wa-unread-badge" aria-label={`${conversation.unreadCount} não lidas`}>{conversation.unreadCount > 99 ? '99+' : conversation.unreadCount}</b>}</span>
+            <span className="wa-chips"><span className={`wa-chip-kind is-${conversation.kind}`}>{CONVERSATION_KIND_LABEL[conversation.kind]}</span>{showNumber && conversation.numberId && numberLabel[conversation.numberId] && <span>{numberLabel[conversation.numberId]}</span>}{responsible && <span className="wa-chip-owner">{responsible}</span>}{isAdmin && usesResponsible && !responsible && <span className="wa-chip-warning">Sem responsável</span>}</span>
+          </span>
+        </button>
       })}</div>
+      {numberHealth.length > 0 && <div className={`wa-health ${offline.length ? 'has-offline' : ''}`} aria-label="Situação dos números">
+        <button type="button" className="wa-health-summary" onClick={toggleHealthPanel} aria-expanded={!healthPanelMinimized}><i/><span>{healthSummary}</span><Icon name={healthPanelMinimized ? 'up' : 'down'}/></button>
+        {!healthPanelMinimized && <ul>{numberHealth.map(item => {
+          const online = isWhatsAppNumberAvailable(item.number)
+          return <li key={item.number.id} className={online ? '' : 'is-offline'}><i/><div><strong>{item.number.label}</strong><small>{online ? (item.ageMinutes == null ? 'Conectado, nenhuma mensagem recebida ainda' : `Última recebida: ${healthAgeLabel(item.ageMinutes).toLowerCase()}`) : item.status === 'connecting' ? 'Conectando…' : 'Desconectado'}</small></div>{online ? <button type="button" onClick={() => syncToday(item.number.id)} disabled={refreshing} title="Buscar no WhatsApp as mensagens de hoje que não apareceram aqui" aria-label={`Recuperar mensagens de hoje de ${item.number.label}`}>Recuperar hoje</button> : isAdmin && <button type="button" onClick={openSettings}>Reconectar</button>}</li>
+        })}</ul>}
+      </div>}
     </aside>
     <section className="wa-chat">
-      {unavailableActiveNumbers.length > 0 && dismissedUnavailableAlertKey !== unavailableAlertKey && <div className="wa-error wa-connection-alert" role="alert"><span>!</span><p>Há número(s) desconectado(s): {unavailableActiveNumbers.map(number => `${number.label} (${number.connection_state || 'sem estado'})`).join(', ')}. Reconecte em Configurações → WhatsApp.</p><div className="wa-alert-actions"><button type="button" onClick={() => setDismissedUnavailableAlertKey(unavailableAlertKey)}>Entendi</button><button type="button" onClick={() => setDismissedUnavailableAlertKey(unavailableAlertKey)} aria-label="Fechar aviso de números desconectados">×</button></div></div>}
-      {realtimeState === 'offline' && <div className="wa-error" role="status"><span>!</span><p>A atualização ao vivo do WhatsApp caiu. O painel está tentando atualizar automaticamente a cada 30 segundos.</p></div>}
-      {syncNotice && <div className="wa-success" role="status"><span>✓</span><p>{syncNotice}</p><button type="button" onClick={() => setSyncNotice(null)} aria-label="Fechar aviso">×</button></div>}
-      {!current ? <div className="wa-chat-empty"><span className="wa-empty-logo"><WhatsAppLogo size={48}/></span><h3>Seu atendimento em um só lugar</h3><p>Selecione uma conversa para visualizar o histórico e responder.</p></div> : <>
+      {/* No celular a lista já mostra o número desconectado; aqui tiraria espaço da conversa. */}
+      {!narrow && unavailableActiveNumbers.length > 0 && dismissedUnavailableAlertKey !== unavailableAlertKey && <div className="wa-error" role="alert"><p><strong>{unavailableActiveNumbers.map(number => number.label).join(', ')}</strong> {unavailableActiveNumbers.length > 1 ? 'estão desconectados' : 'está desconectado'}. Mensagens novas não chegam aqui até reconectar.{!isAdmin && ' Peça a um administrador.'}</p>{isAdmin && <button type="button" onClick={openSettings}>Reconectar</button>}<button type="button" onClick={() => setDismissedUnavailableAlertKey(unavailableAlertKey)}>Agora não</button></div>}
+      {realtimeState === 'offline' && <div className="wa-notice" role="status"><p>A atualização ao vivo caiu. As conversas estão sendo atualizadas a cada 30 segundos.</p></div>}
+      {syncNotice && <div className="wa-success" role="status"><p>{syncNotice}</p><button type="button" className="is-icon" onClick={() => setSyncNotice(null)} aria-label="Fechar aviso"><Icon name="close"/></button></div>}
+      {error && <div className="wa-error" role="alert"><p>{error}</p>{pendingSend && <button type="button" onClick={resolveAndRetryPending} disabled={sending || uploading}>Confirmo que não chegou e tentar novamente</button>}<button type="button" className="is-icon" onClick={() => setError(null)} aria-label="Fechar erro"><Icon name="close"/></button></div>}
+      {!current ? <div className="wa-chat-empty"><WhatsAppGlyph size={44} title="" /><h3>Escolha uma conversa</h3><p>O histórico e o campo de resposta aparecem aqui.</p></div> : <>
       <header className="wa-chat-header">
         <button type="button" className="wa-icon-button wa-back" onClick={returnToConversationList} aria-label="Voltar para conversas"><Icon name="back"/></button>
-        <Avatar className="wa-avatar-header" name={current.name || (current.isGroup ? 'Grupo do WhatsApp' : 'Contato do WhatsApp')} phone={current.contactPhone || current.phone} photo={current.photo}/>
-        <div className="wa-chat-person"><strong>{current.name || (current.isGroup ? 'Grupo do WhatsApp' : 'Contato do WhatsApp')}</strong><span>{current.isGroup ? 'Conversa em grupo' : (current.contactPhone ? formatPhone(current.contactPhone) : 'Identificador privado do WhatsApp')}{numberLabel[current.numberId] ? ` • ${numberLabel[current.numberId]}` : ''}</span></div>
-        <div className="wa-chat-tags">{current.isGroup && <span className="is-group">grupo</span>}{!current.isGroup && <span className={`is-${current.kind}`}>{CONVERSATION_KIND_LABEL[current.kind]}</span>}{ownerName(current.numberId, current.assignedUserId) && <span><Icon name="user" size={13}/>{ownerName(current.numberId, current.assignedUserId)}</span>}</div>
-        {currentViewers.length > 0 && <div className="wa-collision-notice" role="status" title="Outro membro da equipe está com esta conversa aberta"><span className="wa-presence-dot"/><span>{whatsappPresenceLabel(currentViewers)}</span></div>}
-        {!current.isGroup && current.contactId && <div className="wa-contact-actions">
-          {current.kind === 'contact' && <button type="button" className="is-opportunity" onClick={() => openContactModal('lead')} title="Registrar oportunidade" aria-label="Registrar oportunidade"><span className="wa-action-icon">＋</span><span className="wa-action-label">Registrar oportunidade</span></button>}
-          {['contact','lead'].includes(current.kind) && <button type="button" className="is-patient" onClick={() => openContactModal('patient')} title="Registrar como paciente" aria-label="Registrar como paciente"><Icon name="user" size={15}/><span className="wa-action-label">Registrar como paciente</span></button>}
+        <Avatar name={current.name || conversationTitle(current)} photo={current.photo}/>
+        <div className="wa-chat-person">
+          <strong>{current.name || (current.isGroup ? 'Grupo do WhatsApp' : 'Contato do WhatsApp')}</strong>
+          <span>{current.isGroup ? 'Conversa em grupo' : (current.contactPhone ? formatPhone(current.contactPhone) : 'Telefone oculto pelo WhatsApp')}</span>
+          {currentViewers.length > 0 && <span className="wa-collision-notice" role="status" title="Outra pessoa da equipe está com esta conversa aberta">{whatsappPresenceLabel(currentViewers)}</span>}
+        </div>
+        <div className="wa-chat-tags"><span className={`is-${current.kind}`}>{CONVERSATION_KIND_LABEL[current.kind]}</span>{ownerName(current.numberId, current.assignedUserId) && <span><Icon name="user"/>{ownerName(current.numberId, current.assignedUserId)}</span>}</div>
+        {!current.isGroup && current.contactId && ['contact','lead'].includes(current.kind) && <div className="wa-contact-actions">
+          {current.kind === 'contact' && <button type="button" className="is-main" onClick={() => openContactModal('lead')} title="Criar uma oportunidade no CRM" aria-label="Registrar oportunidade"><Icon name="plus"/><span className="wa-action-label">Oportunidade</span></button>}
+          <button type="button" className={current.kind === 'lead' ? 'is-main' : ''} onClick={() => openContactModal('patient')} title="Cadastrar ou vincular a um paciente" aria-label="Registrar como paciente"><Icon name="user"/><span className="wa-action-label">Paciente</span></button>
         </div>}
       </header>
       {suggestOpp && <div className="wa-suggestion"><SuggestionBox opp={suggestOpp} disabled={suggestBusy} onAccept={acceptSuggestion} onReject={rejectSuggestion}/></div>}
-      {error && <div className="wa-error"><span>!</span><p>{error}</p>{pendingSend && <button type="button" onClick={resolveAndRetryPending} disabled={sending || uploading}>Confirmo que não chegou e tentar novamente</button>}<button type="button" onClick={() => setError(null)} aria-label="Fechar erro">×</button></div>}
-      <div ref={messagesRef} className="wa-messages" role="log" aria-label={`Mensagens com ${current.name || current.phone}`} tabIndex="0"><div className="wa-history-loader">{hasOlder
-        ? <button type="button" onClick={loadOlderMessages} disabled={loadingOlder}>{loadingOlder ? 'Carregando histórico…' : 'Carregar mensagens anteriores'}</button>
-        : <span>Início do histórico salvo</span>}</div>{(() => {
-        const reactions = new Map(thread.filter(item => reactionTargetId(item) && item.reaction_emoji).map(item => [reactionTargetId(item), item.reaction_emoji]))
-        const visibleThread = thread.filter(item => !reactionTargetId(item))
-        return visibleThread.map((message, index) => {
-        const showDate = index === 0 || dateKey(visibleThread[index - 1].created_at) !== dateKey(message.created_at)
-        const participant = participantIdentity(message)
-        return <div key={message.id} className="wa-message-block">{showDate && <div className="wa-date-separator"><span>{dateLabel(message.created_at)}</span></div>}<div className={`wa-message-row ${message.direction}`}>{current.isGroup && message.direction === 'inbound' && <Avatar className="wa-participant-avatar" name={participant.primary} phone={message.sender_phone || message.sender_lid} photo={message.sender_photo}/>}<div className={`wa-bubble ${message.direction} ${message.status === 'failed' ? 'is-failed' : ''}`}>{current.isGroup && <span className="wa-participant-name">{participant.primary}{participant.secondary ? <small>{participant.secondary}</small> : null}</span>}{renderBody(message)}{reactions.get(message.provider_message_id) && <span className="wa-reaction" aria-label={`Reação ${reactions.get(message.provider_message_id)}`}>{reactions.get(message.provider_message_id)}</span>}<span className="wa-message-meta"><time>{fmtTime(message.created_at)}</time>{message.direction === 'outbound' && <MessageStatus status={message.status}/>}</span>{message.status === 'failed' && <button type="button" className="wa-retry" onClick={() => retryMessage(message)}>Tentar novamente</button>}</div></div></div>
-      })})()}</div>
-      <form className="wa-composer" onSubmit={send}><div className="wa-composer-tools">{currentReplyNumber
-        ? <div className="wa-reply-number"><span>Respondendo por</span><strong>{currentReplyNumber.label}</strong></div>
-        : <div className="wa-reply-unavailable">O número desta conversa está indisponível. Reconecte-o para responder sem trocar o remetente.</div>}<select aria-label="Respostas rápidas" defaultValue="" onChange={event => { const reply = savedReplies.find(item => item.id === event.target.value); if (reply) { setReplyText(reply.body); textSendRequestRef.current = null } event.target.value = '' }}><option value="">Respostas rápidas</option>{savedReplies.map(reply => <option key={reply.id} value={reply.id}>{reply.title}</option>)}</select><button type="button" onClick={saveReplyFromComposer}>Salvar resposta atual</button></div><div className="wa-composer-row">
-        <input ref={fileRef} type="file" accept="image/*,video/*,audio/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" hidden onChange={onPickFile}/><button type="button" className="wa-icon-button wa-composer-button" onClick={() => fileRef.current?.click()} disabled={!currentReplyNumber || uploading || recording} title="Anexar mídia ou documento" aria-label="Anexar arquivo"><Icon name="attach"/></button>
-        <div className="wa-emoji-anchor"><button type="button" className={`wa-icon-button wa-composer-button ${showEmoji ? 'is-active' : ''}`} onClick={() => setShowEmoji(value => !value)} disabled={!currentReplyNumber} title="Emoji" aria-label="Inserir emoji"><Icon name="smile"/></button>{showEmoji && <div className="wa-emoji-picker"><div className="wa-emoji-tabs">{EMOJI_GROUPS.map(group => <button key={group.id} type="button" className={emojiGroup === group.id ? 'is-active' : ''} onClick={() => setEmojiGroup(group.id)} title={group.label}>{group.icon}</button>)}</div><div className="wa-emoji-title">{activeEmojiGroup.label}</div><div className="wa-emoji-grid">{activeEmojiGroup.items.map((emoji, index) => <button key={`${emoji}-${index}`} type="button" onClick={() => appendEmoji(emoji)} aria-label={emoji}>{emoji}</button>)}</div></div>}</div>
-        <div className="wa-textarea-wrap"><textarea ref={textRef} rows="1" value={replyText} onChange={resizeComposer} onKeyDown={onComposerKeyDown} placeholder={!currentReplyNumber ? 'Número original indisponível' : uploading ? 'Enviando arquivo…' : recording ? 'Gravando áudio…' : 'Responder...'} disabled={!currentReplyNumber || sending || uploading || recording}/><small>Enter envia • Shift + Enter quebra linha</small></div>
-        {!replyText.trim() && <button type="button" className={`wa-icon-button wa-composer-button ${recording ? 'is-recording' : ''}`} onClick={toggleRecord} disabled={!currentReplyNumber || uploading} title={recording ? 'Parar e enviar' : 'Gravar áudio'} aria-label={recording ? 'Parar gravação' : 'Gravar áudio'}><Icon name={recording ? 'stop' : 'mic'}/></button>}{replyText.trim() && <button type="submit" className="wa-send-button" disabled={!currentReplyNumber || sending || uploading || recording} aria-label="Enviar mensagem"><Icon name="send" size={19}/>{sending && <span className="wa-send-spinner"/>}</button>}
-      </div></form>
+      <WhatsAppThread ref={messagesRef} conversation={current} thread={thread} hasOlder={hasOlder} loadingOlder={loadingOlder} onLoadOlder={loadOlderMessages} onRetry={retryMessage} retryDisabled={sending || uploading || !currentReplyNumber}/>
+      <form className="wa-composer" onSubmit={send} onKeyDown={closePopovers}>{!currentReplyNumber
+        ? <div className="wa-reply-unavailable"><p><strong>O número desta conversa está indisponível.</strong> {isAdmin ? 'Reconecte-o para responder. Assim ninguém responde pelo número errado.' : 'Peça a um administrador para reconectá-lo.'}</p>{isAdmin && <button type="button" onClick={openSettings}>Abrir conexões</button>}</div>
+        : <>
+        <div className="wa-composer-row">
+          <input ref={fileRef} type="file" accept="image/*,video/*,audio/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.csv,.zip" hidden onChange={onPickFile}/>
+          <button type="button" className="wa-icon-button" onClick={() => fileRef.current?.click()} disabled={uploading || recording} title="Anexar foto, vídeo ou documento" aria-label="Anexar arquivo"><Icon name="attach"/></button>
+          <div className="wa-popover-anchor">
+            <button type="button" className={`wa-icon-button ${showEmoji ? 'is-active' : ''}`} onClick={() => { setRepliesOpen(false); setShowEmoji(value => !value) }} aria-expanded={showEmoji} title="Emoji" aria-label="Inserir emoji"><Icon name="smile"/></button>
+            {showEmoji && <div className="wa-popover wa-emoji-picker"><div className="wa-emoji-tabs">{EMOJI_GROUPS.map(group => <button key={group.id} type="button" aria-pressed={emojiGroup === group.id} onClick={() => setEmojiGroup(group.id)} title={group.label}>{group.icon}</button>)}</div><h3>{activeEmojiGroup.label}</h3><div className="wa-emoji-grid">{activeEmojiGroup.items.map((emoji, index) => <button key={`${emoji}-${index}`} type="button" onClick={() => appendEmoji(emoji)} aria-label={emoji}>{emoji}</button>)}</div></div>}
+          </div>
+          <div className="wa-popover-anchor">
+            <button type="button" className={`wa-icon-button ${repliesOpen ? 'is-active' : ''}`} onClick={() => { setShowEmoji(false); setRepliesOpen(open => !open) }} aria-expanded={repliesOpen} title="Respostas rápidas" aria-label="Respostas rápidas"><Icon name="bolt"/></button>
+            {repliesOpen && <div className="wa-popover wa-replies"><h3>Respostas rápidas</h3>{savedReplies.length ? <ul>{savedReplies.map(reply => <li key={reply.id}><button type="button" onClick={() => pickReply(reply)}><strong>{reply.title}</strong><span>{reply.body}</span></button></li>)}</ul> : <p>Escreva uma mensagem que você repete muito e salve aqui para usar com um toque.</p>}<button type="button" className="wa-replies-save" disabled={!replyText.trim()} onClick={() => { setRepliesOpen(false); setReplyTitle('') }}><Icon name="plus"/>Salvar o texto que está escrito</button></div>}
+          </div>
+          <textarea ref={textRef} rows="1" value={replyText} onChange={resizeComposer} onKeyDown={onComposerKeyDown} placeholder={uploading ? 'Enviando arquivo…' : recording ? 'Gravando áudio…' : 'Responder...'} aria-label="Mensagem" disabled={sending || uploading || recording}/>
+          {replyText.trim()
+            ? <button type="submit" className="wa-send-button" disabled={sending || uploading || recording} aria-label="Enviar mensagem" title="Enviar">{sending ? <span className="wa-spinner"/> : <Icon name="send"/>}</button>
+            : <button type="button" className={`wa-send-button ${recording ? 'is-recording' : 'is-quiet'}`} onClick={toggleRecord} disabled={uploading} title={recording ? 'Parar e enviar' : 'Gravar áudio'} aria-label={recording ? 'Parar gravação' : 'Gravar áudio'}><Icon name={recording ? 'stop' : 'mic'}/></button>}
+        </div>
+        <div className="wa-reply-number"><span>Respondendo por</span> <strong>{currentReplyNumber.label}</strong></div>
+        </>}
+      </form>
     </>}</section>
+    <Modal open={replyTitle !== null} onClose={() => setReplyTitle(null)} title="Salvar resposta rápida" width={440} trackDirty={false}>
+      <form className="wa-contact-modal" onSubmit={event => { event.preventDefault(); saveReplyFromComposer() }}>
+        <p className="wa-reply-sample">{replyText}</p>
+        <FInput label="Nome para encontrar depois" value={replyTitle || ''} onChange={setReplyTitle} placeholder="Ex.: Endereço da clínica" />
+        <div className="wa-contact-modal-actions"><Btn type="button" variant="ghost" onClick={() => setReplyTitle(null)}>Cancelar</Btn><Btn type="submit" disabled={!(replyTitle || '').trim()}>Salvar resposta</Btn></div>
+      </form>
+    </Modal>
     <Modal open={contactModal === 'lead'} onClose={() => !contactBusy && setContactModal(null)} title="Registrar oportunidade" width={440}>
       <div className="wa-contact-modal">
         <p>Será criada uma oportunidade em <strong>Primeiro contato</strong>. Isso não cadastra a pessoa como paciente.</p>

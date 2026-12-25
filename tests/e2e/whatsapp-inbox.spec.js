@@ -146,6 +146,7 @@ test('mantém o campo de resposta acessível no celular', async ({ page }) => {
   await page.route('**/rest/v1/whatsapp_messages*', route => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(LONG_MESSAGES) }))
 
   await page.goto('/app/inbox')
+  await page.locator('.wa-conversation').first().click()
   const composer = page.locator('.wa-composer')
   await expect(composer).toBeVisible()
   const box = await composer.boundingBox()
@@ -157,6 +158,9 @@ test('no celular volta para a lista e permite trocar de conversa repetidamente',
   await page.setViewportSize({ width: 390, height: 700 })
   await page.goto('/app/inbox')
 
+  // No celular começa pela lista: abrir uma conversa é escolha da pessoa.
+  await expect(page.locator('.wa-chat')).toBeHidden()
+  await page.locator('.wa-conversation').first().click()
   await expect(page.locator('.wa-chat')).toBeVisible()
   await page.getByRole('button', { name: 'Voltar para conversas' }).click()
   await expect(page.locator('.wa-sidebar')).toBeVisible()
@@ -357,8 +361,9 @@ test('preserva o histórico, mas remove números inativos ou desconectados dos s
   await page.locator('.wa-conversation').filter({ hasText:'Ana Silva' }).click()
   await expect(page.locator('.wa-messages')).toContainText('Oi, doutora')
   await expect(page.locator('.wa-reply-unavailable')).toContainText('número desta conversa está indisponível')
+  await page.getByRole('button', { name:'Filtrar conversas' }).click()
   await expect(page.locator('.wa-filters select').first().locator('option')).toHaveText(['Todos os números', 'Atendimento ativo'])
-  await expect(page.getByPlaceholder('Número original indisponível')).toBeDisabled()
+  await expect(page.locator('.wa-composer textarea')).toHaveCount(0)
   await expect(page.locator('.wa-reply-number select')).toHaveCount(0)
 })
 
@@ -367,7 +372,7 @@ test('grupo mostra identidade coletiva e identifica cada participante', async ({
   await page.getByRole('button', { name:'Grupos', exact:true }).click()
   const sidebar = page.locator('.wa-sidebar')
   const groupConversation = sidebar.locator('.wa-conversation').filter({ hasText:'Equipe Cirúrgica' })
-  await expect(groupConversation).toContainText('grupo')
+  await expect(groupConversation).toContainText('Grupo')
   await expect(groupConversation).toContainText('João Instrumentador: Confirmado para amanhã')
   await expect(groupConversation.locator('.wa-avatar img')).toBeVisible()
 
@@ -412,4 +417,50 @@ test('carrega páginas anteriores somente da conversa aberta', async ({ page }) 
   await page.getByRole('button', { name:'Carregar mensagens anteriores' }).click()
   await expect(page.getByText('Mensagem antiga preservada')).toBeVisible()
   await expect(page.getByText('Início do histórico salvo')).toBeVisible()
+})
+
+test('no celular, a lista não marca nada como lido e a conversa aberta cobre a barra do app', async ({ page }) => {
+  const writes = []
+  page.on('request', request => { if (request.url().includes('whatsapp_conversation_states') && request.method() !== 'GET') writes.push(request.url()) })
+  await page.setViewportSize({ width:390, height:844 })
+  await page.goto('/app/inbox')
+  await expect(page.locator('.wa-conversation').first()).toBeVisible()
+  await page.waitForTimeout(800)
+  expect(writes).toHaveLength(0)
+
+  await page.locator('.wa-conversation').first().click()
+  await expect.poll(() => writes.length).toBeGreaterThan(0)
+  const covered = await page.evaluate(() => [[20, 20], [195, innerHeight - 6], [370, innerHeight - 40]].every(([x, y]) => document.elementFromPoint(x, y)?.closest('.wa-chat')))
+  expect(covered).toBe(true)
+})
+
+test('pede ao banco o código da mensagem, sem o qual a reação não aparece', async ({ page }) => {
+  const selects = []
+  page.on('request', request => { if (request.url().includes('/whatsapp_messages')) selects.push(new URL(request.url()).searchParams.get('select') || '') })
+  await page.goto('/app/inbox')
+  await expect(page.locator('.wa-conversation').first()).toBeVisible()
+  await expect.poll(() => selects.some(select => select.split(',').map(column => column.trim()).includes('provider_message_id'))).toBe(true)
+})
+
+test('salva como resposta rápida o texto que está escrito', async ({ page }) => {
+  let saved = null
+  await page.unroute('**/rest/v1/whatsapp_saved_replies*')
+  await page.route('**/rest/v1/whatsapp_saved_replies*', route => {
+    if (route.request().method() === 'GET') return route.fulfill({ json:[] })
+    saved = route.request().postDataJSON()
+    return route.fulfill({ status:201, json:{ id:'r1', ...(Array.isArray(saved) ? saved[0] : saved) } })
+  })
+  await page.goto('/app/inbox')
+  await page.locator('.wa-conversation').first().click()
+  await page.getByRole('button', { name:'Respostas rápidas' }).click()
+  await expect(page.getByRole('button', { name:'Salvar o texto que está escrito' })).toBeDisabled()
+  await page.keyboard.press('Escape')
+  await page.getByPlaceholder('Responder...').fill('Sua consulta está confirmada.')
+  await page.getByRole('button', { name:'Respostas rápidas' }).click()
+  await page.getByRole('button', { name:'Salvar o texto que está escrito' }).click()
+  await page.getByPlaceholder('Ex.: Endereço da clínica').fill('Confirmação')
+  await page.getByRole('button', { name:'Salvar resposta' }).click()
+  await expect.poll(() => JSON.stringify(saved)).toContain('Sua consulta está confirmada.')
+  await page.getByRole('button', { name:'Respostas rápidas' }).click()
+  await expect(page.locator('.wa-replies')).toContainText('Confirmação')
 })
