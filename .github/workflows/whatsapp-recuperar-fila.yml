@@ -1,0 +1,27 @@
+name: Recover WhatsApp queue
+
+# Só manual. Esvazia a fila de mensagens recebidas que ficaram sem ser gravadas,
+# sem disparar lembretes nem mensagens automáticas para pacientes.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: whatsapp-recuperar-fila
+
+jobs:
+  recover:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Recover inbound messages until the queue is empty
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          test -n "$CRON_SECRET"
+          for pass in $(seq 1 35); do
+            result=$(curl --fail-with-body --silent --show-error --max-time 58 \
+              -H "Authorization: Bearer $CRON_SECRET" \
+              "https://www.surgimetrics.com.br/api/whatsapp?action=process-media-queue&limit=50") || { echo "$result"; sleep 10; continue; }
+            echo "$pass $result"
+            if echo "$result" | jq -e '(.claimed + .recovered + .failed + .skipped) == 0' > /dev/null; then break; fi
+          done

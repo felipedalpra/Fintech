@@ -10,6 +10,9 @@
 
 begin;
 
+-- Sem isto o Postgres subestima os avisos e compara linha a linha (passa de 2 min).
+set local enable_nestloop = off;
+
 update public.whatsapp_messages m set deleted_at = e.received_at
 from (
   select whatsapp_number_id, coalesce(payload->'data'->'key'->>'id', payload->'data'->>'id') as provider_id, min(received_at) as received_at
