@@ -216,6 +216,24 @@ export async function listEvolutionChats(instanceName) {
   return Array.isArray(data) ? data : (Array.isArray(data?.chats) ? data.chats : [])
 }
 
+// Nome e foto do grupo. 404 = o número não está mais no grupo.
+export async function getEvolutionGroupProfile(instanceName, address) {
+  const name = safeInstanceName(instanceName)
+  try {
+    const data = await evolutionRequest(`/group/findGroupInfos/${encodeURIComponent(name)}?groupJid=${encodeURIComponent(evolutionRecipient(address))}`, { timeoutMs:8_000 })
+    return { name:data?.subject || null, photo:data?.pictureUrl || null }
+  } catch (error) {
+    if (Number(error?.statusCode) === 404) return { name:null, photo:null }
+    throw error
+  }
+}
+
+export async function getEvolutionContactPhoto(instanceName, address) {
+  const name = safeInstanceName(instanceName)
+  const data = await evolutionRequest(`/chat/fetchProfilePictureUrl/${encodeURIComponent(name)}`, { method:'POST', body:{ number:evolutionRecipient(address) }, timeoutMs:8_000 })
+  return { name:null, photo:data?.profilePictureUrl || null }
+}
+
 export async function listEvolutionMessages(instanceName, remoteJid = null, options = {}) {
   const name = safeInstanceName(instanceName)
   const jid = String(remoteJid || '').trim()

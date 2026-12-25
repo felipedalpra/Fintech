@@ -303,9 +303,11 @@ export function parseEvolutionIncomingMessage(body) {
   // No webhook da Evolution (Baileys), pushName é sempre o nome de perfil de
   // quem MANDOU a mensagem. Em fromMe=true (enviada direto pelo celular
   // conectado), quem mandou é a própria clínica — usar isso como nome da
-  // conversa rotularia o contato com o nome do dono do número. Em grupo o
-  // valor continua correto (identifica o integrante da equipe que enviou).
-  const chatName = direction === 'outbound' ? '' : String(data.chatName || data.pushName || data.pushname || '')
+  // conversa rotularia o contato com o nome do dono do número. Em grupo ele
+  // identifica só o participante: o nome do grupo vem de whatsapp_chat_profiles.
+  const chatName = isGroup
+    ? String(data.chatName || '')
+    : (direction === 'outbound' ? '' : String(data.chatName || data.pushName || data.pushname || ''))
   const senderName = isGroup
     ? String(data.pushName || data.pushname || data.senderName || '')
     : (direction === 'outbound' ? '' : String(data.pushName || data.pushname || data.senderName || chatName))

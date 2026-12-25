@@ -19,6 +19,8 @@ import { buildWhatsAppNumberHealth, healthAgeLabel } from '../lib/whatsappHealth
 import { normalizeWhatsAppPresence, whatsappPresenceLabel } from '../lib/whatsappPresence.js'
 import { chunkWhatsAppMessageIds, historicalPageTargetsConversation, mergeWhatsAppMessageRows, reconcileWhatsAppMessageRows, reconcileWhatsAppMessageWindow, removeWhatsAppMessageRow, shouldStartHistoricalLoad, whatsappLoadIsCurrent, whatsappNumberScopeChanged, WHATSAPP_REALTIME_BATCH_MS, WHATSAPP_REALTIME_FALLBACK_POLL_MS } from '../lib/whatsappInboxSync.js'
 import { conversationTitle, fmtConversationTime, formatPhone, isGroupPhone, participantIdentity, previewText } from '../lib/whatsappInboxFormat.js'
+import { conversationAddress, groupMembersLabel, participantAddress, profileKey, trustedGroupName } from '../lib/whatsappChatProfiles.js'
+import { useWhatsAppChatProfiles } from './useWhatsAppChatProfiles.js'
 import './WhatsAppInbox.css'
 
 const EMOJI_GROUPS = [
@@ -130,6 +132,8 @@ export function WhatsAppInbox() {
   const [savedReplies, setSavedReplies] = useState([]), [repliesOpen, setRepliesOpen] = useState(false), [replyTitle, setReplyTitle] = useState(null)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const navigate = useNavigate()
+  const { profiles, request:requestProfiles, renew:renewProfiles } = useWhatsAppChatProfiles(ownerId)
+  const [listReach, setListReach] = useState(14)
   const [replyText, setReplyText] = useState(''), [showEmoji, setShowEmoji] = useState(false), [emojiGroup, setEmojiGroup] = useState('recent')
   const [replyNumberId, setReplyNumberId] = useState(''), [sending, setSending] = useState(false), [uploading, setUploading] = useState(false), [recording, setRecording] = useState(false)
   const [pendingSend, setPendingSend] = useState(null)
@@ -386,7 +390,7 @@ export function WhatsAppInbox() {
   }, [load])
 
   async function refreshConversations() {
-    setRefreshing(true); setError(null)
+    setRefreshing(true); setError(null); renewProfiles()
     try {
       const { data:sessionData } = await supabase.auth.getSession()
       const token = sessionData.session?.access_token
@@ -556,8 +560,8 @@ export function WhatsAppInbox() {
         chatLid:message.chat_lid || null,
         contactPhone:message.contact_phone || (!/@lid$/i.test(String(message.phone || '')) ? message.phone : null),
         last:message,
-        name:isGroup ? (message.chat_name || null) : (message.patients?.full_name || contact?.full_name || message.chat_name || null),
-        photo:message.chat_photo || message.sender_photo || null,
+        name:isGroup ? null : (message.patients?.full_name || contact?.full_name || message.chat_name || null),
+        photo:message.chat_photo || (!isGroup ? message.sender_photo : null) || null,
         patientId:isGroup ? null : (message.patient_id || contact?.patient_id || null),
         contactId:isGroup ? null : (message.contact_id || contact?.id || null),
         contactStatus:isGroup ? null : (contact?.status || null),
@@ -569,7 +573,7 @@ export function WhatsAppInbox() {
       if (new Date(message.created_at) > new Date(conversation.last.created_at)) conversation.last = message
       if (!conversation.chatLid && message.chat_lid) { conversation.chatLid = message.chat_lid; conversation.phone = message.chat_lid }
       if (!conversation.contactPhone && message.contact_phone) conversation.contactPhone = message.contact_phone
-      if (!conversation.name) conversation.name = isGroup ? message.chat_name : (message.patients?.full_name || contact?.full_name || message.chat_name)
+      if (!conversation.name && !isGroup) conversation.name = (message.patients?.full_name || contact?.full_name || message.chat_name)
       if (!conversation.photo) conversation.photo = message.chat_photo || (!isGroup ? message.sender_photo : null)
       if (!conversation.patientId) conversation.patientId = message.patient_id || contact?.patient_id || null
       if (!conversation.contactId) conversation.contactId = message.contact_id || contact?.id || null
@@ -578,15 +582,20 @@ export function WhatsAppInbox() {
     }
     return Array.from(grouped.values()).map(conversation => {
       const state = stateMap.get(conversation.key)
+      const profile = profiles.get(profileKey(conversation.numberId, conversationAddress(conversation)))
+      const groupName = conversation.isGroup ? (profile?.name || trustedGroupName(conversation.items)) : null
       return {
         ...conversation,
+        name: conversation.isGroup ? (groupName || groupMembersLabel(conversation.items)) : conversation.name,
+        avatarName: conversation.isGroup ? groupName : conversation.name,
+        photo: profile ? profile.photo_url : conversation.photo,
         kind: conversationKind({ isGroup:conversation.isGroup, patientId:conversation.patientId, contactStatus:conversation.contactStatus }),
         assignedUserId:state?.assigned_user_id || null,
         unreadCount:unreadCountForConversation(conversation.items, state),
         archived:Boolean(state?.archived_at),
       }
     })
-  }, [messages, stateMap])
+  }, [messages, stateMap, profiles])
   const conversations = useMemo(() => {
     let list = applyConversationFilters(allConversations, filterMode)
     if (filterNumber !== 'all') list = list.filter(conversation => conversation.items.some(message => message.whatsapp_number_id === filterNumber))
@@ -596,6 +605,18 @@ export function WhatsAppInbox() {
     return list
   }, [allConversations, filterMode, filterNumber, filterResponsible, numberOwner, search])
   const current = allConversations.find(conversation => conversation.key === selectedPhone) || null
+  // Pede nome e foto do que está à vista, com uma pausa para não disparar a cada rolagem.
+  useEffect(() => {
+    const online = new Set(selectableNumbers.map(number => number.id))
+    const seen = current?.isGroup ? current.items.filter(message => message.direction === 'inbound').slice(0, 80) : []
+    const targets = [...(current ? [current] : []), ...conversations.slice(0, listReach)]
+      .map(conversation => ({ numberId:conversation.numberId, address:conversationAddress(conversation) }))
+      .concat(seen.map(message => ({ numberId:message.whatsapp_number_id, address:participantAddress(message) })))
+      .filter(target => online.has(target.numberId))
+    const timer = setTimeout(() => requestProfiles(targets), 500)
+    return () => clearTimeout(timer)
+  }, [conversations, current, listReach, selectableNumbers, requestProfiles])
+  const participantPhoto = message => profiles.get(profileKey(message.whatsapp_number_id, participantAddress(message)))?.photo_url
   // No celular a lista cobre a conversa: ela só conta como vista depois de aberta.
   const chatVisible = !narrow || !mobileListOpen
   const viewingKey = chatVisible ? current?.key || null : null
@@ -919,13 +940,13 @@ export function WhatsAppInbox() {
         </div>}
         <div className="wa-queue-tabs" role="group" aria-label="Mostrar">{tabs.map(([id,label]) => <button type="button" key={id} aria-pressed={filterMode === id} className={filterMode === id ? 'is-active' : ''} onClick={() => setFilterMode(id)}>{label}{id === 'unread' && unreadTotal > 0 && <b aria-hidden="true">{unreadTotal}</b>}</button>)}</div>
       </div>
-      <div className="wa-conversation-list" aria-label="Lista de conversas">{conversations.length === 0 ? <div className="wa-list-empty"><strong>{search || filtering ? 'Nenhuma conversa encontrada' : 'Nada por aqui agora'}</strong><span>{search || filtering ? 'Mude a busca ou limpe os filtros.' : 'As conversas desta lista aparecem aqui assim que chegarem.'}</span></div> : conversations.map(conversation => {
+      <div className="wa-conversation-list" aria-label="Lista de conversas" onScroll={event => { const reach = Math.ceil((event.currentTarget.scrollTop + event.currentTarget.clientHeight) / 80) + 4; if (reach > listReach) setListReach(reach) }}>{conversations.length === 0 ? <div className="wa-list-empty"><strong>{search || filtering ? 'Nenhuma conversa encontrada' : 'Nada por aqui agora'}</strong><span>{search || filtering ? 'Mude a busca ou limpe os filtros.' : 'As conversas desta lista aparecem aqui assim que chegarem.'}</span></div> : conversations.map(conversation => {
         const responsible = ownerName(conversation.numberId, conversation.assignedUserId), active = conversation.key === selectedPhone
         const title = conversationTitle(conversation)
         const text = previewText(conversation.last)
         const preview = conversation.last.direction === 'outbound' ? `Você${conversation.last.reaction_emoji ? '' : ':'} ${text}` : conversation.isGroup ? `${participantIdentity(conversation.last).primary}: ${text}` : text
         return <button type="button" key={conversation.key} aria-current={active || undefined} className={`wa-conversation ${active ? 'is-active' : ''} ${conversation.unreadCount ? 'is-unread' : ''}`} onClick={() => openConversation(conversation.key)}>
-          <Avatar name={title} photo={conversation.photo}/>
+          <Avatar name={conversation.avatarName} photo={conversation.photo} icon={conversation.isGroup ? 'group' : 'user'}/>
           <span className="wa-conversation-content">
             <span className="wa-conversation-line"><strong>{title}</strong><time>{fmtConversationTime(conversation.last.created_at)}</time></span>
             <span className="wa-conversation-line"><span className="wa-preview">{preview}</span>{conversation.unreadCount > 0 && <b className="wa-unread-badge" aria-label={`${conversation.unreadCount} não lidas`}>{conversation.unreadCount > 99 ? '99+' : conversation.unreadCount}</b>}</span>
@@ -950,9 +971,9 @@ export function WhatsAppInbox() {
       {!current ? <div className="wa-chat-empty"><WhatsAppGlyph size={44} title="" /><h3>Escolha uma conversa</h3><p>O histórico e o campo de resposta aparecem aqui.</p></div> : <>
       <header className="wa-chat-header">
         <button type="button" className="wa-icon-button wa-back" onClick={returnToConversationList} aria-label="Voltar para conversas"><Icon name="back"/></button>
-        <Avatar name={current.name || conversationTitle(current)} photo={current.photo}/>
+        <Avatar name={current.avatarName} photo={current.photo} icon={current.isGroup ? 'group' : 'user'}/>
         <div className="wa-chat-person">
-          <strong>{current.name || (current.isGroup ? 'Grupo do WhatsApp' : 'Contato do WhatsApp')}</strong>
+          <strong>{current.name || (current.isGroup ? 'Grupo sem nome' : 'Contato do WhatsApp')}</strong>
           <span>{current.isGroup ? 'Conversa em grupo' : (current.contactPhone ? formatPhone(current.contactPhone) : 'Telefone oculto pelo WhatsApp')}</span>
           {currentViewers.length > 0 && <span className="wa-collision-notice" role="status" title="Outra pessoa da equipe está com esta conversa aberta">{whatsappPresenceLabel(currentViewers)}</span>}
         </div>
@@ -963,7 +984,7 @@ export function WhatsAppInbox() {
         </div>}
       </header>
       {suggestOpp && <div className="wa-suggestion"><SuggestionBox opp={suggestOpp} disabled={suggestBusy} onAccept={acceptSuggestion} onReject={rejectSuggestion}/></div>}
-      <WhatsAppThread ref={messagesRef} conversation={current} thread={thread} hasOlder={hasOlder} loadingOlder={loadingOlder} onLoadOlder={loadOlderMessages} onRetry={retryMessage} retryDisabled={sending || uploading || !currentReplyNumber}/>
+      <WhatsAppThread ref={messagesRef} conversation={current} thread={thread} hasOlder={hasOlder} loadingOlder={loadingOlder} onLoadOlder={loadOlderMessages} onRetry={retryMessage} participantPhoto={participantPhoto} retryDisabled={sending || uploading || !currentReplyNumber}/>
       <form className="wa-composer" onSubmit={send} onKeyDown={closePopovers}>{!currentReplyNumber
         ? <div className="wa-reply-unavailable"><p><strong>O número desta conversa está indisponível.</strong> {isAdmin ? 'Reconecte-o para responder. Assim ninguém responde pelo número errado.' : 'Peça a um administrador para reconectá-lo.'}</p>{isAdmin && <button type="button" onClick={openSettings}>Abrir conexões</button>}</div>
         : <>

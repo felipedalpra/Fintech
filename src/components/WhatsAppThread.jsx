@@ -6,7 +6,7 @@ import { continuesPrevious, dateKey, dateLabel, fmtTime, messageParts, participa
 const STATUS = { failed:['alert', 'Falha no envio'], read:['checks', 'Lida'], delivered:['checks', 'Entregue'] }
 const PENDING = { audio:'Áudio recebido — processando…', image:'Imagem recebida — processando…', video:'Vídeo recebido — processando…', document:'Documento recebido — processando…' }
 
-export const WhatsAppThread = forwardRef(function WhatsAppThread({ conversation, thread, hasOlder, loadingOlder, onLoadOlder, onRetry, retryDisabled }, ref) {
+export const WhatsAppThread = forwardRef(function WhatsAppThread({ conversation, thread, hasOlder, loadingOlder, onLoadOlder, onRetry, retryDisabled, participantPhoto }, ref) {
   const reactions = new Map(thread.filter(item => reactionTargetId(item) && item.reaction_emoji).map(item => [reactionTargetId(item), item.reaction_emoji]))
   const visible = thread.filter(item => !reactionTargetId(item))
   return <div ref={ref} className="wa-messages" role="log" aria-label={`Mensagens com ${conversation.name || conversation.phone}`} tabIndex="0">
@@ -22,7 +22,7 @@ export const WhatsAppThread = forwardRef(function WhatsAppThread({ conversation,
       return <div key={message.id} className="wa-message-block">
         {newDay && <div className="wa-date-separator"><span>{dateLabel(message.created_at)}</span></div>}
         <div className={`wa-message-row ${message.direction} ${chained ? 'is-chained' : ''} ${reaction ? 'has-reaction' : ''}`}>
-          {conversation.isGroup && message.direction === 'inbound' && <WhatsAppAvatar className="wa-participant-avatar" name={participant.primary} photo={message.sender_photo}/>}
+          {conversation.isGroup && message.direction === 'inbound' && <WhatsAppAvatar className="wa-participant-avatar" name={participant.primary} photo={participantPhoto?.(message) || message.sender_photo}/>}
           <div className={`wa-bubble ${message.direction} ${message.status === 'failed' ? 'is-failed' : ''}`}>
             {conversation.isGroup && message.direction === 'inbound' && !chained && <span className="wa-participant-name">{participant.primary}{participant.secondary && <small>{participant.secondary}</small>}</span>}
             <MessageBody message={message}/>

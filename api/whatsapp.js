@@ -19,7 +19,9 @@ import {
   sendProviderText,
   testProviderConnection,
   whatsappProvider,
+  fetchProviderChatProfile,
 } from './_lib/whatsappProvider.js'
+import { refreshChatProfiles } from './_lib/whatsappChatProfiles.js'
 import { evolutionConfig, evolutionInstanceMissing } from './_lib/evolutionClient.js'
 import { buildConnectionHealthPatch, connectionHealthOrderFilter, parseEvolutionConnectionState, shouldProcessWebhookPayload } from './_lib/evolutionConnection.js'
 import { isReplayableWebhookEvent, WEBHOOK_REPLAY_MAX_AGE_MS, WEBHOOK_REPLAY_MAX_ATTEMPTS } from './_lib/whatsappWebhookQueue.js'
@@ -639,6 +641,7 @@ export default async function handler(req, res) {
   if (action === 'process-automations') return handleProcessAutomations(req, res)
   if (action === 'media-url') return handleMediaUrl(req, res)
   if (action === 'sync-chat-identities') return handleSyncChatIdentities(req, res)
+  if (action === 'chat-profiles') return handleChatProfiles(req, res)
   if (action === 'sync-today') return handleSyncToday(req, res)
   if (action === 'meta-webhook') return handleMetaWebhook(req, res)
   if (action === 'meta-connect') return handleMetaConnect(req, res)
@@ -1114,6 +1117,24 @@ async function handleSyncToday(req, res) {
   return res.status(200).json({ ok:true, ...summary })
 }
 
+// ---- Nome do grupo e fotos das conversas que estão na tela ----
+async function handleChatProfiles(req, res) {
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
+  const auth = await authenticatedUser(req)
+  if (auth.error) return res.status(auth.error.status).json({ error: auth.error.message })
+  const { supabase, user, ownerId } = auth
+  const { data: number } = await getWhatsAppNumber(supabase, String(req.body?.whatsappNumberId || ''))
+  if (!await canSendFromNumber(supabase, user, ownerId, number)) return res.status(404).json({ error: 'Número não encontrado ou não atribuído à sua conta.' })
+  if (!providerAvailable(number)) return res.status(200).json({ profiles: [], unavailable: true })
+  try {
+    const profiles = await refreshChatProfiles({ supabase, ownerId, number, addresses:req.body?.addresses, fetchProfile:fetchProviderChatProfile })
+    return res.status(200).json({ profiles })
+  } catch (error) {
+    console.error('whatsapp chat profiles error:', error?.message)
+    return res.status(502).json({ error: 'Não foi possível buscar nomes e fotos agora.' })
+  }
+}
+
 async function handleSyncChatIdentities(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' })
   const authHeader = req.headers.authorization
@@ -1192,10 +1213,10 @@ async function handleSyncChatIdentities(req, res) {
       if (!variants.length) continue
       let photo = null
       try { const url = new URL(String(chat?.profileThumbnail || chat?.profilePicUrl || '')); if (url.protocol === 'https:') photo = url.toString() } catch { /* sem foto válida */ }
-      const patch = {
-        chat_name: chat?.name || chat?.pushName ? String(chat.name || chat.pushName) : null,
-        is_group: isGroup,
-      }
+      const patch = { is_group: isGroup }
+      // Na Evolution o nome que acompanha um grupo pode ser o de um participante.
+      const chatName = isGroup && whatsappProvider(number) === 'evolution' ? '' : String(chat?.name || chat?.pushName || '')
+      if (chatName) patch.chat_name = chatName
       if (photo) patch.chat_photo = photo
       if (isGroup) {
         patch.phone = normalizeWhatsAppAddress(chatAddress, true)
