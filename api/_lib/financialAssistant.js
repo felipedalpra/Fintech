@@ -293,18 +293,22 @@ export function validateAssistantPayload(body) {
   return { question, history, conversationId }
 }
 
-const PLATFORM_SCOPE_PATTERN = /\b(?:surgimetrics|agenda|agendamento|agendamentos|consulta|consultas|retorno|retornos|cirurgia|cirurgias|paciente|pacientes|médico|medico|médica|medica|clínica|clinica|crm|funil|pipeline|lead|leads|oportunidade|oportunidades|etapa|etapas|procedimento|procedimentos|orçamento|orcamento|orçamentos|orcamentos|reserva|pré[- ]?operatório|pre[- ]?operatorio|financeiro|finanças|financas|faturamento|faturamentos|receita|receitas|despesa|despesas|contas?\s+a\s+(?:receber|pagar)|recebível|recebiveis|recebíveis|inadimplência|inadimplencia|vencido|vencidos|vencida|vencidas|atrasado|atrasados|atrasada|atrasadas|obrigação|obrigacoes|obrigações|título|titulo|títulos|titulos|parcela|parcelas|parcelamento|parcelamentos|recebimento|recebimentos|pagamento|pagamentos|cobrança|cobranca|cobranças|cobrancas|caixa|saldo|saldos|extrato|extratos|movimentação|movimentacao|movimentações|movimentacoes|lucro|margem|rentabilidade|relatório|relatorio|relatórios|relatorios|resumo|resumos|indicador|indicadores|desempenho|ranking|gráfico|grafico|gráficos|graficos|exportar|exportação|exportacao|excel|pdf|prescrição|prescricao|receita médica|receita medica|prontuário|prontuario|anamnese|exame|exames|whatsapp|lembrete|lembretes|confirmação|confirmacao|confirmar|reagendar|cancelar|follow[- ]?up|followup|configuração|configuracao|configurações|configuracoes|memed|estoque|produto|produtos|meta|metas|vendas|compras|evolução clínica|evolucao clinica|compromisso|compromissos|horário|horario|horários|horarios|disponibilidade|agenda livre|horário livre|horario livre)\b/i
-const CODE_REQUEST_PATTERN = /\b(?:python|javascript|typescript|sql|html|css|programa(?:r|ção|cao)?|script|c[oó]digo[- ]?fonte|fun[cç][aã]o\s+em)\b/i
+const CODE_REQUEST_PATTERN = /\b(?:python|javascript|typescript|sql|html|css|c[oó]digo[- ]?fonte)\b/i
 const GREETING_ONLY_PATTERN = /^(?:(?:oi|olá|ola)(?:\s+(?:[ií]ris|coruja|assistente|copiloto|cfo))?|bom dia|boa tarde|boa noite|tudo bem|tudo certo|como você está|como voce esta|obrigad[oa]|valeu|até logo|ate logo|tchau|agradeço|agradeco)(?:\s*,?\s*(?:tudo bem|tudo certo|como você está|como voce esta))?[\s,!.?]*$/i
 
-/** Define o limite de atuação antes de qualquer chamada ao modelo ou tool. */
-export function classifyAssistantRequest(question = '') {
+/**
+ * Triagem antes do modelo. Só barra o que é claramente programação: exigir
+ * palavras da plataforma recusava "verifique", "sim" e "quem me deve?". O resto
+ * do escopo é decidido pelo modelo, que lê o histórico (ver buildSystemPrompt).
+ */
+export function classifyAssistantRequest(question = '', history = []) {
   const text = String(question || '').replace(/\s+/g, ' ').trim()
   if (!text) return 'out_of_scope'
-  if (GREETING_ONLY_PATTERN.test(text)) return 'greeting'
+  // No meio da conversa, "tudo certo" responde ao que a Íris perguntou.
+  const isReply = history.some(item => item?.role === 'assistant') && /^tudo (?:bem|certo)[\s,!.]*$/i.test(text)
+  if (GREETING_ONLY_PATTERN.test(text) && !isReply) return 'greeting'
   if (CODE_REQUEST_PATTERN.test(text)) return 'out_of_scope'
-  if (PLATFORM_SCOPE_PATTERN.test(text)) return 'platform'
-  return 'out_of_scope'
+  return 'platform'
 }
 
 export function sanitizeConversationTitle(value) {
@@ -461,6 +465,7 @@ export function sanitizeAssistantAnswer(value) {
   return String(value || '')
     .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\b/gi, '[referência interna]')
     .replace(/(^|\n)(\s*(?:[-*•]\s*)?)([A-F])\)\s*[0-9a-f]{6,}(?=\s*$)/gim, '$1$2$3) opção $3')
+    .replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, '$3/$2/$1')
 }
 
 // Uma resposta curta como "A" é uma escolha da lista imediatamente anterior,

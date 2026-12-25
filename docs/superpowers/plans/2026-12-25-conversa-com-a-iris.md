@@ -20,3 +20,8 @@
 
 ## Testes
 `irisActionSummary` (unidade); `ai-agenda-actions`, `ai-visualizations`, `role-access`, `onboarding-show` (tela).
+
+## Entender linguagem livre (25/12/2026)
+**Causa:** `classifyAssistantRequest` exigia uma palavra da plataforma; “verifique” recebia a recusa pronta sem chegar à IA.
+**Agora:** só programação é barrada antes. O modelo decide o resto lendo o histórico. Um “sim” digitado nunca grava: prepara de novo e pede o botão.
+**Teste:** `irisConversationFlow` (rota inteira, com a IA simulada).

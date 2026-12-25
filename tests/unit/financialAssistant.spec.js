@@ -37,7 +37,18 @@ test('guardrails permitem saudações, reconhecem o escopo da plataforma e recus
   expect(classifyAssistantRequest('Mostre o pipeline de oportunidades do CRM')).toBe('platform')
   expect(classifyAssistantRequest('Faça um gráfico da rentabilidade deste mês')).toBe('platform')
   expect(classifyAssistantRequest('Faça uma função em Python que determina se um número é par')).toBe('out_of_scope')
-  expect(classifyAssistantRequest('Qual é a capital da França?')).toBe('out_of_scope')
+})
+
+test('linguagem livre e respostas curtas chegam à IA em vez de cair na recusa pronta', () => {
+  for (const text of ['verifique', 'sim', 'pode', 'isso aí', 'e a próxima?', 'quem tá me devendo?', 'quanto entrou hj', 'como tá amanhã?', 'qual a programação de amanhã?', 'Mostre os recebíveis da Ana']) {
+    expect(classifyAssistantRequest(text), text).toBe('platform')
+  }
+  expect(classifyAssistantRequest('tudo certo')).toBe('greeting')
+  expect(classifyAssistantRequest('tudo certo', [{ role:'assistant', content:'Posso seguir com esses dados?' }])).toBe('platform')
+})
+
+test('datas da resposta saem no formato brasileiro', () => {
+  expect(sanitizeAssistantAnswer('De 2026-12-21 a 2026-12-27')).toBe('De 21/12/2026 a 27/12/2026')
 })
 
 function fakeSupabase(initial) {
