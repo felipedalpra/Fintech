@@ -128,3 +128,37 @@ test('emite, vê a receita na própria tela e só envia pelo WhatsApp depois de 
   await expect.poll(() => messages.length).toBe(1)
   expect(messages[0]).toMatchObject({ patientId:'patient-1', whatsappNumberId:'n1', type:'document', mediaMime:'application/pdf' })
 })
+
+test('as opções de assinatura da Memed abrem inteiras na tela, mesmo quando o módulo pede mais altura', async ({ page }) => {
+  // Janela de notebook. O script da Memed estica o elemento para a altura do
+  // conteúdo; a janela de assinatura fica no centro do iframe.
+  await page.setViewportSize({ width:1470, height:725 })
+  const json = body => ({ status:200, contentType:'application/json', body:JSON.stringify(body) })
+  await page.addInitScript(() => window.localStorage.setItem('surgimetrics_onboarded', 'true'))
+  await page.route('**/api/**', route => {
+    const mode = route.request().method() === 'POST' ? route.request().postDataJSON()?.mode : ''
+    if (mode === 'token') return route.fulfill(json({ token:'t' }))
+    if (mode === 'status') return route.fulfill(json({ integration:{ available:true, environment:'homologacao', scriptUrl:'/memed-e2e.js' }, linked:true }))
+    return route.fulfill(json({ profile:{} }))
+  })
+  await page.route('**/memed-frame-e2e.html', route => route.fulfill({ status:200, contentType:'text/html', body:`<body style="margin:0"><div id="scroller" style="height:100vh;overflow:auto"><div style="height:1500px">Receita</div><button>Fim da receita</button></div><div role="dialog" aria-label="Assinatura Digital" style="position:fixed;top:50%;left:50%;width:500px;height:480px;transform:translate(-50%,-50%);background:#fff;border:1px solid">birdID</div></body>` }))
+  await page.route('**/memed-e2e.js', route => route.fulfill({ status:200, contentType:'application/javascript', body:`window.MdHub={event:{add:()=>{}},command:{send:async()=>true},module:{show:async()=>{const c=document.getElementById('memed-prescricao');const f=document.createElement('iframe');f.src='/memed-frame-e2e.html';f.title='Memed';f.style.cssText='width:100%;height:100%;border:0;display:block';c.appendChild(f);c.style.height='1600px'}}};window.MdSinapsePrescricao={event:{add:(n,f)=>{if(n==='core:moduleInit')setTimeout(()=>f({name:'plataforma.prescricao'}),0)}}};` }))
+  await page.route('**/rest/v1/**', route => route.fulfill(json([])))
+  await page.route('**/rest/v1/rpc/**', route => route.fulfill(json(true)))
+  await page.route('**/rest/v1/patients*', route => route.fulfill(json([{ id:'patient-1', full_name:'Ana Memed E2E', cpf:'12345678909', date_of_birth:'1990-04-10', phone:'51999990000', email:'ana@e2e.test', active:true }])))
+
+  await page.goto('/app/clinical-patients')
+  await page.getByRole('button', { name:/Ana Memed E2E/ }).click()
+  await page.getByRole('navigation', { name:'Ficha clínica do paciente' }).getByRole('button', { name:'Exames e receitas', exact:true }).click()
+  await page.getByTestId('clinical-open-memed').click()
+
+  const memed = page.frameLocator('#memed-prescricao iframe')
+  await expect(memed.getByRole('dialog', { name:'Assinatura Digital' })).toBeInViewport({ ratio:1 })
+  const host = await page.locator('#memed-host').boundingBox()
+  const frame = await page.locator('#memed-prescricao').boundingBox()
+  expect(Math.round(frame.height)).toBeLessThanOrEqual(Math.round(host.height))
+  expect(host.y + host.height).toBeLessThanOrEqual(726)
+  // O restante da receita continua alcançável pela rolagem da própria Memed.
+  await memed.locator('#scroller').evaluate(element => element.scrollTo(0, element.scrollHeight))
+  await expect(memed.getByRole('button', { name:'Fim da receita' })).toBeInViewport({ ratio:1 })
+})
