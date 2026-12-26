@@ -225,6 +225,42 @@ export async function clearMetaDataCache(supabase, ownerId) {
   }
 }
 
+// Público dos anúncios (idade e gênero, onde apareceram, estado), consultado na hora e sem gravar.
+// Fica fora do sync de propósito: se a Meta recusar um recorte, os números da tela não são afetados.
+const AUDIENCE_BREAKDOWNS = { age:'age,gender', platform:'publisher_platform', region:'region' }
+
+export async function fetchMetaAudience(supabase, ownerId, { since, until }) {
+  const version = process.env.META_GRAPH_VERSION
+  if (!version) return { connected:false }
+  const { data: conn, error } = await supabase.from('meta_connections')
+    .select('ad_account_id, access_token_encrypted').eq('user_id', ownerId)
+    .in('status', ['conectado', 'expirando']).maybeSingle()
+  if (error) throw error
+  const token = conn?.access_token_encrypted ? decryptPayload(conn.access_token_encrypted)?.userToken : null
+  if (!token || !conn.ad_account_id) return { connected:false }
+  const acct = String(conn.ad_account_id).startsWith('act_') ? conn.ad_account_id : `act_${conn.ad_account_id}`
+  const keys = Object.keys(AUDIENCE_BREAKDOWNS)
+  const results = await Promise.allSettled(keys.map(key => graphGetAll(version, token, `${acct}/insights`, {
+    time_range:JSON.stringify({ since, until }), fields:'spend,impressions,clicks,actions', breakdowns:AUDIENCE_BREAKDOWNS[key],
+  }, 3)))
+  const audience = { connected:true }
+  results.forEach((result, index) => {
+    if (result.status === 'rejected') console.error('meta audience error:', keys[index], ownerId, result.reason?.message)
+    audience[keys[index]] = result.status === 'fulfilled' ? parseAudienceRows(result.value) : null
+  })
+  return audience
+}
+
+export function parseAudienceRows(rows = []) {
+  return rows.map(row => ({
+    ...(row.age ? { age:row.age, gender:row.gender || 'unknown' } : {}),
+    ...(row.publisher_platform ? { publisher_platform:row.publisher_platform } : {}),
+    ...(row.region ? { region:row.region } : {}),
+    spend:num(row.spend), impressions:num(row.impressions), clicks:num(row.clicks), leads:pickLeads(row.actions),
+    actions:Array.isArray(row.actions) ? row.actions : null,
+  }))
+}
+
 // O registro nunca pode derrubar o sync: uma falha ao gravar histórico não vale perder a coleta.
 async function startSyncRun(supabase, userId, trigger) {
   try {

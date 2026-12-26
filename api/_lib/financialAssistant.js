@@ -7,6 +7,9 @@ import { reverseReceivableInstallment } from '../../src/lib/receivablePaymentRev
 import { surgeryFromRow, consultationFromRow } from '../../src/lib/financeStoreRows.js'
 import { calendarEventConflicts } from '../../src/lib/clinicalCalendar.js'
 import { buildAgendaEvents } from '../../src/lib/crmAgenda.js'
+import { groupAds, objectiveLabel, adStatusLabel, totalAds } from '../../src/lib/adsResults.js'
+import { compareMetric, previousPeriod } from '../../src/lib/metaComparison.js'
+import { fetchAllRows } from '../../src/lib/fetchAllRows.js'
 import { providerAvailable, whatsappProvider } from './whatsappProvider.js'
 import { sendManualWhatsAppReminder } from './whatsappAutomations.js'
 
@@ -43,6 +46,15 @@ export const FINANCIAL_ASSISTANT_TOOLS = [
       limit:{ type:'integer', minimum:1, maximum:50, description:'Máximo de linhas ou itens.' },
     },
     ['report_type', 'start_date', 'end_date', 'limit'],
+  ),
+  tool(
+    'get_ads_performance',
+    'Consulta os anúncios do Meta (Facebook e Instagram) da clínica: investimento, contatos (conversas iniciadas + cadastros em formulário), custo por contato, cliques e taxas, com o período anterior de mesma duração para comparar. Use para qualquer pergunta sobre anúncios, campanhas, criativos, tráfego pago, Instagram/Facebook Ads ou verba de divulgação.',
+    {
+      ...dateRangeProperties(),
+      level:{ type:'string', enum:['campaign', 'adset', 'ad'], description:'campaign = campanhas, adset = conjuntos de anúncios, ad = anúncios individuais.' },
+    },
+    ['start_date', 'end_date', 'level'],
   ),
   tool(
     'get_financial_summary',
@@ -818,6 +830,58 @@ export function executeReadyReport(rawArgs, financialData, agendaData, currentDa
     .sort((a, b) => b.count - a.count)
     .slice(0, limit)
   return { ...base, title:'Funil comercial', description:'Oportunidades abertas agrupadas por etapa do CRM, com quantidade e valor estimado.', columns:[{ key:'stage', label:'Etapa' }, { key:'count', label:'Oportunidades' }, { key:'estimatedValue', label:'Valor estimado', unit:'currency' }], rows, recordCount:opportunities.length, methodology:'Oportunidades não arquivadas agrupadas pela etapa atual do CRM; o valor estimado é a soma do campo value de cada oportunidade.' }
+}
+
+const ADS_LEVELS = { campaign:['meta_campaigns', 'campaign_id', 'campaign_id,name,status,objective'], adset:['meta_adsets', 'adset_id', 'adset_id,name,status'], ad:['meta_ads', 'ad_id', 'ad_id,name,status'] }
+const ADS_ROW_LIMIT = 25
+
+// As linhas chegam só com o que a RLS da clínica libera, e as contas são as mesmas da tela.
+export async function executeAdsTool(supabase, rawArgs) {
+  const range = validateRange(rawArgs?.start_date, rawArgs?.end_date)
+  const level = ADS_LEVELS[rawArgs?.level] ? rawArgs.level : 'campaign'
+  const [table, idColumn, columns] = ADS_LEVELS[level]
+  const before = previousPeriod(range.startDate, range.endDate)
+  const insights = (from, to) => fetchAllRows(() => supabase.from('meta_insights')
+    .select('ref_id,campaign_id,date,spend,impressions,clicks,leads,actions').eq('level', level).gte('date', from).lte('date', to).order('date').order('ref_id'))
+  const [current, previous, names, connection] = await Promise.all([
+    insights(range.startDate, range.endDate), insights(before.start, before.end), supabase.from(table).select(columns),
+    supabase.from('meta_connections').select('status').maybeSingle(),
+  ])
+  if (current.error || previous.error || names.error || connection.error) throw new AssistantError(503, 'ADS_DATA_UNAVAILABLE', 'Não foi possível consultar os anúncios da clínica.')
+  return summarizeAds({ current:current.data || [], previous:previous.data || [], names:names.data || [], idColumn, level, range, before, connected:Boolean(connection.data) })
+}
+
+export function summarizeAds({ current, previous, names, idColumn, level, range, before, connected }) {
+  const byId = new Map(names.map(row => [row[idColumn], row]))
+  const oldById = new Map(groupAds(previous).map(row => [row.ref_id, row]))
+  const shape = row => ({
+    spend:money(row.spend), contacts:row.contacts, conversations:row.conversations, formLeads:row.leads,
+    costPerContact:row.costPerContact == null ? null : money(row.costPerContact),
+    impressions:row.impressions, clicks:row.clicks, clickRatePercent:row.ctr == null ? null : money(row.ctr), costPerClick:row.cpc == null ? null : money(row.cpc),
+  })
+  const change = (now, old) => Object.fromEntries(['spend', 'contacts', 'costPerContact', 'clicks'].map(key => {
+    const { pct } = compareMetric(key, now[key], old?.[key])
+    return [key, pct == null ? null : money(pct)]
+  }))
+  const rows = groupAds(current).sort((a, b) => b.spend - a.spend)
+  const totals = totalAds(current)
+  const oldTotals = totalAds(previous)
+  const missing = totals.missingDetail
+  return {
+    period:{ start:range.startDate, end:range.endDate, label:periodLabel(range) }, previousPeriod:before, level, metaConnected:connected,
+    totals:shape(totals), previousTotals:previous.length ? shape(oldTotals) : null, changePercent:previous.length ? change(totals, oldTotals) : null,
+    items:rows.slice(0, ADS_ROW_LIMIT).map(row => {
+      const info = byId.get(row.ref_id)
+      return { name:info?.name || 'Sem nome', status:adStatusLabel(info?.status), objective:objectiveLabel(info?.objective), ...shape(row), changePercent:oldById.has(row.ref_id) ? change(row, oldById.get(row.ref_id)) : null }
+    }),
+    omittedItems:Math.max(0, rows.length - ADS_ROW_LIMIT),
+    warnings:[
+      ...(!connected ? ['A clínica não tem conta do Meta conectada. Um administrador conecta em Configurações, Meta Ads.'] : []),
+      ...(missing ? [`Em ${missing} registro(s) do período a Meta não detalhou as conversas; os contatos podem ser maiores.`] : []),
+    ],
+    recordCount:rows.length,
+    calculation:'Contatos = conversas iniciadas + cadastros em formulário. Custo por contato = investimento ÷ contatos.',
+  }
 }
 
 export function isAgendaToolName(name) { return AGENDA_TOOL_NAMES.has(name) }

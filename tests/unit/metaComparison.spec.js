@@ -47,48 +47,39 @@ test('variação ínfima é tratada como estável, sem seta', () => {
   expect(compareMetric('leads', 100.01, 100).good).toBeNull()
 })
 
-const campanha = (ref_id, extra) => ({ ref_id, name:`C ${ref_id}`, spend:1000, leads:10, cpl:100, ctr:1, ...extra })
-
-test('aponta o menor CPL e o melhor CTR com o número que sustenta', () => {
-  const achados = buildFindings({ current:[
-    campanha('a', { cpl:50, leads:20, ctr:0.8 }),
-    campanha('b', { cpl:150, leads:5, ctr:3.2 }),
-  ] })
-  const cpl = achados.find(item => item.kind === 'melhor_cpl')
-  const ctr = achados.find(item => item.kind === 'melhor_ctr')
-  expect(cpl.ref_id).toBe('a')
-  expect(cpl.value).toBe(50)
-  expect(ctr.ref_id).toBe('b')
-  expect(ctr.value).toBe(3.2)
+test('custo indefinido não vira "caiu 100%"', () => {
+  expect(compareMetric('costPerContact', null, 40)).toEqual({ pct:null, direction:'flat', good:null })
 })
 
-test('campanha sem lead nenhum NÃO é eleita a de melhor CPL', () => {
-  // Gastar e não gerar lead daria CPL indefinido; tratar como 0 a colocaria em primeiro lugar.
+const campanha = (ref_id, extra) => ({ ref_id, name:`C ${ref_id}`, spend:1000, contacts:10, costPerContact:100, ctr:1, ...extra })
+
+test('aponta o contato mais barato e a maior taxa de cliques com o número que sustenta', () => {
   const achados = buildFindings({ current:[
-    campanha('zerada', { cpl:null, leads:0 }),
-    campanha('boa', { cpl:80, leads:12 }),
+    campanha('a', { costPerContact:50, contacts:20, ctr:0.8 }),
+    campanha('b', { costPerContact:150, contacts:5, ctr:3.2 }),
   ] })
-  expect(achados.find(item => item.kind === 'melhor_cpl').ref_id).toBe('boa')
+  expect(achados.find(item => item.kind === 'melhor_custo')).toMatchObject({ ref_id:'a', value:50, only:false })
+  expect(achados.find(item => item.kind === 'melhor_ctr')).toMatchObject({ ref_id:'b', value:3.2 })
 })
 
-test('gasto sem resultado vira achado acionável', () => {
-  const achados = buildFindings({ current:[campanha('x', { leads:0, cpl:null, spend:800 })] })
-  const sem = achados.find(item => item.kind === 'sem_resultado')
-  expect(sem.tone).toBe('bad')
-  expect(sem.value).toBe(800)
+test('campanha sem contato NÃO é eleita a mais barata e vira alerta', () => {
+  const achados = buildFindings({ current:[campanha('zerada', { costPerContact:null, contacts:0, spend:800 }), campanha('boa')] })
+  expect(achados.find(item => item.kind === 'melhor_custo').ref_id).toBe('boa')
+  expect(achados[0]).toMatchObject({ kind:'sem_resultado', tone:'bad', ref_id:'zerada', value:800 })
+})
+
+test('sem o detalhe das conversas não se afirma que não houve contato', () => {
+  expect(buildFindings({ current:[campanha('antiga', { contacts:0, costPerContact:null, missingDetail:3 })] })).toEqual([])
 })
 
 test('alta de custo só é declarada quando existe período anterior de verdade', () => {
-  const current = [campanha('a', { cpl:150 })]
-  // Sem anterior: nada a declarar.
-  expect(buildFindings({ current }).some(item => item.kind === 'cpl_subindo')).toBe(false)
-  // Com anterior e alta acima do limite: declara, com o percentual.
-  const achados = buildFindings({ current, previous:[campanha('a', { cpl:100 })] })
-  const alta = achados.find(item => item.kind === 'cpl_subindo')
+  const current = [campanha('a', { costPerContact:150 })]
+  expect(buildFindings({ current }).some(item => item.kind === 'custo_subindo')).toBe(false)
+  const alta = buildFindings({ current, previous:[campanha('a', { costPerContact:100 })] }).find(item => item.kind === 'custo_subindo')
   expect(Math.round(alta.pct)).toBe(50)
 })
 
-test('campanha com gasto irrelevante não polui as análises', () => {
+test('campanha com gasto irrelevante não polui as leituras', () => {
   expect(buildFindings({ current:[campanha('centavos', { spend:0.4 })] })).toEqual([])
   expect(buildFindings({ current:[] })).toEqual([])
 })

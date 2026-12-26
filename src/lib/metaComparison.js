@@ -7,7 +7,7 @@
 // 2. Em métrica de CUSTO (CPL, CPC, CPM) a queda é boa. Quem lê o painel precisa saber se a
 //    seta verde significa "subiu" ou "melhorou", então a direção vem junto do número.
 
-export const LOWER_IS_BETTER = new Set(['cpl', 'cpc', 'cpm', 'costPerResult'])
+export const LOWER_IS_BETTER = new Set(['cpl', 'cpc', 'cpm', 'costPerResult', 'costPerContact'])
 
 // Período imediatamente anterior, de mesma duração e sem sobrepor o atual.
 export function previousPeriod(startISO, endISO) {
@@ -25,7 +25,8 @@ export function previousPeriod(startISO, endISO) {
 export function compareMetric(key, current, previous) {
   const atual = Number(current)
   const anterior = Number(previous)
-  if (!Number.isFinite(atual) || !Number.isFinite(anterior) || anterior === 0) {
+  // null viraria 0 e um custo indefinido apareceria como "caiu 100%".
+  if (current == null || previous == null || !Number.isFinite(atual) || !Number.isFinite(anterior) || anterior === 0) {
     return { pct: null, direction: 'flat', good: null }
   }
   const pct = ((atual - anterior) / Math.abs(anterior)) * 100
@@ -37,50 +38,34 @@ export function compareMetric(key, current, previous) {
 
 function metricOf(row, key) {
   const value = row?.[key]
-  return Number.isFinite(Number(value)) ? Number(value) : null
+  return value != null && Number.isFinite(Number(value)) ? Number(value) : null
 }
 
 // Leituras automáticas, por regra — sem IA. Cada achado traz o número que o sustenta, porque
-// uma frase de análise sem o dado ao lado não é verificável por quem lê.
+// uma frase de análise sem o dado ao lado não é verificável por quem lê. O que pede ação vem antes.
 export function buildFindings({ current = [], previous = [], minSpend = 1 } = {}) {
-  const achados = []
   const relevantes = current.filter(row => Number(row.spend || 0) >= minSpend)
-  if (relevantes.length === 0) return achados
-
+  if (relevantes.length === 0) return []
+  const alertas = []
+  const destaques = []
   const porAnterior = new Map(previous.map(row => [row.ref_id, row]))
+  const achado = (kind, tone, row, metric, extra) => ({ kind, tone, ref_id:row.ref_id, name:row.name, metric, value:row[metric], ...extra })
 
-  const melhorCPL = relevantes
-    .filter(row => metricOf(row, 'cpl') != null && Number(row.leads || 0) > 0)
-    .sort((a, b) => a.cpl - b.cpl)[0]
-  if (melhorCPL) {
-    achados.push({ kind: 'melhor_cpl', tone: 'good', ref_id: melhorCPL.ref_id, name: melhorCPL.name,
-      metric: 'cpl', value: melhorCPL.cpl, text: 'Menor custo por lead do período' })
+  // Investimento sem nenhum contato é o achado mais acionável. Linha antiga, sem o detalhe das
+  // conversas, não entra: não dá para afirmar que não houve contato.
+  for (const row of [...relevantes].sort((a, b) => b.spend - a.spend)) {
+    if (!row.contacts && !row.missingDetail) alertas.push(achado('sem_resultado', 'bad', row, 'spend'))
   }
-
-  const melhorCTR = [...relevantes].sort((a, b) => Number(b.ctr || 0) - Number(a.ctr || 0))[0]
-  if (melhorCTR && Number(melhorCTR.ctr || 0) > 0) {
-    achados.push({ kind: 'melhor_ctr', tone: 'good', ref_id: melhorCTR.ref_id, name: melhorCTR.name,
-      metric: 'ctr', value: melhorCTR.ctr, text: 'Maior taxa de cliques' })
-  }
-
   // Custo subindo: só com base anterior real. Sem ela, não há "aumento" a declarar.
   for (const row of relevantes) {
-    const anterior = porAnterior.get(row.ref_id)
-    if (!anterior) continue
-    const cmp = compareMetric('cpl', metricOf(row, 'cpl'), metricOf(anterior, 'cpl'))
-    if (cmp.pct != null && cmp.pct >= 20) {
-      achados.push({ kind: 'cpl_subindo', tone: 'bad', ref_id: row.ref_id, name: row.name,
-        metric: 'cpl', value: row.cpl, pct: cmp.pct, text: 'Custo por lead subiu em relação ao período anterior' })
-    }
+    const cmp = compareMetric('costPerContact', metricOf(row, 'costPerContact'), metricOf(porAnterior.get(row.ref_id), 'costPerContact'))
+    if (cmp.pct != null && cmp.pct >= 20) alertas.push(achado('custo_subindo', 'bad', row, 'costPerContact', { pct:cmp.pct }))
   }
 
-  // Gasto sem nenhum resultado é o achado mais acionável do painel.
-  for (const row of relevantes) {
-    if (Number(row.leads || 0) === 0 && Number(row.spend || 0) > 0) {
-      achados.push({ kind: 'sem_resultado', tone: 'bad', ref_id: row.ref_id, name: row.name,
-        metric: 'spend', value: row.spend, text: 'Investiu no período e não registrou nenhum lead' })
-    }
-  }
-
-  return achados
+  const comContato = relevantes.filter(row => row.contacts > 0).sort((a, b) => a.costPerContact - b.costPerContact)
+  if (comContato[0]) destaques.push(achado('melhor_custo', 'good', comContato[0], 'costPerContact', { contacts:comContato[0].contacts, only:comContato.length === 1 }))
+  const melhorCTR = [...relevantes].sort((a, b) => Number(b.ctr || 0) - Number(a.ctr || 0))[0]
+  // Com uma campanha só, "a maior taxa" não compara nada.
+  if (relevantes.length > 1 && Number(melhorCTR.ctr || 0) > 0) destaques.push(achado('melhor_ctr', 'good', melhorCTR, 'ctr'))
+  return [...alertas.slice(0, 2), ...destaques, ...alertas.slice(2)]
 }

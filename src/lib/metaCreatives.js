@@ -1,22 +1,14 @@
 // Biblioteca de criativos: funções puras que montam, filtram e ordenam os cards.
 //
+import { groupAds } from './adsResults.js'
+
 // Regra que atravessa o arquivo: AUSENTE ≠ ZERO. Um anúncio sem insight no período não
 // "gastou R$ 0" — a Meta simplesmente não trouxe número para ele. Zerar transformaria
 // desconhecido em afirmação, e é assim que um relatório mente sem ninguém perceber.
 
-function div(a, b) { return b > 0 ? a / b : null }
-
 /** Agrega os insights diários por anúncio e junta nome de campanha/conjunto. */
 export function buildCreativeCards(ads, insights, campaignNames = {}, adsetNames = {}) {
-  const porAd = new Map()
-  for (const r of insights ?? []) {
-    const cur = porAd.get(r.ref_id) ?? { spend: 0, impressions: 0, clicks: 0, leads: 0 }
-    cur.spend += Number(r.spend) || 0
-    cur.impressions += Number(r.impressions) || 0
-    cur.clicks += Number(r.clicks) || 0
-    cur.leads += Number(r.leads) || 0
-    porAd.set(r.ref_id, cur)
-  }
+  const porAd = new Map(groupAds(insights).map(row => [row.ref_id, row]))
   return (ads ?? []).map(a => {
     const m = porAd.get(a.ad_id)
     const base = {
@@ -33,12 +25,11 @@ export function buildCreativeCards(ads, insights, campaignNames = {}, adsetNames
       title_text: a.title_text ?? null,
       object_story_id: a.object_story_id ?? null,
     }
-    if (!m) return { ...base, hasData: false, spend: null, impressions: null, clicks: null, leads: null, ctr: null, cpc: null }
+    if (!m) return { ...base, hasData:false, spend:null, impressions:null, clicks:null, leads:null, conversations:null, contacts:null, ctr:null, cpc:null, costPerContact:null }
     return {
-      ...base, hasData: true,
-      spend: m.spend, impressions: m.impressions, clicks: m.clicks, leads: m.leads,
-      ctr: div(m.clicks, m.impressions) === null ? null : div(m.clicks, m.impressions) * 100,
-      cpc: div(m.spend, m.clicks),
+      ...base, hasData:true,
+      spend:m.spend, impressions:m.impressions, clicks:m.clicks, leads:m.leads, conversations:m.conversations,
+      contacts:m.contacts, ctr:m.ctr, cpc:m.cpc, costPerContact:m.costPerContact,
     }
   })
 }

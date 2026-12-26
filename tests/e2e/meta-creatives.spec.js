@@ -29,7 +29,7 @@ async function mock(page, { ads = ADS, insights = INSIGHTS, adsError = false } =
     }
     let body = []
     if (path.endsWith('/meta_ads')) body = ads
-    if (path.endsWith('/meta_insights')) body = insights
+    if (path.endsWith('/meta_insights')) body = insights.map(row => ({ ...row, actions:[] }))
     if (path.endsWith('/meta_campaigns')) body = [{ campaign_id:'C1', name:'Campanha Rino' }, { campaign_id:'C2', name:'Campanha Mama' }]
     if (path.endsWith('/meta_adsets')) body = [{ adset_id:'AS1', name:'Conjunto A' }]
     if (path.endsWith('/meta_connections')) body = { status:'conectado', ad_account_id:'act_777', updated_at:new Date().toISOString() }
@@ -53,7 +53,7 @@ test('a aba lista um card por anúncio, com campanha, situação e métricas', a
   await expect(a1.getByText('Ativo', { exact:true })).toBeVisible()
   await expect(a1.getByText('R$ 400,00')).toBeVisible()   // soma do período
   await expect(a1.getByText('2,08%')).toBeVisible()        // CTR = 250/12000
-  await expect(a1.getByText('R$ 1,60')).toBeVisible()      // CPC = 400/250
+  await expect(a1.getByText('R$ 33,33')).toBeVisible()     // por contato = 400/12
 })
 
 test('anúncio sem entrega no período avisa, em vez de mostrar zero', async ({ page }) => {
@@ -102,13 +102,13 @@ test('ordenação por investimento e CPC mantém o indisponível no fim', async 
   // Padrão: investimento decrescente.
   expect((await nomes())[0]).toContain('Rino — vídeo')
 
-  await page.getByTestId('creatives-sort-spend').click() // vira crescente
+  await page.getByTestId('creatives-sort').selectOption('spend:asc')
   const asc = await nomes()
   expect(asc[0]).toContain('Mama')
   // Sem número não é "o mais barato": vai para o fim nas duas direções.
   expect(asc[2]).toContain('imagem estática')
 
-  await page.getByTestId('creatives-sort-cpc').click()
+  await page.getByTestId('creatives-sort').selectOption('cpc:asc')
   const porCpc = await nomes()
   expect(porCpc[2]).toContain('imagem estática')
 })
@@ -162,8 +162,7 @@ test('anúncio sem texto no painel explica a ausência, em vez de ficar em branc
   await expect(page.getByTestId('creative-drawer').getByText('não devolveu o texto', { exact:false })).toBeVisible()
 })
 
-test('a aba Desempenho continua intacta ao lado da nova aba', async ({ page }) => {
-  // A fase 1 não pode ser afetada por esta entrega.
+test('voltar para Resultados mantém os números', async ({ page }) => {
   await mock(page)
   await abrirCriativos(page)
   await page.getByTestId('subtab-desempenho').click()

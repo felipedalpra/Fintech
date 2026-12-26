@@ -77,7 +77,9 @@ function DataTable({ data, columns }) {
 function formatChartValue(value, unit) {
   const numeric = Number(value || 0)
   if (unit === 'percent') return `${numeric.toFixed(1).replace('.', ',')}%`
-  return new Intl.NumberFormat('pt-BR', { style:'currency', currency:'BRL', maximumFractionDigits:0 }).format(numeric)
+  // Valor pequeno (custo por contato) perde o sentido sem os centavos.
+  const digits = Math.abs(numeric) < 100 && !Number.isInteger(numeric) ? 2 : 0
+  return new Intl.NumberFormat('pt-BR', { style:'currency', currency:'BRL', minimumFractionDigits:digits, maximumFractionDigits:digits }).format(numeric)
 }
 
 function formatTableValue(value, unit) {

@@ -96,6 +96,8 @@ export function buildFinancialContext(brain) {
 export function answerFinancialQuestion(question, brain) {
   const q = normalize(question)
   const lines = []
+  // Sem isto, "meta" de Meta Ads caía na resposta local de metas da clínica.
+  if (hasAny(q, ['anuncio', 'anúncio', 'campanha', 'criativo', 'meta ads', 'trafego pago'])) return 'Não consegui consultar os anúncios agora. Os números continuam na tela de Anúncios; tente a pergunta de novo em instantes.'
   const asksProfit = hasAny(q, ['lucro', 'lucrei', 'lucratividade', 'margem'])
   const asksMonth = hasAny(q, ['mes', 'mensal', 'esse mes', 'este mes', 'no mes'])
   const asksForecast = hasAny(q, ['previs', 'proximo', 'proxima', 'amanha', 'amanhã', 'futuro'])
