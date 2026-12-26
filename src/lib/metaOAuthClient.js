@@ -33,3 +33,5 @@ export const selectMetaAssets = ({ pageId, adAccountId }) => request('meta-selec
 export const disconnectMeta = () => request('meta-disconnect', { method:'POST' })
 // Sync sob demanda pra um período arbitrário (cron/conexão só cobrem os últimos 90 dias).
 export const syncMetaRange = ({ since, until }) => request('meta-sync-range', { method:'POST', body:{ since, until } })
+// Idade, gênero, estado e onde os anúncios apareceram: consulta direta, nada fica gravado.
+export const fetchMetaAudience = ({ since, until }) => request(`meta-audience&since=${since}&until=${until}`)

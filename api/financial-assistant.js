@@ -7,6 +7,7 @@ import {
   consumeAssistantQuota,
   createAssistantConversation,
   deleteAssistantConversation,
+  executeAdsTool,
   executeAgendaTool,
   executeAgendaAction,
   executeReadyReport,
@@ -32,7 +33,6 @@ import {
   classifyAssistantRequest,
   sanitizeAssistantAnswer,
 } from './_lib/financialAssistant.js'
-import { deriveMetrics } from './_lib/metaInsights.js'
 
 const OPENAI_URL = 'https://api.openai.com/v1/responses'
 const MAX_TOOL_ROUNDS = 5
@@ -52,8 +52,6 @@ export default async function handler(req, res) {
     return res.status(405).json({ error:'Method not allowed', code:'METHOD_NOT_ALLOWED' })
   }
 
-  // Meta Ads: leitura por IA das campanhas (aba Análises). Fluxo isolado do CFO conversacional.
-  if (req.body?.mode === 'meta-analysis') return handleMetaAnalysis(req, res)
   if (req.body?.action === 'execute-agenda-action') {
     try {
       if (req.body?.confirmed !== true) {
@@ -139,7 +137,7 @@ export default async function handler(req, res) {
     if (requestScope !== 'platform') {
       const answer = requestScope === 'greeting'
         ? buildGreetingAnswer(question)
-        : 'Posso ajudar apenas com informações e ações da SurgiMetrics. Posso consultar agenda, pacientes, CRM, financeiro, relatórios, prescrições, WhatsApp e configurações.'
+        : 'Posso ajudar apenas com informações e ações da SurgiMetrics. Posso consultar agenda, pacientes, CRM, financeiro, relatórios, prescrições, WhatsApp, anúncios e configurações.'
       const mode = requestScope === 'greeting' ? 'greeting' : 'scope_refused'
       await logAssistantAudit(supabase, auth.user.id, {
         event_type:requestScope === 'greeting' ? 'greeting' : 'scope_refused',
@@ -195,7 +193,9 @@ export default async function handler(req, res) {
         const isReadyReport = call.name === 'get_ready_report'
         const isAgendaTool = isAgendaToolName(call.name)
         let result
-        if (isReadyReport) {
+        if (call.name === 'get_ads_performance') {
+          result = await executeAdsTool(supabase, args)
+        } else if (isReadyReport) {
           if (!dataPromise) dataPromise = fetchFinancialData(supabase, auth.user.id)
           if (!agendaDataPromise) agendaDataPromise = fetchAgendaData(supabase, auth.user.id)
           result = executeReadyReport(args, await dataPromise, await agendaDataPromise, saoPauloDate())
@@ -350,152 +350,6 @@ async function handleConversationGet(req, res) {
   }
 }
 
-// ---- Meta Ads: análise por IA das campanhas (aba Análises) ----
-const META_PERIOD_LABEL = { month:'Este mês', '30d':'Últimos 30 dias', quarter:'Trimestre' }
-
-// todayIso injetável pra teste determinístico (segue o padrão de metaConnectionStatusAfterSync
-// em api/_lib/metaInsights.js, que também aceita `now` em vez de ler o relógio direto).
-function metaRangeSince(period, todayIso) {
-  const until = new Date(`${todayIso}T00:00:00Z`)
-  if (period === 'month') return new Date(Date.UTC(until.getUTCFullYear(), until.getUTCMonth(), 1)).toISOString().slice(0, 10)
-  const days = period === 'quarter' ? 89 : 29
-  return new Date(until.getTime() - days * 86400000).toISOString().slice(0, 10)
-}
-
-// Período personalizado chega como string "custom:YYYY-MM-DD:YYYY-MM-DD" — o cache
-// meta_analyses só tem UNIQUE(user_id, period), sem colunas since/until; codificar o
-// intervalo direto no texto evita migration e mantém cada combinação de datas com seu
-// próprio cache (period='custom' sozinho colidiria entre intervalos diferentes).
-const CUSTOM_PERIOD_RE = /^custom:(\d{4}-\d{2}-\d{2}):(\d{4}-\d{2}-\d{2})$/
-const MAX_ANALYSIS_RANGE_DAYS = 400
-
-// Pura e testável: normaliza o period pedido pra { key, since, until, label }, ou null se
-// inválido (chamador cai pro padrão 'month' nesse caso, igual ao comportamento anterior).
-export function parseMetaAnalysisPeriod(period, todayIso) {
-  if (period === 'month' || period === '30d' || period === 'quarter') {
-    return { key: period, since: metaRangeSince(period, todayIso), until: todayIso, label: META_PERIOD_LABEL[period] }
-  }
-  const m = CUSTOM_PERIOD_RE.exec(String(period || ''))
-  if (!m) return null
-  const [, since, until] = m
-  if (since > until || until > todayIso) return null
-  const spanDays = Math.round((new Date(`${until}T00:00:00Z`) - new Date(`${since}T00:00:00Z`)) / 86400000)
-  if (spanDays > MAX_ANALYSIS_RANGE_DAYS) return null
-  return { key: period, since, until, label: `Personalizado (${since} a ${until})` }
-}
-
-function round2(n) { return Math.round(Number(n || 0) * 100) / 100 }
-
-async function handleMetaAnalysis(req, res) {
-  const startedAt = Date.now()
-  const requestId = crypto.randomUUID()
-  try {
-    const auth = await authenticateFinancialRequest(req)
-    const supabase = auth.supabase
-    const todayIso = new Date().toISOString().slice(0, 10)
-    const parsedPeriod = parseMetaAnalysisPeriod(req.body?.period, todayIso) || parseMetaAnalysisPeriod('month', todayIso)
-    const period = parsedPeriod.key
-
-    const apiKey = process.env.OPENAI_API_KEY
-    if (!apiKey) throw new AssistantError(503, 'AI_NOT_CONFIGURED', 'Assistente não configurado.')
-
-    const { since, until } = parsedPeriod
-    // RLS garante que só vêm os insights da clínica do usuário.
-    const [insRes, campRes] = await Promise.all([
-      supabase.from('meta_insights').select('user_id, ref_id, spend, impressions, clicks, leads').eq('level', 'campaign').gte('date', since).lte('date', until),
-      supabase.from('meta_campaigns').select('campaign_id, name, status'),
-    ])
-    if (insRes.error) throw new AssistantError(500, 'META_READ_ERROR', insRes.error.message)
-    const rows = insRes.data || []
-    // Sem dados → não consome cota de IA nem chama a OpenAI.
-    if (!rows.length) return res.status(200).json({ empty: true, period, requestId })
-
-    await consumeAssistantQuota(supabase, parseDailyLimit(process.env.AI_ASSISTANT_DAILY_LIMIT))
-    const model = (process.env.OPENAI_MODEL || 'gpt-5.2').trim()
-    const ownerId = rows[0].user_id
-    const nameMap = {}
-    for (const c of campRes.data || []) nameMap[c.campaign_id] = { name: c.name, status: c.status }
-
-    // Agrega por campanha (métricas aditivas) + derivadas.
-    const byId = new Map()
-    for (const r of rows) {
-      const cur = byId.get(r.ref_id) || { ref_id: r.ref_id, spend: 0, impressions: 0, clicks: 0, leads: 0 }
-      cur.spend += Number(r.spend || 0); cur.impressions += Number(r.impressions || 0)
-      cur.clicks += Number(r.clicks || 0); cur.leads += Number(r.leads || 0)
-      byId.set(r.ref_id, cur)
-    }
-    const campaigns = [...byId.values()].map(c => {
-      const d = deriveMetrics(c)
-      const meta = nameMap[c.ref_id] || {}
-      return {
-        nome: meta.name || c.ref_id, status: meta.status || '—',
-        gasto: round2(c.spend), impressoes: c.impressions, cliques: c.clicks,
-        // CPL só faz sentido com leads > 0; com gasto e 0 leads é "sem retorno" (cpl null).
-        ctr_pct: round2(d.ctr), cpc: round2(d.cpc), leads: c.leads, cpl: c.leads > 0 ? round2(d.cpl) : null,
-      }
-    })
-
-    const input = [
-      { role: 'system', content: buildMetaAnalysisPrompt(parsedPeriod.label) },
-      { role: 'user', content: JSON.stringify({ periodo: parsedPeriod.label, campanhas: campaigns }) },
-    ]
-    const response = await callOpenAI(apiKey, { model, input, max_output_tokens: 700 }, startedAt + REQUEST_TIMEOUT_MS)
-    const text = extractResponseText(response)
-    if (!text) throw new AssistantError(502, 'EMPTY_AI_RESPONSE', 'A IA não gerou análise.')
-    const payload = { items: parseAnalysisItems(text), campaignsCount: campaigns.length }
-
-    // Cacheia via service role (meta_analyses é somente-escrita-no-servidor).
-    try {
-      const admin = createClient(process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY)
-      const { error:cacheError } = await admin.from('meta_analyses').upsert(
-        { user_id: ownerId, period, generated_at: new Date().toISOString(), model, payload },
-        { onConflict: 'user_id,period' },
-      )
-      // O cliente Supabase devolve erros no resultado; ele não lança automaticamente. Sem esta
-      // verificação o cache podia falhar e o servidor registrava a análise como persistida.
-      if (cacheError) throw cacheError
-    } catch (cacheErr) {
-      console.error('meta analysis cache error:', cacheErr?.message)
-    }
-
-    return res.status(200).json({ period, model, generatedAt: new Date().toISOString(), ...payload, requestId })
-  } catch (error) {
-    const n = error instanceof AssistantError ? error : new AssistantError(500, 'META_ANALYSIS_ERROR', 'Não foi possível gerar a análise agora.')
-    return res.status(n.status).json({ error: n.message, code: n.code, requestId })
-  }
-}
-
-function buildMetaAnalysisPrompt(periodLabel) {
-  return [
-    'Você é um gestor de tráfego sênior analisando os anúncios do Meta (Facebook/Instagram) de uma clínica de cirurgia plástica.',
-    `Receberá, em JSON, as métricas das campanhas do período "${periodLabel}" (gasto, impressões, cliques, CTR, CPC, leads, CPL).`,
-    'Analise SOMENTE esses números — não invente dados, não cite valores fora do JSON, não fale de receita ou financeiro.',
-    'Responda em português do Brasil com 3 a 5 recomendações curtas e acionáveis.',
-    'Retorne APENAS um array JSON, sem texto fora dele. Cada item: {"tipo":"escalar|pausar|ajustar|destaque","titulo":"...","detalhe":"..."}.',
-    'titulo = a campanha e a ação em poucas palavras; detalhe = 1 frase com o porquê, citando a métrica que justifica.',
-    'cpl=null significa que a campanha gastou e NÃO gerou leads (sem retorno) — nunca trate isso como "melhor CPL"; é candidata a pausar/ajustar.',
-    'Priorize: melhor CPL entre as com leads (escalar), CPL muito acima da média ou campanha sem retorno (pausar/ajustar), melhor CTR (destaque).',
-  ].join(' ')
-}
-
-// Extrai o array de recomendações do texto do modelo; fallback = item único com o texto cru.
-function parseAnalysisItems(text) {
-  try {
-    const start = text.indexOf('[')
-    const end = text.lastIndexOf(']')
-    if (start >= 0 && end > start) {
-      const arr = JSON.parse(text.slice(start, end + 1))
-      if (Array.isArray(arr)) {
-        const clean = arr
-          .filter(i => i && (i.titulo || i.detalhe))
-          .map(i => ({ tipo: String(i.tipo || 'destaque'), titulo: String(i.titulo || ''), detalhe: String(i.detalhe || '') }))
-        if (clean.length) return clean
-      }
-    }
-  } catch { /* cai no fallback */ }
-  return [{ tipo: 'destaque', titulo: 'Análise', detalhe: String(text).trim() }]
-}
-
 async function callOpenAI(apiKey, body, deadline) {
   const remaining = deadline - Date.now()
   if (remaining <= 0) throw new AssistantError(504, 'AI_TIMEOUT', 'O assistente demorou mais que o esperado.')
@@ -531,7 +385,7 @@ function buildSystemPrompt(currentDate) {
   return [
     'Você é a Íris, assistente do SurgiMetrics, plataforma de gestão para clínicas e cirurgiões plásticos.',
     'Responda sempre em português do Brasil, com linguagem natural, direta e objetiva.',
-    'Seu escopo é exclusivamente a operação da SurgiMetrics: agenda, pacientes, CRM, financeiro, relatórios, prescrições, WhatsApp, tarefas e configurações da clínica.',
+    'Seu escopo é exclusivamente a operação da SurgiMetrics: agenda, pacientes, CRM, financeiro, relatórios, prescrições, WhatsApp, anúncios do Meta, tarefas e configurações da clínica.',
     'Não responda como assistente geral, não escreva código, não resolva exercícios de programação e não desenvolva assuntos sem relação clara com a plataforma. Quando a pergunta estiver fora desse escopo, responda apenas que pode ajudar com a SurgiMetrics e cite brevemente os módulos disponíveis.',
     'Saudações, agradecimentos e despedidas breves são permitidos e devem receber uma resposta natural, sem ferramentas.',
     `A data atual no fuso America/Sao_Paulo é ${currentDate}.`,
@@ -556,6 +410,7 @@ function buildSystemPrompt(currentDate) {
     'Diferencie rigorosamente caixa atual/realizado de saldo projetado: para perguntas como “qual é meu caixa hoje?” use cashBalance (saldo realizado acumulado até a data); cashFlow é apenas o movimento do período; projectedBalance é uma projeção que soma recebíveis e subtrai contas a pagar e nunca deve ser chamada apenas de caixa.',
     'Para simulações, use exclusivamente as ferramentas de simulação, mostre o cenário-base, as premissas, o resultado e diferencie estimativa de fato observado.',
     'Para recomendações, use a ferramenta de recomendações e ordene as ações por prioridade, impacto financeiro estimado, evidência e próximo passo.',
+    'Para perguntas sobre anúncios, campanhas, criativos, tráfego pago ou verba no Facebook e Instagram, use get_ads_performance. Chame de contato a soma de conversas iniciadas e cadastros, e explique taxas em palavras simples, sem siglas. Ao recomendar onde investir, pausar ou ajustar, cite a campanha pelo nome e o número que sustenta; com poucos contatos (menos de 10) ou poucos dias, diga que ainda é cedo para concluir. Custo por contato nulo significa que não houve contato, nunca que foi barato. Você não altera campanhas: a mudança é feita no Gerenciador de Anúncios. Não relacione anúncio com receita ou cirurgia, porque esses dados não têm vínculo confirmado. Se a conta do Meta não estiver conectada, diga isso.',
     'Para perguntas sobre agenda, use as ferramentas de agenda e informe sempre as datas e horários encontrados.',
     'Para confirmar uma consulta ou cirurgia, consulte o compromisso, mostre paciente, data, horário e tipo e prepare confirm_appointment; só marque como confirmado depois da confirmação explícita do usuário. Para lembrete, prepare send_appointment_reminder com a mensagem final e o canal, mostre o texto completo e só envie depois da confirmação explícita. Nesta etapa, o envio é pelo WhatsApp conectado da clínica.',
     'Para o CRM, use get_crm_opportunities para localizar a oportunidade antes de mover etapa ou criar follow-up. Toda movimentação e criação deve ser preparada e confirmada explicitamente; nunca invente uma oportunidade nem uma etapa.',
@@ -574,7 +429,7 @@ function buildGreetingAnswer(question = '') {
   const text = String(question).toLocaleLowerCase('pt-BR')
   if (/obrigad|valeu|agrade/.test(text)) return 'Por nada! Quando precisar, posso ajudar com a operação da SurgiMetrics.'
   if (/tchau|até logo|ate logo/.test(text)) return 'Até logo! Quando precisar, estarei aqui para ajudar na SurgiMetrics.'
-  return 'Olá! Posso ajudar com agenda, pacientes, CRM, financeiro, relatórios, prescrições, WhatsApp e configurações da SurgiMetrics.'
+  return 'Olá! Posso ajudar com agenda, pacientes, CRM, financeiro, relatórios, prescrições, WhatsApp, anúncios e configurações da SurgiMetrics.'
 }
 
 function removeDuplicatedCurrentQuestion(history, question) {
@@ -620,6 +475,14 @@ function buildEvidenceVisualizations(toolName, result) {
       data:rows.slice(0, 20).map(row => ({ ...row, label:row.name || row.stage || row.source || row.title || 'Item' })),
       report:result,
       metrics:numericKey ? [{ key:numericKey, label:columns.find(column => column.key === numericKey)?.label || numericKey }] : undefined,
+    }]
+  }
+  if (toolName === 'get_ads_performance' && Array.isArray(result.items) && result.items.length) {
+    return [{
+      type:'table',
+      title:{ campaign:'Campanhas', adset:'Conjuntos de anúncios', ad:'Anúncios' }[result.level],
+      columns:[{ key:'label', label:'Nome' }, { key:'spend', label:'Investimento', unit:'currency' }, { key:'contacts', label:'Contatos' }, { key:'costPerContact', label:'Por contato', unit:'currency' }],
+      data:result.items.slice(0, 10).map(item => ({ label:item.name, spend:item.spend, contacts:item.contacts, costPerContact:item.costPerContact })),
     }]
   }
   if (toolName === 'get_financial_summary') {
@@ -735,6 +598,7 @@ function buildEvidenceVisualizations(toolName, result) {
 
 function evidenceLabel(toolName) {
   return {
+    get_ads_performance:'Anúncios do Meta',
     get_financial_summary:'Resumo financeiro',
     compare_financial_periods:'Comparação de períodos',
     get_expense_breakdown:'Despesas por categoria',

@@ -56,7 +56,7 @@ import {
   resolveMetaConnectionSelection,
   revokeMetaToken,
 } from './_lib/metaOAuth.js'
-import { clearMetaDataCache, shouldClearMetaCache, syncMetaInsights, validateMetaSyncRange } from './_lib/metaInsights.js'
+import { clearMetaDataCache, fetchMetaAudience, shouldClearMetaCache, syncMetaInsights, validateMetaSyncRange } from './_lib/metaInsights.js'
 import { enforceRateLimit, rateLimitResponse, recordSecurityEvent } from './_lib/securityControls.js'
 import { runWhatsAppAutomations, todayInBRT } from './_lib/whatsappAutomations.js'
 
@@ -685,6 +685,7 @@ export default async function handler(req, res) {
   if (action === 'meta-select') return handleMetaSelect(req, res)
   if (action === 'meta-disconnect') return handleMetaDisconnect(req, res)
   if (action === 'meta-sync-range') return handleMetaSyncRange(req, res)
+  if (action === 'meta-audience') return handleMetaAudience(req, res)
   return res.status(400).json({ error: 'Ação inválida.' })
 }
 
@@ -1566,6 +1567,24 @@ async function handleMetaSyncRange(req, res) {
     return res.status(502).json({ error: detail || 'Falha ao consultar o Meta para esse período.' })
   }
   return res.status(200).json({ ok: true, since, until })
+}
+
+async function handleMetaAudience(req, res) {
+  if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' })
+  const auth = await authenticatedUser(req)
+  if (auth.error) return res.status(auth.error.status).json({ error: auth.error.message })
+  // Mesmo recorte da tela de Anúncios: administração e gestão.
+  if (!await resolveWhatsAppManager(auth.supabase, auth.user, auth.ownerId)) return res.status(403).json({ error: 'Sem acesso aos anúncios.' })
+  const since = String(req.query.since || '')
+  const until = String(req.query.until || '')
+  const validation = validateMetaSyncRange(since, until, new Date().toISOString().slice(0, 10))
+  if (!validation.ok) return res.status(400).json({ error: validation.error })
+  try {
+    return res.status(200).json(await fetchMetaAudience(auth.supabase, auth.ownerId, { since, until }))
+  } catch (error) {
+    console.error('meta audience error:', auth.ownerId, error?.message)
+    return res.status(502).json({ error: 'Não foi possível consultar o público no Meta.' })
+  }
 }
 
 // ---- Meta Ads: webhook de Lead Ads (leadgen) → cria oportunidade no pipeline ----

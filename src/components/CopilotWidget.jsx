@@ -45,6 +45,7 @@ export function CopilotWidget({ data, onAgendaChanged }) {
   const [copiedMessageId, setCopiedMessageId] = useState('')
   const [feedbackBusyId, setFeedbackBusyId] = useState('')
   const [actionBusyId, setActionBusyId] = useState('')
+  const [pendingQuestion, setPendingQuestion] = useState('')
   const [auditEvents, setAuditEvents] = useState([])
   const [loadingAudit, setLoadingAudit] = useState(false)
   const threadRef = useRef(null)
@@ -82,9 +83,10 @@ export function CopilotWidget({ data, onAgendaChanged }) {
     finally { setLoaded(true); setLoadingConversations(false) }
   }
 
-  // Pedido de fora do chat (apresentação guiada): sempre abre, nunca fecha.
+  // Pedido de fora do chat (apresentação guiada, tela de Anúncios): sempre abre, nunca fecha.
+  // Com `detail.question`, a pergunta já segue em uma conversa nova.
   useEffect(() => {
-    const openFromShow = () => { setOpen(true); loadConversations() }
+    const openFromShow = event => { setOpen(true); loadConversations(); if (event.detail?.question) setPendingQuestion(event.detail.question) }
     const closeFromShow = () => setOpen(false)
     window.addEventListener('surgimetrics:open-copilot', openFromShow)
     window.addEventListener('surgimetrics:close-copilot', closeFromShow)
@@ -153,19 +155,20 @@ export function CopilotWidget({ data, onAgendaChanged }) {
     finally { setLoadingAudit(false) }
   }
 
-  const send = async presetQuestion => {
+  const send = async (presetQuestion, { fresh = false } = {}) => {
     const question = (presetQuestion || input).trim()
-    if (!question || sending || restoring) return
+    if (!question || sending || (restoring && !fresh)) return
     setNotice('')
-    let conversationId = activeConversationId
+    if (fresh) { activeRef.current = ''; setActiveConversationId(''); setRestoring(false); setView('chat') }
+    let conversationId = fresh ? '' : activeConversationId
     if (!conversationId) {
       try {
         const created = await createFinancialConversation(); conversationId = created.conversation.id
         setActiveConversationId(conversationId); setConversations(current => sortConversations([created.conversation, ...current]))
       } catch { /* uma resposta local ainda pode ser exibida */ }
     }
-    const history = messages
-    setMessages(current => [...current, { role:'user', content:question }]); setInput(''); setSending(true)
+    const history = fresh ? [INITIAL_MESSAGE] : messages
+    setMessages([...history, { role:'user', content:question }]); if (!fresh) setInput(''); setSending(true)
     try {
       const result = await queryFinancialAssistant({ question, brain, history, conversationId })
       const localMessageId = createLocalMessageId()
@@ -173,6 +176,13 @@ export function CopilotWidget({ data, onAgendaChanged }) {
       if (result.conversation) replaceConversation(result.conversation)
     } finally { setSending(false) }
   }
+
+  // Espera o contexto (`brain`) existir: ele só é montado com a conversa aberta.
+  useEffect(() => {
+    if (!pendingQuestion || !brain || sending) return
+    setPendingQuestion('')
+    send(pendingQuestion, { fresh:true })
+  }, [pendingQuestion, brain, sending])
 
   const confirmAgendaAction = async message => {
     const action = message.meta?.pendingAction
