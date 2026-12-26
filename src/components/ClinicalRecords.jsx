@@ -5,7 +5,7 @@ import { Btn } from './UI.jsx'
 import { ClinicalAnamnesis } from './ClinicalAnamnesis.jsx'
 import { ClinicalDocuments } from './ClinicalDocuments.jsx'
 import { ClinicalIntake } from './ClinicalIntake.jsx'
-import { ClinicalAssets } from './ClinicalAssets.jsx'
+import { ClinicalAssets, signedClinicalAssetUrl } from './ClinicalAssets.jsx'
 import { ClinicalTreatmentPlan } from './ClinicalTreatmentPlan.jsx'
 import { ClinicalProtocols } from './ClinicalProtocols.jsx'
 import { ClinicalIcon } from './ClinicalIcons.jsx'
@@ -53,6 +53,8 @@ import './ClinicalRevamp.css'
 import './ClinicalConsultationWorkspace.css'
 import { ClinicalConsultationWorkspace } from './ClinicalConsultationWorkspace.jsx'
 import { ClinicalEncounterDraftTool } from './ClinicalEncounterDraftTool.jsx'
+import { ClinicalIrisBriefing } from './ClinicalIrisBriefing.jsx'
+import './ClinicalBrand.css'
 
 const CLINICAL_MODULE_ROUTES = {
   today:'clinical-records',
@@ -70,7 +72,7 @@ const CLINICAL_TABS = [
   { id:'summary', label:'Anamnese' },
   { id:'intake', label:'Pré-anamnese e termos' },
   { id:'prescriptions', label:'Exames e receitas' },
-  { id:'files', label:'Fotos e documentos' },
+  { id:'files', label:'Fotos e anexos' },
   { id:'treatment', label:'Plano e retorno' },
 ]
 
@@ -107,13 +109,6 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
   const [secureProfileStatus, setSecureProfileStatus] = useState('loading')
   const [workspaceSources, setWorkspaceSources] = useState(emptyClinicalWorkspaceSources)
   const [workspaceStatus, setWorkspaceStatus] = useState('loading')
-  // A ficha do paciente nao assina mais documento nenhum sozinha: ela so leva
-  // para a central de assinatura (Clinico -> Documentos), que ja sabe abrir o
-  // documento certo. Cada rota do modulo clinico monta um ClinicalRecords
-  // novo (ver FinanceWorkspace.jsx) — estado local nao sobrevive a navegacao
-  // entre "today"/"documents"/etc, por isso o id vem da URL (?sign=...), nao
-  // de um setState chamado antes de navegar.
-  const [autoOpenSignatureId, setAutoOpenSignatureId] = useState(() => new URLSearchParams(location.search).get('sign') || '')
   const openNewEncounter = new URLSearchParams(location.search).get('new') === '1'
   // Identificação profissional do documento.
   //
@@ -138,13 +133,6 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
     patients,
     data,
   }), [workspaceSources, patients, data])
-  // Status de assinatura por PDF anexado, pronto do mesmo index que a central
-  // (Clinico -> Documentos) usa. A ficha de Fotos e documentos so le daqui —
-  // ela nao assina mais nada sozinha, so mostra o selo e leva pra central.
-  const assetSignatureByAssetId = useMemo(() => Object.fromEntries(
-    workspaceIndex.documents.filter(item => item.document_type === 'attached_pdf').map(item => [item.assetId, item]),
-  ), [workspaceIndex])
-
   useEffect(() => {
     setModuleView(initialView)
     setSelected(null)
@@ -353,6 +341,12 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
     setWorkspaceStatus('ready')
   }
 
+  // Dados completados na hora de prescrever valem para a ficha toda.
+  const mergePatient = useCallback(saved => {
+    setPatients(current => current.map(item => item.id === saved.id ? { ...item, ...saved } : item))
+    setSelected(current => current?.id === saved.id ? { ...current, ...saved } : current)
+  }, [])
+
   function selectPatient(patient, initialTab = 'overview', options = {}) {
     setModuleView('patient')
     setClinicalAccessStatus('auditing')
@@ -444,14 +438,6 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
       return
     }
     selectPatient(patient, destination === 'treatment' ? 'treatment' : 'prescriptions', { protocolApplication:application })
-  }
-
-  function goToSignatureCenter(documentId) {
-    // navigateModule('documents') remontaria este componente do zero (rota
-    // diferente -> elemento ClinicalRecords diferente), então um setState
-    // chamado antes da navegação nunca chegaria ao lado de lá. O id viaja na
-    // própria URL para sobreviver à troca de instância.
-    navigate(`/app/${CLINICAL_MODULE_ROUTES.documents}?sign=${encodeURIComponent(documentId)}`)
   }
 
   function openAppointment(item) {
@@ -552,23 +538,24 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
       return <ClinicalAnamnesis patientId={selected.id} ownerId={ownerId} author={author} legacyProfile={clinicalProfile} initialDraft={anamnesisDraft} onDraftConsumed={() => setAnamnesisDraft(null)} encounterId={encounter?.id} onEncounterSource={linkEncounterSource} />
     }
     if (tool.id === 'record') return <MedicalRecord patientId={selected.id} userId={ownerId} actorId={user?.id} author={author} encounterId={encounter?.id} onEncounterSource={linkEncounterSource} />
-    if (tool.id === 'prescription' || tool.id === 'exams') return <ClinicalDocuments key={`${selected.id}-${tool.id}`} patient={selected} ownerId={ownerId} viewerId={user?.id} author={author} profile={secureProfile} profileLoading={secureProfileStatus === 'loading' || secureProfileStatus === 'syncing' || Boolean(identitySyncError)} clinicName={clinicName} canPrescribe={canIssueClinicalPrescription(role, { clinicalAccess })} initialDocumentType={tool.id === 'exams' ? 'exam_request' : documentDraftType} onInitialDocumentTypeConsumed={() => setDocumentDraftType('')} initialProtocolApplication={protocolApplication?.destination === 'exams' || protocolApplication?.destination === 'prescription' ? protocolApplication : null} onProtocolApplicationConsumed={() => setProtocolApplication(null)} onDocumentCreated={loadWorkspaceIndex} onOpenSignatureCenter={goToSignatureCenter} encounterId={encounter?.id} onEncounterSource={linkEncounterSource} />
+    if (tool.id === 'prescription') return <ClinicalDocuments key={`${selected.id}-${tool.id}`} patient={selected} ownerId={ownerId} viewerId={user?.id} author={author} profile={secureProfile} profileLoading={secureProfileStatus === 'loading' || secureProfileStatus === 'syncing' || Boolean(identitySyncError)} clinicName={clinicName} canPrescribe={canIssueClinicalPrescription(role, { clinicalAccess })} clinicalProfile={clinicalProfile} profileStatus={profileStatus} onPatientSaved={mergePatient} initialDocumentType={documentDraftType} onInitialDocumentTypeConsumed={() => setDocumentDraftType('')} initialProtocolApplication={protocolApplication?.destination === 'exams' || protocolApplication?.destination === 'prescription' ? protocolApplication : null} onProtocolApplicationConsumed={() => setProtocolApplication(null)} onDocumentCreated={loadWorkspaceIndex} encounterId={encounter?.id} onEncounterSource={linkEncounterSource} />
     if (tool.id === 'treatment') return <ClinicalTreatmentPlan patient={selected} ownerId={ownerId} data={data} setData={setData} initialProtocolApplication={protocolApplication?.destination === 'treatment' ? protocolApplication : null} onProtocolApplicationConsumed={() => setProtocolApplication(null)} encounterId={encounter?.id} onEncounterSource={linkEncounterSource} />
     if (tool.id === 'timeline') return <ClinicalPatientTimeline timeline={selectedTimeline} unavailableSources={workspaceSources.unavailableSources} loading={workspaceStatus === 'loading'} onRefresh={loadWorkspaceIndex} />
-    if (tool.id === 'files') return <ClinicalAssets patient={selected} ownerId={ownerId} viewerId={user?.id} initialAction={assetDraftAction} onInitialActionConsumed={() => setAssetDraftAction('')} onAssetsChanged={loadWorkspaceIndex} assetSignatures={assetSignatureByAssetId} onOpenSignatureCenter={goToSignatureCenter} />
+    if (tool.id === 'files') return <ClinicalAssets patient={selected} ownerId={ownerId} viewerId={user?.id} initialAction={assetDraftAction} onInitialActionConsumed={() => setAssetDraftAction('')} onAssetsChanged={loadWorkspaceIndex} />
     return null
   }
 
   return (
     <div className="clinical-workspace" data-testid="clinical-records-page" style={themeVars}>
-      <div className="clinical-toolbar">
+      {(moduleView === 'patient' || moduleView === 'today') && <div className="clinical-toolbar">
+        {moduleView === 'patient' && <button type="button" className="ficha-back" onClick={() => navigateModule('patients')}><ClinicalIcon name="back" size={18} />Pacientes</button>}
         <div className="clinical-patient-search" ref={searchWrapRef}>
           <span aria-hidden="true" className="clinical-search-icon">⌕</span>
           <input
             value={search}
             onChange={event => { setSearch(event.target.value); setSearchOpen(true) }}
             onFocus={() => setSearchOpen(true)}
-            placeholder="Buscar paciente por nome, tipo ou status"
+            placeholder={selected ? 'Trocar de paciente' : 'Buscar paciente'}
             aria-label="Buscar paciente"
           />
           {searchOpen && (
@@ -585,8 +572,7 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
           )}
         </div>
 
-        <div className="clinical-toolbar-context"><span>{selected ? 'Ficha aberta' : 'Área clínica'}</span><strong>{selected?.full_name || 'Atendimentos'}</strong></div>
-      </div>
+      </div>}
 
       {error && <div className="clinical-alert" role="alert">{error}</div>}
       {identitySyncError && <div className="clinical-alert" role="alert">{identitySyncError}</div>}
@@ -600,10 +586,10 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
       </>}
       {moduleView === 'patients' && <ClinicalPatientsView index={workspaceIndex} loading={loading || workspaceStatus === 'loading'} unavailableSources={workspaceSources.unavailableSources} onOpenPatient={selectPatient} onRefresh={() => { loadPatients(); loadWorkspaceIndex() }} />}
       {moduleView === 'pending' && <ClinicalPendingView index={workspaceIndex} loading={workspaceStatus === 'loading'} unavailableSources={workspaceSources.unavailableSources} onOpenPatient={selectPatient} onRefresh={loadWorkspaceIndex} />}
-      {moduleView === 'documents' && <ClinicalDocumentsCenter index={workspaceIndex} patients={patients} clinicName={clinicName} viewerId={user?.id} loading={workspaceStatus === 'loading'} unavailableSources={workspaceSources.unavailableSources} canPrescribe={canIssueClinicalPrescription(role, { clinicalAccess })} onCreateDocument={(patient, documentType) => selectPatient(patient, 'prescriptions', { documentType })} onAttachDocument={patient => selectPatient(patient, 'files', { assetAction:'upload-document' })} onOpenPatient={selectPatient} onRefresh={loadWorkspaceIndex} autoOpenDocumentId={autoOpenSignatureId} onAutoOpenDocumentConsumed={() => { setAutoOpenSignatureId(''); if (location.search) navigate(location.pathname, { replace:true }) }} />}
+      {moduleView === 'documents' && <ClinicalDocumentsCenter index={workspaceIndex} patients={patients} ownerId={ownerId} loadAssetUrl={signedClinicalAssetUrl} loading={workspaceStatus === 'loading'} unavailableSources={workspaceSources.unavailableSources} canPrescribe={canIssueClinicalPrescription(role, { clinicalAccess })} onCreateDocument={(patient, documentType) => selectPatient(patient, 'prescriptions', { documentType })} onAttachDocument={patient => selectPatient(patient, 'files', { assetAction:'upload-document' })} onOpenPatient={selectPatient} onRefresh={loadWorkspaceIndex} />}
       {moduleView === 'patient' && selected && (
         <div className="clinical-patient-workspace">
-          <PatientHeader patient={selected} profile={clinicalProfile} profileStatus={profileStatus} appointments={selectedAppointments} clinicName={clinicName} onOpenTab={openClinicalTab} onStartConsultation={() => enterConsultationWorkspace()} onStartPrescription={() => { openClinicalTab('prescriptions'); setDocumentDraftType('simple_prescription') }} consultationWorkspace={consultationWorkspace} />
+          <PatientHeader patient={selected} tab={showConsultationWorkspace ? '' : tab} canPrescribe={canIssueClinicalPrescription(role, { clinicalAccess })} profile={clinicalProfile} profileStatus={profileStatus} appointments={selectedAppointments} clinicName={clinicName} onOpenTab={openClinicalTab} onStartConsultation={() => enterConsultationWorkspace()} onStartPrescription={() => { openClinicalTab('prescriptions'); setDocumentDraftType('simple_prescription') }} />
           {clinicalAccessStatus === 'auditing' && <div className="clinical-loading">Abrindo ficha com auditoria…</div>}
           {clinicalAccessStatus === 'error' && <ClinicalOpenError onRetry={() => setOpenAttempt(value => value + 1)} />}
           {clinicalAccessStatus === 'ready' && (
@@ -651,13 +637,13 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
                 if (location.search) navigate(location.pathname, { replace:true })
               }}
               renderTool={renderConsultationTool}
-              renderHistory={() => <div className="clinical-history-items">{selectedTimeline.slice(0, 5).map(item => <div key={item.id || `${item.date}-${item.label}`}><strong>{item.label}</strong><small>{item.date || 'Sem data'}</small></div>)}</div>}
+              renderHistory={() => <><ClinicalIrisBriefing compact patient={selected} index={workspaceIndex} patientIndex={selectedIndex} profile={clinicalProfile} profileStatus={profileStatus} loading={workspaceStatus === 'loading'} incomplete={Boolean(workspaceSources.unavailableSources?.length)} /><div className="clinical-history-items">{selectedTimeline.slice(0, 5).map(item => <div key={item.id}><strong>{item.title}</strong><small>{new Date(String(item.occurredAt).length === 10 ? `${item.occurredAt}T12:00:00` : item.occurredAt).toLocaleDateString('pt-BR')}</small></div>)}</div></>}
             />
           )}
           {clinicalAccessStatus === 'ready' && !showConsultationWorkspace && (
             <>
               <div className="clinical-tab-content">
-                {tab === 'overview' && <ClinicalPatientSummary profile={clinicalProfile} profileStatus={profileStatus} patientIndex={selectedIndex} timeline={selectedTimeline} workspaceLoading={workspaceStatus === 'loading'} unavailableSources={workspaceSources.unavailableSources} onOpenTab={setTab} onRefresh={loadWorkspaceIndex} />}
+                {tab === 'overview' && <ClinicalPatientSummary patient={selected} index={workspaceIndex} profile={clinicalProfile} profileStatus={profileStatus} patientIndex={selectedIndex} timeline={selectedTimeline} workspaceLoading={workspaceStatus === 'loading'} unavailableSources={workspaceSources.unavailableSources} onOpenTab={setTab} onRefresh={loadWorkspaceIndex} />}
                 {tab === 'record' && <MedicalRecord patientId={selected.id} userId={ownerId} actorId={user?.id} author={author} />}
                 {tab === 'timeline' && <ClinicalPatientTimeline timeline={selectedTimeline} unavailableSources={workspaceSources.unavailableSources} loading={workspaceStatus === 'loading'} onRefresh={loadWorkspaceIndex} />}
                 {tab === 'summary' && profileStatus === 'loading' && <div className="clinical-loading">Carregando anamnese…</div>}
@@ -693,15 +679,18 @@ export function ClinicalRecords({ data, setData, initialView = 'today' }) {
                     profileLoading={secureProfileStatus === 'loading' || secureProfileStatus === 'syncing' || Boolean(identitySyncError)}
                     clinicName={clinicName}
                     canPrescribe={canIssueClinicalPrescription(role, { clinicalAccess })}
+                    clinicalProfile={clinicalProfile}
+                    profileStatus={profileStatus}
+                    onPatientSaved={mergePatient}
                     initialDocumentType={documentDraftType}
                     onInitialDocumentTypeConsumed={() => setDocumentDraftType('')}
                     initialProtocolApplication={protocolApplication?.destination === 'exams' || protocolApplication?.destination === 'prescription' ? protocolApplication : null}
                     onProtocolApplicationConsumed={() => setProtocolApplication(null)}
                     onDocumentCreated={loadWorkspaceIndex}
-                    onOpenSignatureCenter={goToSignatureCenter}
+                   
                   />
                 )}
-                {tab === 'files' && <ClinicalAssets patient={selected} ownerId={ownerId} viewerId={user?.id} initialAction={assetDraftAction} onInitialActionConsumed={() => setAssetDraftAction('')} onAssetsChanged={loadWorkspaceIndex} assetSignatures={assetSignatureByAssetId} onOpenSignatureCenter={goToSignatureCenter} />}
+                {tab === 'files' && <ClinicalAssets patient={selected} ownerId={ownerId} viewerId={user?.id} initialAction={assetDraftAction} onInitialActionConsumed={() => setAssetDraftAction('')} onAssetsChanged={loadWorkspaceIndex} />}
                 {tab === 'treatment' && <ClinicalTreatmentPlan patient={selected} ownerId={ownerId} data={data} setData={setData} initialProtocolApplication={protocolApplication?.destination === 'treatment' ? protocolApplication : null} onProtocolApplicationConsumed={() => setProtocolApplication(null)} />}
               </div>
             </>
@@ -816,32 +805,22 @@ function normalizeWhatsappPhone(value) {
   return digits.startsWith('55') ? digits : `55${digits}`
 }
 
-function PatientHeader({ patient, profile, profileStatus, appointments, clinicName, onOpenTab, onStartConsultation, onStartPrescription }) {
+function PatientHeader({ patient, profile, profileStatus, appointments, clinicName, tab, canPrescribe, onStartConsultation, onStartPrescription }) {
   const age = patientAge(patient.date_of_birth)
-  const alertItems = [
-    profile?.allergies ? { label:`Alergias: ${profile.allergies}`, tone:'danger' } : null,
-    profile?.current_medications ? { label:`Em uso: ${profile.current_medications}`, tone:'warn' } : null,
-  ].filter(Boolean)
+  const birth = patient.date_of_birth ? `${formatDateBR(patient.date_of_birth)}${age !== null ? ` (${age} anos)` : ''}` : ''
   return (
-    <header className="clinical-patient-header">
+    <header className="ficha-head">
       <PatientAvatar patient={patient} />
-      <div className="clinical-patient-header__identity">
-        <div><h2>{patient.full_name}</h2><span>Paciente ativo</span></div>
-        <p>{buildClinicalPatientIdentity({ ...patient, date_of_birth:patient.date_of_birth ? `${formatDateBR(patient.date_of_birth)}${age !== null ? ` · ${age} anos` : ''}` : '' }).map(item => <span key={item}>{item}</span>)}</p>
+      <div className="ficha-head__who">
+        <h2>{patient.full_name}</h2>
+        <p>{buildClinicalPatientIdentity({ ...patient, date_of_birth:birth }).map(item => <span key={item}>{item}</span>)}</p>
+        {appointments[0] && <p className="ficha-head__today">Hoje às {appointments[0].time || 'horário a definir'}: {appointments[0].label}</p>}
       </div>
-      <div className="clinical-patient-header__alerts">
-        {profileStatus === 'loading' && <span className="is-muted">Verificando alertas…</span>}
-        {profileStatus === 'error' && <span className="is-warn">Alertas indisponíveis</span>}
-        {profileStatus === 'ready' && alertItems.length === 0 && <span className="is-ok">Sem alertas registrados</span>}
-        {profileStatus === 'ready' && alertItems.map(item => <span key={item.label} className={`is-${item.tone}`} title={item.label}>{item.label}</span>)}
-      </div>
-      <div className="clinical-patient-header__actions" aria-label="Ações rápidas do paciente">
+      <div className="ficha-head__actions" aria-label="Ações rápidas do paciente">
         <button type="button" className="is-primary" onClick={onStartConsultation}>Iniciar atendimento</button>
-        <button type="button" onClick={() => onOpenTab('record')}>+ Evolução</button>
-        <button type="button" className="is-primary" onClick={onStartPrescription}>Prescrever</button>
+        {canPrescribe && tab !== 'prescriptions' && <button type="button" onClick={onStartPrescription}>Prescrever</button>}
         <button
           type="button"
-          className="is-whatsapp"
           disabled={!normalizeWhatsappPhone(patient.phone)}
           title={patient.phone ? 'Abrir conversa no WhatsApp' : 'Paciente sem telefone cadastrado'}
           onClick={() => {
@@ -850,9 +829,14 @@ function PatientHeader({ patient, profile, profileStatus, appointments, clinicNa
             const message = `Olá, ${String(patient.full_name || '').split(' ')[0]}. Tudo bem? Aqui é da ${clinicName || 'clínica'}. Como podemos ajudar?`
             window.open(`https://wa.me/${phone}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer')
           }}
-        ><WhatsAppGlyph size={13} /> WhatsApp</button>
+        ><WhatsAppGlyph size={15} /> WhatsApp</button>
       </div>
-      <div className="clinical-patient-header__today"><span>Hoje</span><strong>{appointments[0]?.time || 'Sem horário'}</strong><small>{appointments[0]?.label || 'Ficha avulsa'}</small></div>
+      <div className="ficha-head__alerts">
+        {profileStatus === 'loading' && <span>Verificando alertas…</span>}
+        {profileStatus === 'error' && <span className="is-warn">Alertas indisponíveis</span>}
+        {profileStatus === 'ready' && profile?.allergies && <span className="is-danger">Alergias: {profile.allergies}</span>}
+        {profileStatus === 'ready' && profile?.current_medications && <span>Em uso: {profile.current_medications}</span>}
+      </div>
     </header>
   )
 }

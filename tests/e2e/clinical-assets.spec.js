@@ -92,7 +92,7 @@ test('envia, confirma, recarrega e arquiva foto clínica privada', async ({ page
 
   await page.goto('/app/clinical-patients')
   await page.getByRole('button', { name:/Ana Imagens/ }).click()
-  await page.getByRole('navigation', { name:'Ficha clínica do paciente' }).getByRole('button', { name:'Fotos e documentos', exact:true }).click()
+  await page.getByRole('navigation', { name:'Ficha clínica do paciente' }).getByRole('button', { name:'Fotos e anexos', exact:true }).click()
   await expect(page.getByText('Comece registrando as fotos pré-procedimento')).toBeVisible()
 
   await page.getByRole('button', { name:'+ Adicionar fotos', exact:true }).first().click()
@@ -120,7 +120,7 @@ test('envia, confirma, recarrega e arquiva foto clínica privada', async ({ page
 
   await page.reload()
   await page.getByRole('button', { name:/Ana Imagens/ }).click()
-  await page.getByRole('navigation', { name:'Ficha clínica do paciente' }).getByRole('button', { name:'Fotos e documentos', exact:true }).click()
+  await page.getByRole('navigation', { name:'Ficha clínica do paciente' }).getByRole('button', { name:'Fotos e anexos', exact:true }).click()
   await page.getByRole('button', { name:'Galeria de fotos' }).click()
   await expect(page.getByText('Abdominoplastia').first()).toBeVisible()
   await expect.poll(() => auditIds.filter(id => id === 'asset-photo').length).toBeGreaterThan(0)
@@ -169,7 +169,7 @@ test('separa fotos de antes e depois e abre a comparação em tela cheia', async
 
   await page.goto('/app/clinical-patients')
   await page.getByRole('button', { name:/Ana Imagens/ }).click()
-  await page.getByRole('navigation', { name:'Ficha clínica do paciente' }).getByRole('button', { name:'Fotos e documentos', exact:true }).click()
+  await page.getByRole('navigation', { name:'Ficha clínica do paciente' }).getByRole('button', { name:'Fotos e anexos', exact:true }).click()
 
   const beforeSelect = page.getByLabel('Foto de antes')
   const afterSelect = page.getByLabel('Foto de depois')
@@ -211,10 +211,18 @@ test('PDF anexado fica disponível sem oferecer assinatura digital', async ({ pa
 
   await page.goto('/app/clinical-patients')
   await page.getByRole('button', { name:/Ana Documento/ }).click()
-  await page.getByRole('navigation', { name:'Ficha clínica do paciente' }).getByRole('button', { name:'Fotos e documentos', exact:true }).click()
+  await page.getByRole('navigation', { name:'Ficha clínica do paciente' }).getByRole('button', { name:'Fotos e anexos', exact:true }).click()
   await page.getByRole('navigation', { name:'Seções de fotos e documentos' }).getByRole('button', { name:/Documentos/ }).click()
   await expect(page.getByText('laudo.pdf')).toBeVisible()
   // Sem provedor de assinatura ativo, a ficha não promete nem oferece assinar.
   await expect(page.getByText('Para assinar, imprima ou salve o arquivo.')).toBeVisible()
   await expect(page.getByRole('button', { name:'Assinar' })).toHaveCount(0)
+  // Abre dentro da plataforma, sem outra aba.
+  await page.route('**/rest/v1/rpc/log_clinical_asset_access*', route => route.fulfill(json(true)))
+  await page.route('**/storage/v1/object/sign/clinical-assets/**', route => route.request().method() === 'POST'
+    ? route.fulfill(json({ signedURL:'/object/sign/clinical-assets/laudo.pdf?token=e2e' }))
+    : route.fulfill({ status:200, contentType:'application/pdf', body:PDF }))
+  await page.getByRole('button', { name:'Ver documento' }).click()
+  await expect(page.getByRole('dialog', { name:'laudo.pdf' }).getByRole('link', { name:'Baixar' })).toHaveAttribute('href', /^blob:/)
+  expect(page.context().pages()).toHaveLength(1)
 })

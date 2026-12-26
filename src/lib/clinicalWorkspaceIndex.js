@@ -1,3 +1,5 @@
+import { applyMemedEvents, clinicalDocumentSignature } from './memedDocumentState.js'
+
 const asDate = value => {
   if (!value) return null
   const parsed = new Date(String(value).length === 10 ? `${value}T12:00:00` : value)
@@ -89,7 +91,15 @@ export function buildClinicalTimeline(bundle, patientId) {
   return events.sort((left, right) => timeValue(right.occurredAt) - timeValue(left.occurredAt))
 }
 
-export function buildClinicalWorkspaceIndex(bundle, referenceDate = new Date()) {
+// O PDF da Memed é o arquivo da própria receita: aparece uma vez só, na receita.
+function withoutMemedDuplicates(source) {
+  const documents = applyMemedEvents(source.documents, source.documentEvents)
+  const isPrescriptionFile = asset => asset.asset_kind === 'document' && String(asset.file_name || '').startsWith('prescricao-memed-')
+  return { ...source, documents, assets:(source.assets || []).filter(asset => !isPrescriptionFile(asset)) }
+}
+
+export function buildClinicalWorkspaceIndex(source, referenceDate = new Date()) {
+  const bundle = withoutMemedDuplicates(source)
   const patients = bundle.patients || []
   const names = patientNameMap(patients)
   const appointments = operationalAppointments(bundle.data)
@@ -223,7 +233,7 @@ export function buildClinicalWorkspaceIndex(bundle, referenceDate = new Date()) 
   const issuedDocuments = (bundle.documents || []).filter(document => document.document_type !== 'uploaded_pdf').map(document => ({
     ...document,
     patientName:names.get(document.patient_id) || document.patient_name || 'Paciente não identificado',
-    signature:{ status:document.provider === 'memed' ? 'signed' : 'manual', label:document.provider === 'memed' ? 'Assinado pela Memed' : 'Disponível para impressão' },
+    signature:clinicalDocumentSignature(document),
     destinationTab:'prescriptions',
   }))
   const uploadedDocumentsByAsset = new Map((bundle.documents || [])

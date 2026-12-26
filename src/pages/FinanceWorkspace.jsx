@@ -196,7 +196,7 @@ const TITLES = {
   ads:'Anúncios',
   tarefas:'Tarefas',
   esteiras:'Esteiras de acompanhamento',
-  'clinical-records':'Clínico',
+  'clinical-records':'Atendimentos',
   'clinical-encounters':'Atendimentos clínicos',
   'clinical-patients':'Pacientes clínicos',
   'clinical-pending':'Pendências clínicas',
@@ -237,12 +237,12 @@ const SUBTITLES = {
   ads:'Quanto a clínica investe no Instagram e no Facebook e quantos contatos isso traz.',
   tarefas:'Tarefas e follow-ups da equipe — de qualquer oportunidade ou avulsas, em Kanban ou tabela, com filtros combinados.',
   esteiras:'Trilhas de acompanhamento definidas pela clínica. Cada passo vira uma tarefa com data ancorada na cirurgia.',
-  'clinical-records':'Atendimentos clínicos com busca por paciente, retomada e acesso rápido à ficha.',
-  'clinical-encounters':'Central operacional para iniciar, retomar e revisar atendimentos sem duplicar sessões abertas.',
-  'clinical-patients':'Continuidade do cuidado, últimos atendimentos, próximos compromissos e situação de cada paciente.',
-  'clinical-pending':'Fila clínica baseada em pré-anamneses, retornos, planos, sessões e assinaturas reais.',
+  'clinical-records':'Inicie, retome e acompanhe as consultas da clínica.',
+  'clinical-encounters':'Inicie, retome e acompanhe as consultas da clínica.',
+  'clinical-patients':'Escolha um paciente para abrir a ficha.',
+  'clinical-pending':'O que precisa de atenção: pré-anamneses, retornos, planos e sessões.',
   'clinical-protocols':'Modelos versionados por procedimento para apoiar o atendimento sem automatizar condutas.',
-  'clinical-documents':'Pedidos e receitas de todos os pacientes com a situação real das assinaturas.',
+  'clinical-documents':'Consulta de tudo o que foi emitido ou anexado, de todos os pacientes.',
 }
 
 const PAGES = {
@@ -1210,12 +1210,12 @@ export function FinanceWorkspace() {
         </div>}
 
         <div className="surgi-sidebar__nav" data-testid="sub-nav" style={{ flex:1, overflowY:isMobile ? 'scroll' : (compactForShortHeight ? 'auto' : 'hidden'), padding:isMobile ? '14px 10px 18px' : (ultraCompactDesktop ? '6px' : '8px 8px 10px'), WebkitOverflowScrolling:'touch', overscrollBehavior:'contain', touchAction:'pan-y' }}>
-          {activeAreaId === 'clinico' && (
+          {activeAreaId === 'clinico' && !['clinical-records', 'clinical-encounters'].includes(page) && (
             <button
               type="button"
               data-testid="clinical-new-encounter"
               onClick={() => navigate('/app/clinical-encounters?new=1')}
-              style={{ width:'100%', display:'flex', alignItems:'center', justifyContent:'center', gap:8, margin:'2px 0 14px', padding:'11px 12px', border:0, borderRadius:10, background:C.accent, color:'#fff', fontWeight:800, fontSize:13, cursor:'pointer', fontFamily:'inherit', boxShadow:`0 7px 18px ${C.accent}33` }}
+              style={{ width:'100%', display:'flex', alignItems:'center', justifyContent:'center', gap:8, margin:'2px 0 14px', padding:'11px 12px', border:0, borderRadius:10, background:'#0F5A45', fontWeight:600, fontSize:14, cursor:'pointer', fontFamily:'inherit' }}
             >
               <span aria-hidden="true" style={{ fontSize:17, lineHeight:1 }}>＋</span>
               Novo atendimento
@@ -1322,7 +1322,7 @@ export function FinanceWorkspace() {
             )}
           </div>
         )}
-        {!isInboxPage && <div style={{ marginBottom:22 }}>
+        {!isInboxPage && <div className="surgi-page-head" style={{ marginBottom:22 }}>
           <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', gap:16, flexWrap:'wrap' }}>
             <div style={{ display:'flex', gap:14, alignItems:'flex-start' }}>
               {isMobile && <button onClick={() => setMobileNavOpen(true)} style={getIconButton()}>☰</button>}
@@ -1331,14 +1331,14 @@ export function FinanceWorkspace() {
                   <h1 style={{ margin:0, fontSize:isMobile ? 24 : 28, fontWeight:900, letterSpacing:'-0.03em', color:C.text }}>{pageTitle}</h1>
                   <SyncStatus status={saveStatus} saveError={saveError} onRetry={retrySave} lastSavedAt={lastSavedAt} />
                 </div>
-                <div style={{ fontSize:13, color:C.textDim, marginTop:4, textTransform:'capitalize' }}>{dateStr}</div>
-                <div style={{ fontSize:isMobile ? 13 : 14, color:C.textSub, marginTop:10, maxWidth:620, lineHeight:isMobile ? 1.55 : 1.5 }}>{pageSubtitle}</div>
+                <div className="surgi-page-head__extra" style={{ fontSize:13, color:C.textDim, marginTop:4, textTransform:'capitalize' }}>{dateStr}</div>
+                <div className="surgi-page-head__extra" style={{ fontSize:isMobile ? 13 : 14, color:C.textSub, marginTop:10, maxWidth:620, lineHeight:isMobile ? 1.55 : 1.5 }}>{pageSubtitle}</div>
               </div>
             </div>
             <div style={{ display:'flex', gap:8, flexWrap:'wrap', alignItems:'center' }}>
               <FeatureExportButton page={page} data={safeData} clinicName={clinicName} compact={isMobile} />
               {/* Quick search chip */}
-              <button
+              {!isClinicalPage && <button
                 onClick={() => setQuickSearchOpen(true)}
                 title="Busca rápida (Cmd+K)"
                 style={{
@@ -1354,7 +1354,7 @@ export function FinanceWorkspace() {
                 <span style={{ fontSize:13 }}>⌕</span>
                 <span>Busca</span>
                 {!isMobile && <kbd style={getKbdSmall()}>⌘K</kbd>}
-              </button>
+              </button>}
             </div>
           </div>
         </div>}

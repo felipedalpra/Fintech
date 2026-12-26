@@ -13,6 +13,7 @@ import {
 } from '../lib/clinicalAssets.js'
 import { Btn } from './UI.jsx'
 import { ClinicalIcon } from './ClinicalIcons.jsx'
+import { ClinicalDocumentViewer } from './ClinicalDocumentViewer.jsx'
 
 const ASSET_COLUMNS = 'id,user_id,patient_id,created_by,asset_kind,stage,captured_on,region,procedure_name,notes,bucket_id,object_path,file_name,expected_mime_type,expected_file_size,observed_mime_type,file_size,client_sha256,consent_acceptance_id,status,created_at,completed_at,failed_at,archived_at'
 const PHOTO_ACCEPT = 'image/jpeg,image/png,image/webp'
@@ -31,7 +32,16 @@ async function fetchClinicalAssetBundle(patientId, ownerId) {
   ])
   if (assetsResult.error) throw assetsResult.error
   if (consentsResult.error) throw consentsResult.error
-  return { assets:assetsResult.data || [], consents:consentsResult.data || [] }
+  // O PDF da Memed é o arquivo da receita e aparece em Exames e receitas.
+  const assets = (assetsResult.data || []).filter(asset => !(asset.asset_kind === 'document' && String(asset.file_name || '').startsWith('prescricao-memed-')))
+  return { assets, consents:consentsResult.data || [] }
+}
+
+// Abre um anexo pela Central de Documentos: mesma auditoria da ficha.
+export async function signedClinicalAssetUrl(assetId) {
+  const { data:asset, error } = await supabase.from('clinical_assets').select('id,bucket_id,object_path').eq('id', assetId).single()
+  if (error) throw new Error('Este anexo não está disponível.')
+  return signedAssetUrl(asset)
 }
 
 async function signedAssetUrl(asset, { audit = true } = {}) {
@@ -58,7 +68,7 @@ function fileSizeLabel(bytes) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`
 }
 
-export function ClinicalAssets({ patient, ownerId, viewerId = '', initialAction = '', onInitialActionConsumed, onAssetsChanged, assetSignatures = {}, onOpenSignatureCenter }) {
+export function ClinicalAssets({ patient, ownerId, viewerId = '', initialAction = '', onInitialActionConsumed, onAssetsChanged }) {
   const [assets, setAssets] = useState([])
   const [consents, setConsents] = useState([])
   const [urls, setUrls] = useState({})
@@ -77,6 +87,7 @@ export function ClinicalAssets({ patient, ownerId, viewerId = '', initialAction 
   const [beforeId, setBeforeId] = useState('')
   const [afterId, setAfterId] = useState('')
   const [previewId, setPreviewId] = useState('')
+  const [viewingDocument, setViewingDocument] = useState(null)
   const [compareFullscreen, setCompareFullscreen] = useState(false)
   const [zoom, setZoom] = useState(1)
   const fileInputRef = useRef(null)
@@ -365,20 +376,15 @@ export function ClinicalAssets({ patient, ownerId, viewerId = '', initialAction 
 
   async function openAsset(asset) {
     setError('')
-    const popup = asset.asset_kind === 'document' ? window.open('about:blank', '_blank') : null
-    if (popup) popup.opener = null
+    if (asset.asset_kind === 'document') {
+      setViewingDocument(asset)
+      return
+    }
     try {
-      const url = await loadAssetUrl(asset)
-      if (asset.asset_kind === 'clinical_photo') {
-        setZoom(1)
-        setPreviewId(asset.id)
-      } else if (popup) {
-        popup.location.replace(url)
-      } else {
-        setError('O navegador bloqueou a abertura. Libere pop-ups e tente novamente.')
-      }
+      await loadAssetUrl(asset)
+      setZoom(1)
+      setPreviewId(asset.id)
     } catch (nextError) {
-      popup?.close()
       setError(nextError.message || 'Não foi possível abrir o arquivo privado.')
     }
   }
@@ -419,7 +425,7 @@ export function ClinicalAssets({ patient, ownerId, viewerId = '', initialAction 
   return (
     <div className="clinical-assets">
       <header className="clinical-assets-hero">
-        <div className="clinical-assets-hero__copy"><span>Galeria clínica privada</span><h3>Fotos e documentos de {patient.full_name}</h3><p>Fotos servem para comparar a evolução. Documentos ficam guardados aqui, e a assinatura deles é feita em Clínico → Documentos.</p></div>
+        <div className="clinical-assets-hero__copy"><h3>Fotos e anexos</h3><p>Fotos para comparar a evolução e arquivos trazidos pelo paciente. Só quem tem acesso clínico vê.</p></div>
         <div className="clinical-assets-hero__actions"><Btn variant="ghost" onClick={() => startUpload('document', 'neutral')}>Adicionar documento</Btn><Btn onClick={() => startUpload('clinical_photo', section === 'compare' && counts.before > 0 && !counts.after ? 'after' : 'before')}>+ Adicionar fotos</Btn></div>
       </header>
 
@@ -440,8 +446,9 @@ export function ClinicalAssets({ patient, ownerId, viewerId = '', initialAction 
 
       {section === 'compare' && <CompareWorkspace beforePhotos={beforePhotos} afterPhotos={afterPhotos} beforeId={beforeId} afterId={afterId} beforeAsset={beforeAsset} afterAsset={afterAsset} urls={urls} failures={urlFailures} onBefore={setBeforeId} onAfter={setAfterId} onOpen={openAsset} onRetry={retryPhoto} onAddBefore={() => startUpload('clinical_photo', 'before')} onAddAfter={() => startUpload('clinical_photo', 'after')} onFullscreen={() => setCompareFullscreen(true)} />}
 
-      {(section === 'photos' || section === 'documents') && <GalleryWorkspace section={section} assets={visibleAssets} filters={filters} urls={urls} failures={urlFailures} onFilters={setFilters} onOpen={openAsset} onRetry={retryPhoto} onArchive={setArchived} onComplete={completePending} onAdd={() => startUpload(section === 'documents' ? 'document' : 'clinical_photo', 'before')} assetSignatures={assetSignatures} onOpenSignatureCenter={onOpenSignatureCenter} />}
+      {(section === 'photos' || section === 'documents') && <GalleryWorkspace section={section} assets={visibleAssets} filters={filters} urls={urls} failures={urlFailures} onFilters={setFilters} onOpen={openAsset} onRetry={retryPhoto} onArchive={setArchived} onComplete={completePending} onAdd={() => startUpload(section === 'documents' ? 'document' : 'clinical_photo', 'before')} />}
 
+      {viewingDocument && <ClinicalDocumentViewer record={viewingDocument} patient={patient} ownerId={ownerId} title={viewingDocument.file_name} loadFileUrl={() => signedAssetUrl(viewingDocument)} onClose={() => setViewingDocument(null)} />}
       {previewAsset && <PhotoViewer modalRef={modalRef} asset={previewAsset} url={urls[previewAsset.id]} zoom={zoom} position={`${previewIndex + 1} de ${availablePhotos.length}`} onClose={closeViewer} onZoom={setZoom} onPrevious={() => showAdjacentPhoto(-1)} onNext={() => showAdjacentPhoto(1)} onFullscreen={requestBrowserFullscreen} />}
       {compareFullscreen && <CompareViewer modalRef={modalRef} beforeAsset={beforeAsset} afterAsset={afterAsset} urls={urls} onClose={closeViewer} onOpen={asset => { setCompareFullscreen(false); openAsset(asset) }} onFullscreen={requestBrowserFullscreen} />}
     </div>
@@ -502,7 +509,7 @@ function AssetCard({ asset, url, failed, onOpen, onRetry, onArchive, onComplete 
     <footer>
       {asset.status === 'uploading' && <Btn variant="ghost" onClick={() => onComplete(asset)}>Finalizar envio</Btn>}
       {asset.status === 'available' && <>
-        <Btn variant="ghost" onClick={() => onOpen(asset)}>{isPhoto ? 'Visualizar' : 'Abrir original'}</Btn>
+        <Btn variant="ghost" onClick={() => onOpen(asset)}>{isPhoto ? 'Visualizar' : 'Ver documento'}</Btn>
         <button type="button" onClick={() => onArchive(asset, true)}>Arquivar</button>
       </>}
       {asset.status === 'archived' && <Btn variant="ghost" onClick={() => onArchive(asset, false)}>Restaurar</Btn>}
