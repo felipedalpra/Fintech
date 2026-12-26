@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import fs from 'fs'
-import { memedSignatureFrom } from '../../api/_lib/memed.js'
+import { findMemedPrescriberByIdentifier, memedIdentifierCandidates, memedSignatureFrom } from '../../api/_lib/memed.js'
 import { missingPatientFields } from '../../src/lib/clinicalBriefing.js'
 import { applyMemedEvents, clinicalDocumentSignature, MEMED_STATE_EVENTS } from '../../src/lib/memedDocumentState.js'
 
@@ -79,12 +79,40 @@ test('histórico Memed valida período e não atribui pacientes ambíguos automa
   expect(backend).toContain("match === 'exact'")
 })
 
-test('vínculo Memed aceita CRM com UF em caixa baixa, separador ou espaços', () => {
-  const backend = read('api/_lib/memed.js')
-  expect(backend).toContain('function memedIdentifierCandidates(value)')
-  expect(backend).toContain("`${number}${state}`")
-  expect(backend).toContain("`${number}/${state}`")
-  expect(backend).toContain('findMemedPrescriberByIdentifier(identifier)')
+test('busca da conta Memed aceita CPF e CRM do jeito que as pessoas escrevem', () => {
+  for (const value of ['12345GO', '12345go', '12345/GO', '12345-GO', 'CRM 12345 GO', 'CRM-GO 12345', 'CRM/GO 12.345', 'GO 12345']) {
+    expect(memedIdentifierCandidates(value), value).toEqual(['12345GO'])
+  }
+  expect(memedIdentifierCandidates('123.456.789-09')).toEqual(['12345678909'])
+  expect(memedIdentifierCandidates('CRM-GO 01234')).toEqual(['01234GO', '1234GO'])
+  // External ID vai como está: é diferenciado por maiúsculas e minúsculas.
+  expect(memedIdentifierCandidates('4a5b-c3d4')).toEqual(['4a5b-c3d4'])
+})
+
+test('só o 404 da Memed vira "não encontrado"; chave recusada e queda têm aviso próprio', async () => {
+  const saved = { fetch:globalThis.fetch, key:process.env.MEMED_API_KEY, secret:process.env.MEMED_SECRET_KEY }
+  process.env.MEMED_API_KEY = 'k'
+  process.env.MEMED_SECRET_KEY = 's'
+  const asked = []
+  const answer = (status, body = { errors:[{ detail:'Nenhum usuário encontrado: 12345678909' }] }) => {
+    globalThis.fetch = async url => { asked.push(new URL(url).pathname.split('/').pop()); return new Response(JSON.stringify(body), { status }) }
+  }
+  try {
+    answer(404)
+    expect(await findMemedPrescriberByIdentifier('CRM-GO 01234')).toBeNull()
+    expect(asked).toEqual(['01234GO', '1234GO'])
+    for (const [status, code] of [[401, 'MEMED_CREDENTIALS_REJECTED'], [403, 'MEMED_CREDENTIALS_REJECTED'], [429, 'MEMED_UNAVAILABLE'], [503, 'MEMED_UNAVAILABLE'], [400, 'MEMED_IDENTIFIER_REJECTED']]) {
+      answer(status)
+      const error = await findMemedPrescriberByIdentifier('123.456.789-09').catch(value => value)
+      expect(error.publicCode, String(status)).toBe(code)
+      expect(error.message).not.toContain('12345678909')
+    }
+    answer(200, { data:{ id:'7', attributes:{ token:'t', crm:'12345', uf:'GO' } } })
+    expect(await findMemedPrescriberByIdentifier('GO 12345')).toMatchObject({ id:'7', token:'t' })
+  } finally {
+    globalThis.fetch = saved.fetch
+    for (const [name, value] of [['MEMED_API_KEY', saved.key], ['MEMED_SECRET_KEY', saved.secret]]) value === undefined ? delete process.env[name] : process.env[name] = value
+  }
 })
 
 test('cadastro Memed de produção usa o perfil seguro e o payload board documentado', () => {

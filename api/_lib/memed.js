@@ -72,7 +72,10 @@ async function memedRequest(path, { method = 'GET', token = '', body, bearer = f
     try { parsed = text ? JSON.parse(text) : null } catch { parsed = null }
     if (!response.ok) {
       const detail = parsed?.errors?.[0]?.detail || parsed?.errors?.[0]?.title
-      throw integrationError(detail || 'A Memed recusou a solicitação.', response.status >= 500 ? 502 : 422, 'MEMED_PROVIDER_REJECTED')
+      throw Object.assign(
+        integrationError(detail || 'A Memed recusou a solicitação.', response.status >= 500 ? 502 : 422, 'MEMED_PROVIDER_REJECTED'),
+        { providerStatus:response.status },
+      )
     }
     return parsed
   } catch (error) {
@@ -90,35 +93,43 @@ export async function findMemedPrescriber(identifier) {
   return { id:data.id || null, ...attributes }
 }
 
-function memedIdentifierCandidates(value) {
+const BRAZILIAN_STATES = 'AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO'
+
+// A Memed só procura por CPF (11 números), registro + UF ("12345SP") ou pelo
+// external ID. Aceita aqui as formas como as pessoas escrevem CPF e CRM.
+export function memedIdentifierCandidates(value) {
   const raw = String(value || '').trim()
   if (!raw) return []
-  const normalized = raw.replace(/\s+/g, '').toUpperCase()
-  const registration = normalized.match(/^(?:CRM)?(\d+)[-\/]?([A-Z]{2})$/)
-  if (!registration) return [...new Set([normalized, raw])]
+  if (/^[\d.\s/-]+$/.test(raw) && digits(raw).length === 11) return [digits(raw)]
+  const compact = raw.toUpperCase().replace(/[^A-Z0-9]/g, '').replace('CRM', '')
+  const registration = compact.match(new RegExp(`^(\\d{1,10})(${BRAZILIAN_STATES})$`))
+    || compact.match(new RegExp(`^(${BRAZILIAN_STATES})(\\d{1,10})$`))?.map((part, index, all) => index === 1 ? all[2] : index === 2 ? all[1] : part)
+  if (!registration) return [raw]
   const [, number, state] = registration
-  return [...new Set([
-    `${number}${state}`,
-    `${number}/${state}`,
-    normalized,
-    raw,
-  ])]
+  // Alguns cadastros guardam o CRM sem os zeros à esquerda.
+  return [...new Set([`${number}${state}`, `${number.replace(/^0+(?=\d)/, '')}${state}`])]
 }
 
-async function findMemedPrescriberByIdentifier(value) {
-  const candidates = memedIdentifierCandidates(value)
-  let lastError = null
-  for (const identifier of candidates) {
+export async function findMemedPrescriberByIdentifier(value) {
+  for (const identifier of memedIdentifierCandidates(value)) {
     try {
       const prescriber = await findMemedPrescriber(identifier)
       if (prescriber?.token) return prescriber
     } catch (error) {
-      lastError = error
-      if (error?.publicCode !== 'MEMED_PROVIDER_REJECTED') throw error
+      if (error?.providerStatus !== 404) throw memedLookupError(error)
     }
   }
-  if (lastError) throw lastError
   return null
+}
+
+// Só "404" quer dizer que a conta não existe. Chave recusada ou Memed fora do ar
+// não podem virar "não está cadastrado": levaria a criar outra conta à toa.
+function memedLookupError(error) {
+  const status = Number(error?.providerStatus) || 0
+  if (!status) return error
+  if ([401, 403].includes(status)) return integrationError('A Memed recusou o acesso do SurgiMetrics, então não deu para procurar a conta. Avise o suporte do SurgiMetrics.', 502, 'MEMED_CREDENTIALS_REJECTED')
+  if (status === 429 || status >= 500) return integrationError('A Memed não respondeu agora, então não deu para procurar a conta. Tente de novo em alguns minutos.', 502, 'MEMED_UNAVAILABLE')
+  return integrationError('A Memed não aceitou esse dado. Confira o CPF ou o CRM com a UF.', 422, 'MEMED_IDENTIFIER_REJECTED')
 }
 
 function profilePrescriberAttributes(profile, userId) {
@@ -143,8 +154,7 @@ function parseMemedRegistration(value, fallbackNumber = '', fallbackState = '') 
   if (prefixedState) return { number:prefixedState[2], state:prefixedState[1] }
   const numberState = text.match(/^(?:CRM\s*)?(\d+)\s*[-/]?\s*([A-Z]{2})$/)
   if (numberState) return { number:numberState[1], state:numberState[2] }
-  const states = 'AC|AL|AP|AM|BA|CE|DF|ES|GO|MA|MT|MS|MG|PA|PB|PR|PE|PI|RJ|RN|RS|RO|RR|SC|SP|SE|TO'
-  const state = String(fallbackState || '').trim().toUpperCase() || text.match(new RegExp(`\\b(${states})\\b`))?.[1] || ''
+  const state = String(fallbackState || '').trim().toUpperCase() || text.match(new RegExp(`\\b(${BRAZILIAN_STATES})\\b`))?.[1] || ''
   const number = String(fallbackNumber || '').replace(/\D/g, '') || text.match(/\d{4,10}/)?.[0] || ''
   return number && state ? { number, state } : null
 }
@@ -618,16 +628,12 @@ export async function memedPrescriberAction(req) {
   }
   if (action === 'link') {
     const identifier = String(req.body?.identifier || '').trim()
-    if (!identifier || identifier.length > 255) throw integrationError('Informe CPF, external ID ou registro profissional + UF.', 422, 'MEMED_IDENTIFIER_REQUIRED')
-    let prescriber
-    try {
-      prescriber = await findMemedPrescriberByIdentifier(identifier)
-    } catch (error) {
-      if (error?.publicCode === 'MEMED_PROVIDER_REJECTED') throw integrationError('O prescritor não está cadastrado para as credenciais de produção da clínica. Você pode cadastrá-lo usando os dados do Perfil profissional.', 422, 'MEMED_PRESCRIBER_NOT_REGISTERED')
-      throw error
-    }
-    if (!prescriber?.token) throw integrationError('A Memed não retornou um token válido para este prescritor.', 502, 'MEMED_TOKEN_MISSING')
-    const data = await saveLinkedMemedPrescriber({ admin, ownerId:scope.ownerId, clinicId:scope.clinicId, professionalUserId:user.id, prescriber:{ ...prescriber, external_id:prescriber.external_id || identifier } })
+    if (!identifier || identifier.length > 255) throw integrationError('Informe o CPF ou o CRM com a UF.', 422, 'MEMED_IDENTIFIER_REQUIRED')
+    if (identifier.includes('@')) throw integrationError('A Memed não procura por e-mail. Informe o CPF ou o CRM com a UF.', 422, 'MEMED_IDENTIFIER_FORMAT')
+    if (/^(?:CRM)?[\s.:/-]*[\d.\s/-]+$/i.test(identifier) && digits(identifier).length !== 11) throw integrationError('Se for o CRM, inclua a UF, como 12345GO. Se for o CPF, confira se tem 11 números.', 422, 'MEMED_IDENTIFIER_FORMAT')
+    const prescriber = await findMemedPrescriberByIdentifier(identifier)
+    if (!prescriber) throw integrationError('Não achamos esse profissional entre as contas ligadas ao SurgiMetrics. Se ele já usa a Memed pelo site ou aplicativo, isso é esperado: cadastre por aqui e depois ligue as duas contas.', 422, 'MEMED_PRESCRIBER_NOT_REGISTERED')
+    const data = await saveLinkedMemedPrescriber({ admin, ownerId:scope.ownerId, clinicId:scope.clinicId, professionalUserId:user.id, prescriber:{ ...prescriber, external_id:prescriber.external_id || memedIdentifierCandidates(identifier)[0] } })
     return { integration:memedPublicConfig(), prescriber:data, token:prescriber.token, providerProfile:memedProviderProfile(prescriber) }
   }
   if (action === 'register') {
