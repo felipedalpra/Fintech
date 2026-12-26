@@ -336,7 +336,9 @@ test('emite pedido de exames e receita simples no histórico clínico', async ({
   })
   await page.getByRole('button', { name:'Emitir documento' }).click()
 
-  await expect(page.getByText(/Vitamina D — 500 mg — Tomar um comprimido/)).toBeVisible()
+  const prescription = page.locator('.ficha-docs__list > article').filter({ hasText:'Vitamina D' })
+  await expect(prescription).toContainText('500 mg')
+  await expect(prescription).toContainText('Tomar um comprimido')
   await expect(page.getByText(/2 registros? no histórico/)).toBeVisible()
   expect(rpcPayloads[1].p_document_data).toMatchObject({ simple_prescription_confirmed:true, items:[{ category:'supplement' }] })
 
@@ -354,10 +356,14 @@ test('emite pedido de exames e receita simples no histórico clínico', async ({
   await expect(page.locator('.clinical-documents-center-list > article')).toHaveCount(3)
   const examDocument = page.locator('.clinical-documents-center-list > article').filter({ hasText:'Pedido de exames' }).first()
   // Sem provedor de assinatura ativo, a Central oferece impressão e abertura, nunca "assinar".
-  await expect(examDocument.getByRole('button', { name:'Imprimir / salvar PDF' }).first()).toBeVisible()
-  await expect(page.getByRole('button', { name:'Entrar no lote de 10' })).toHaveCount(0)
-  await examDocument.locator('summary[aria-label="Mais opções"]').click()
-  await examDocument.getByRole('button', { name:'Visualizar' }).click()
+  await expect(page.getByRole('button', { name:/assinar/i })).toHaveCount(0)
+  await examDocument.getByRole('button', { name:'Ver documento' }).click()
+  const viewer = page.getByRole('dialog', { name:'Pedido de exames' })
+  await expect(viewer.getByRole('button', { name:'Imprimir ou salvar PDF' })).toBeVisible()
+  await expect(viewer.frameLocator('iframe').getByText('Hemograma completo')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(viewer).toHaveCount(0)
+  await examDocument.getByRole('button', { name:'Abrir ficha' }).click()
   await expect(page.getByText(/2 registros? no histórico/)).toBeVisible()
 })
 
@@ -572,8 +578,8 @@ test('mantém o prontuário disponível e não informa ausência de alertas quan
 
   await page.goto('/app/clinical-patients')
   await page.getByRole('button', { name:/Ana Perfil/ }).click()
-  await expect(page.getByText('Alertas clínicos indisponíveis no momento.')).toBeVisible()
-  await expect(page.getByText('Nenhum alerta registrado no perfil clínico.')).toHaveCount(0)
+  await expect(page.getByTestId('clinical-iris')).toContainText('Não consegui ler as alergias')
+  await expect(page.getByText('Nenhuma alergia registrada')).toHaveCount(0)
   await page.getByRole('navigation', { name:'Ficha clínica do paciente' }).getByRole('button', { name:'Prontuário', exact:true }).click()
 
   await expect(page.getByText('Alertas indisponíveis')).toBeVisible()

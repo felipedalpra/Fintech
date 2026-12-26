@@ -32,6 +32,26 @@ export function ClinicalIcon({ name, size = 14, style }) {
         <path d="m8.5 12.5 2.5 2.5 5-5" />
       </svg>
     )
+    case 'back': return (
+      <svg {...props} strokeWidth={2}>
+        <path d="M19 12H5" />
+        <path d="m11 6-6 6 6 6" />
+      </svg>
+    )
+    case 'download': return (
+      <svg {...props}>
+        <path d="M12 4v11" />
+        <path d="m7 11 5 5 5-5" />
+        <path d="M5 20h14" />
+      </svg>
+    )
+    case 'print': return (
+      <svg {...props}>
+        <path d="M7 8V3h10v5" />
+        <path d="M7 17H5a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+        <path d="M7 14h10v7H7z" />
+      </svg>
+    )
     case 'close': return (
       <svg {...props} strokeWidth={2}>
         <path d="M18 6 6 18" />

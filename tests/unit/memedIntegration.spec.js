@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test'
 import fs from 'fs'
+import { memedSignatureFrom } from '../../api/_lib/memed.js'
+import { missingPatientFields } from '../../src/lib/clinicalBriefing.js'
+import { applyMemedEvents, clinicalDocumentSignature, MEMED_STATE_EVENTS } from '../../src/lib/memedDocumentState.js'
 
 const read = file => fs.readFileSync(file, 'utf8')
 
@@ -112,9 +115,9 @@ test('cadastro Memed usa número e UF separados quando o perfil os disponibiliza
 
 test('eventos oficiais de emissão e exclusão são tratados com deduplicação', () => {
   const backend = read('api/_lib/memed.js')
-  const panel = read('src/components/MemedPrescriptionPanel.jsx')
-  expect(panel).toContain("'prescricaoImpressa'")
-  expect(panel).toContain("'prescricaoExcluida'")
+  const loader = read('src/lib/memedModule.js')
+  expect(loader).toContain("hub.event.add('prescricaoImpressa'")
+  expect(loader).toContain("hub.event.add('prescricaoExcluida'")
   expect(backend).toContain("onConflict:'user_id,provider,external_id,event_type'")
   expect(backend).toContain("eventType === 'prescricaoExcluida'")
   expect(backend).toContain('|| eventPrescription || {}')
@@ -122,12 +125,11 @@ test('eventos oficiais de emissão e exclusão são tratados com deduplicação'
 })
 
 test('Memed só abre depois do módulo inicializar e exige os dados obrigatórios do paciente', () => {
-  const panel = read('src/components/MemedPrescriptionPanel.jsx')
-  expect(panel.indexOf("await lifecycle")).toBeGreaterThan(panel.indexOf("const lifecycle"))
-  expect(panel.indexOf("await lifecycle")).toBeLessThan(panel.indexOf("setPaciente"))
-  expect(panel).toContain("missing.push('e-mail')")
-  expect(panel).toContain("missing.push('data de nascimento')")
-  expect(panel).toContain("missing.push('CPF')")
+  const loader = read('src/lib/memedModule.js')
+  expect(loader.indexOf('await lifecycle')).toBeGreaterThan(loader.indexOf('const lifecycle'))
+  expect(loader.indexOf('await lifecycle')).toBeLessThan(loader.indexOf("'setPaciente'"))
+  expect(missingPatientFields({})).toEqual(['cpf', 'date_of_birth', 'phone', 'email'])
+  expect(missingPatientFields({ cpf:'123.456.789-09', date_of_birth:'1990-04-10', phone:'(51) 99999-0000', email:'a@b.test' })).toEqual([])
 })
 
 test('URLs temporárias da Memed não são persistidas como documento permanente', () => {
@@ -138,16 +140,52 @@ test('URLs temporárias da Memed não são persistidas como documento permanente
   expect(backend).toContain('DEFAULT_PRODUCTION_SCRIPT_URL')
   expect(backend).toContain('downloadMemedPdf')
   expect(backend).toContain("from('clinical_assets').insert")
-  expect(backend).toContain("provider_deleted_at:new Date().toISOString()")
 })
 
-test('módulo Memed recebe o token antes do carregamento e usa o contêiner oficial', () => {
-  const panel = read('src/components/MemedPrescriptionPanel.jsx')
-  expect(panel).toContain('function ensureMemedScript(scriptUrl, token)')
-  expect(panel).toContain('script.dataset.token = token')
-  expect(panel).not.toContain('existing.remove()')
-  expect(panel).toContain('id="memed-prescricao"')
-  expect(panel).not.toContain('id={`memed-prescricao-${patient.id}`}')
+test('documento emitido nunca é alterado: arquivo, assinatura e exclusão viram evento', () => {
+  const backend = read('api/_lib/memed.js')
+  // O banco recusa qualquer UPDATE em clinical_documents que não seja arquivar.
+  expect(backend).not.toMatch(/from\('clinical_documents'\)\s*\.update/)
+  expect(backend).toContain("const MEMED_FILE_EVENT = 'document_file'")
+  expect(MEMED_STATE_EVENTS).toEqual(['document_file', 'prescricaoExcluida'])
+})
+
+test('a receita entra no prontuário antes de buscar o PDF', () => {
+  const backend = read('api/_lib/memed.js')
+  const record = backend.slice(backend.indexOf('async function recordMemedPrescriptionEvent'))
+  const insert = record.indexOf("from('clinical_documents').insert")
+  expect(insert).toBeGreaterThan(0)
+  expect(record.lastIndexOf('syncMemedDocumentFile(')).toBeGreaterThan(insert)
+  expect(record).toContain("status:'recorded', signed:synced?.signed ?? signed, pdfStored:Boolean(synced?.assetId)")
+})
+
+test('módulo Memed recebe o token antes do carregamento e fica dentro da página', () => {
+  const loader = read('src/lib/memedModule.js')
+  expect(loader).toContain('script.dataset.token = token')
+  expect(loader).toContain("const MEMED_CONTAINER_ID = 'memed-prescricao'")
+  expect(loader).toContain('script.dataset.container = MEMED_CONTAINER_ID')
+  expect(loader).toContain('loadedOwnerId !== ownerId')
+  expect(read('src/components/MemedPrescriptionPanel.jsx')).not.toContain('window.open')
+  expect(read('src/components/ClinicalDocumentViewer.jsx')).not.toContain('window.open')
+})
+
+test('assinatura só é verdadeira quando a Memed confirma em todos os documentos', () => {
+  expect(memedSignatureFrom(null)).toBeNull()
+  expect(memedSignatureFrom({ data:{ attributes:{ link:'x' } } })).toBeNull()
+  expect(memedSignatureFrom({ signed:true })).toBe(true)
+  expect(memedSignatureFrom({ data:[{ attributes:{ signed:1 } }, { attributes:{ signed:0 } }] })).toBe(false)
+})
+
+test('situação da receita vem dos eventos e a excluída na Memed some das listas', () => {
+  const base = { provider:'memed', document_type:'memed_prescription', document_data:{} }
+  const documents = [{ ...base, id:'a' }, { ...base, id:'b' }, { ...base, id:'c' }, { id:'d', document_type:'exam_request' }]
+  const result = applyMemedEvents(documents, [
+    { document_id:'a', event_type:'document_file', signed:true, pdf_asset_id:'f1' },
+    { document_id:'b', event_type:'prescricaoExcluida' },
+  ])
+  expect(result.map(item => item.id)).toEqual(['a', 'c', 'd'])
+  expect(result[0]).toMatchObject({ memedSigned:true, memedAssetId:'f1' })
+  expect(result.map(item => clinicalDocumentSignature(item).label)).toEqual(['Assinada digitalmente', 'Emitida pela Memed', 'Disponível para impressão'])
 })
 
 test('BRy não é mais exposta e Memed permanece como integração de prescrições', () => {
